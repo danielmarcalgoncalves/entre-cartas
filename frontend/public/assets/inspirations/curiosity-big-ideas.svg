@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c272e"/>
+      <stop offset="55%" stop-color="#141c21"/>
+      <stop offset="100%" stop-color="#0c1114"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#7a98a8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0c1114" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#7a98a8" stroke-opacity="0.38" stroke-width="1.2"/>
+  <!-- Celestial Armillary Sphere & Constellation -->
+  <circle cx="320" cy="356" r="144" stroke="#7a98a8" stroke-opacity="0.58" stroke-width="2"/>
+  <ellipse cx="320" cy="356" rx="144" ry="54" transform="rotate(-24 320 356)" stroke="#cfa96f" stroke-opacity="0.72" stroke-width="1.8"/>
+  <ellipse cx="320" cy="356" rx="144" ry="54" transform="rotate(28 320 356)" stroke="#ece1c9" stroke-opacity="0.52" stroke-width="1.6"/>
+  <ellipse cx="320" cy="356" rx="54" ry="144" stroke="#7a98a8" stroke-opacity="0.45" stroke-width="1.4"/>
+  <circle cx="320" cy="356" r="18" fill="#cfa96f" fill-opacity="0.88"/>
+  <circle cx="222" cy="242" r="4" fill="#ece1c9"/>
+  <circle cx="436" cy="254" r="3.5" fill="#cfa96f"/>
+  <circle cx="446" cy="458" r="4" fill="#ece1c9"/>
+  <circle cx="196" cy="442" r="3.5" fill="#7a98a8"/>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
+  <path d="M320 600L323 609L332 612L323 615L320 624L317 615L308 612L317 609Z" fill="#ece1c9"/>
+</svg>

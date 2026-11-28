@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#223626"/>
+      <stop offset="55%" stop-color="#17271b"/>
+      <stop offset="100%" stop-color="#0e1810"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#9cb57e" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#cfa96f" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0e1810" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.48" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#9cb57e" stroke-opacity="0.36" stroke-width="1.2"/>
+  <circle cx="320" cy="366" r="164" stroke="#9cb57e" stroke-opacity="0.34" stroke-width="1.4"/>
+  <circle cx="320" cy="366" r="136" stroke="#cfa96f" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="5 5"/>
+  <!-- Pressed Botanical Olive & Chamomile Stem -->
+  <path d="M320 520C320 438 318 330 322 228" stroke="#ece1c9" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M320 446C282 438 258 412 252 380C284 382 310 406 320 446Z" fill="#9cb57e" fill-opacity="0.36" stroke="#ece1c9" stroke-width="1.6"/>
+  <path d="M320 420C358 412 384 386 390 354C358 356 332 380 320 420Z" fill="#9cb57e" fill-opacity="0.36" stroke="#ece1c9" stroke-width="1.6"/>
+  <path d="M320 354C284 344 264 320 260 288C292 292 314 316 320 354Z" fill="#9cb57e" fill-opacity="0.32" stroke="#ece1c9" stroke-width="1.6"/>
+  <path d="M320 326C356 318 378 294 382 262C350 266 328 290 320 326Z" fill="#9cb57e" fill-opacity="0.32" stroke="#ece1c9" stroke-width="1.6"/>
+  <!-- Blossom Crown -->
+  <g transform="translate(322 224)">
+    <ellipse cx="0" cy="-24" rx="8" ry="16" fill="#ece1c9" fill-opacity="0.88"/>
+    <ellipse cx="22" cy="-8" rx="16" ry="8" fill="#ece1c9" fill-opacity="0.82"/>
+    <ellipse cx="-22" cy="-8" rx="16" ry="8" fill="#ece1c9" fill-opacity="0.82"/>
+    <ellipse cx="15" cy="14" rx="12" ry="8" transform="rotate(35 15 14)" fill="#ece1c9" fill-opacity="0.76"/>
+    <ellipse cx="-15" cy="14" rx="12" ry="8" transform="rotate(-35 -15 14)" fill="#ece1c9" fill-opacity="0.76"/>
+    <circle cx="0" cy="-2" r="11" fill="#cfa96f"/>
+  </g>
+  <!-- Delicate Ribbon Knot -->
+  <path d="M294 474C308 464 332 464 346 474" stroke="#cfa96f" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
+  <circle cx="320" cy="612" r="5" fill="#cfa96f"/>
+</svg>

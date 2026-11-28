@@ -208,6 +208,32 @@
   }
 }
 
+@media (max-width: 1210px) and (min-width: 980px) {
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .writing-desk-container {
+    grid-template-columns: minmax(0, 580px) minmax(200px, 240px);
+    max-width: 860px;
+    gap: 24px;
+  }
+
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-left-col {
+    display: none;
+  }
+
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-center-col {
+    grid-column: 1;
+    order: 1;
+    margin: 0;
+  }
+
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-right-col {
+    grid-column: 2;
+    order: 2;
+    max-width: 240px;
+    justify-self: start;
+    margin-top: 46px !important;
+  }
+}
+
 /* 5. Top Mode Selector Toolbar (Centered Edit Mode & Writing Mode Only) */
 .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-toolbar {
   display: flex;

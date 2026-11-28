@@ -5,6 +5,7 @@ import {
   isJournalPageMeaningful,
   normalizeJournalContentForStorage,
 } from "@/lib/journal-page-layout";
+import { getAllPrompts, getPromptById } from "@/lib/prompts";
 
 export const JOURNAL_UPDATED_EVENT = "entre-cartas:journal-updated";
 export const SESSION_CLEARED_EVENT = "entre-cartas:session-cleared";
@@ -12,6 +13,7 @@ export const NOTEBOOKS_STORAGE_KEY = "entre-cartas:notebooks:v2";
 export const ACTIVE_NOTEBOOK_ID_KEY = "entre-cartas:active-notebook-id";
 export const ACTIVE_NOTEBOOK_PAGE_KEY = "entre-cartas:active-notebook-page";
 export const PINNED_THEME_STORAGE_KEY = "entre-cartas:pinned-theme";
+export const SELECTED_PROMPTS_STORAGE_KEY = "entre-cartas:journal:selected-prompts:v1";
 
 export type JournalAttachmentStyle = "polaroid" | "washi" | "vintage" | "plain";
 
@@ -55,6 +57,7 @@ export interface NotebookPage {
   fonte?: string;
   attachments?: JournalAttachment[];
   stickers?: JournalSticker[];
+  inspirationPromptId?: number;
 }
 
 export interface Notebook {
@@ -205,14 +208,66 @@ export const FONT_OPTIONS = [
   { id: "literary", name: "EB Garamond Italic", previewText: "Literary italic", styleFamily: "var(--literary-italic, 'EB Garamond', Georgia, serif)" },
 ];
 
-export const PROMPTS = [
-  "Write about a small detail of your day that nobody noticed but you.",
-  "When was the last time you waited for something with your heart in your mouth?",
-  "If you could leave a note on the windowsill for yourself five years ago, what would it say?",
-  "Describe the scent or sound of a place that once felt like home to you.",
-  "Is there a word you swallowed recently that deserved to be spoken aloud?",
-  "What would you like to forget slowly, without hurry or bitterness?",
-];
+export const PROMPTS: readonly string[] = getAllPrompts().map((item) => item.prompt);
+
+function buildSelectedPromptContextKey(
+  userId: string | number | null | undefined,
+  notebookId: string | null | undefined
+): string {
+  const userPart = userId !== undefined && userId !== null && String(userId) !== "" ? String(userId) : "anon";
+  const nbPart = notebookId && notebookId.trim() ? notebookId.trim() : "draft";
+  return `${userPart}:${nbPart}`;
+}
+
+export function loadSelectedPromptIdForContext(
+  userId: string | number | null | undefined,
+  notebookId: string | null | undefined
+): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SELECTED_PROMPTS_STORAGE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, unknown>;
+    if (!map || typeof map !== "object") return null;
+    const key = buildSelectedPromptContextKey(userId, notebookId);
+    const candidate = map[key];
+    const resolved = getPromptById(candidate as number | string | null | undefined);
+    return resolved ? resolved.id : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSelectedPromptIdForContext(
+  userId: string | number | null | undefined,
+  notebookId: string | null | undefined,
+  promptId: number | null
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(SELECTED_PROMPTS_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    const map: Record<string, number> = {};
+    if (parsed && typeof parsed === "object") {
+      for (const [k, v] of Object.entries(parsed)) {
+        const resolved = getPromptById(v as number | string | null | undefined);
+        if (resolved) map[k] = resolved.id;
+      }
+    }
+    const key = buildSelectedPromptContextKey(userId, notebookId);
+    if (promptId === null) {
+      delete map[key];
+    } else {
+      const valid = getPromptById(promptId);
+      if (valid) {
+        map[key] = valid.id;
+      } else {
+        delete map[key];
+      }
+    }
+    window.localStorage.setItem(SELECTED_PROMPTS_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
 
 export function playPaperSound() {
   try {
@@ -283,12 +338,15 @@ export function normalizeNotebookPageForStorage(page: NotebookPage): NotebookPag
     ? page.stickers.filter((s) => s && typeof s.stickerId === "string" && s.stickerId.length > 0)
     : undefined;
 
+  const validPrompt = getPromptById(page.inspirationPromptId);
+
   return {
     ...page,
     titulo: (page.titulo || "").trim(),
     conteudo: normalizeJournalContentForStorage(page.conteudo || ""),
     ...(safeAttachments && safeAttachments.length > 0 ? { attachments: safeAttachments } : { attachments: undefined }),
     ...(safeStickers && safeStickers.length > 0 ? { stickers: safeStickers } : { stickers: undefined }),
+    ...(validPrompt ? { inspirationPromptId: validPrompt.id } : { inspirationPromptId: undefined }),
   };
 }
 

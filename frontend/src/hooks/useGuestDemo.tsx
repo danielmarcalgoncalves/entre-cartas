@@ -11,6 +11,8 @@ interface GuestDemoContextType {
   setGuestActiveNotebookId: React.Dispatch<React.SetStateAction<string>>;
   guestPinnedTheme: string;
   setGuestPinnedTheme: React.Dispatch<React.SetStateAction<string>>;
+  guestSelectedPromptId: number | null;
+  setGuestSelectedPromptId: React.Dispatch<React.SetStateAction<number | null>>;
   resetGuestDemo: () => void;
 }
 
@@ -54,11 +56,13 @@ export function GuestDemoProvider({ children }: { children: ReactNode }) {
   const [guestNotebooks, setGuestNotebooks] = useState<Notebook[]>(createInitialGuestNotebooks);
   const [guestActiveNotebookId, setGuestActiveNotebookId] = useState<string>("guest-preview-journal");
   const [guestPinnedTheme, setGuestPinnedTheme] = useState<string>("");
+  const [guestSelectedPromptId, setGuestSelectedPromptId] = useState<number | null>(null);
 
   const resetGuestDemo = useCallback(() => {
     setGuestNotebooks(createInitialGuestNotebooks());
     setGuestActiveNotebookId("guest-preview-journal");
     setGuestPinnedTheme("");
+    setGuestSelectedPromptId(null);
   }, []);
 
   // Ensure guest demonstration memory clears cleanly when a real user signs in
@@ -77,6 +81,8 @@ export function GuestDemoProvider({ children }: { children: ReactNode }) {
         setGuestActiveNotebookId,
         guestPinnedTheme,
         setGuestPinnedTheme,
+        guestSelectedPromptId,
+        setGuestSelectedPromptId,
         resetGuestDemo,
       }}
     >

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3a201b"/>
+      <stop offset="55%" stop-color="#271410"/>
+      <stop offset="100%" stop-color="#170b09"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#b86b58" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#170b09" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#b86b58" stroke-opacity="0.35" stroke-width="1.2"/>
+  <!-- Overlapping Wax-Sealed Letters -->
+  <g transform="rotate(-6 300 340)">
+    <rect x="178" y="236" width="236" height="164" rx="10" fill="#2b1712" stroke="#cfa96f" stroke-opacity="0.65" stroke-width="1.8"/>
+    <path d="M180 242L296 332L412 242" stroke="#cfa96f" stroke-opacity="0.55" stroke-width="1.6"/>
+  </g>
+  <g transform="rotate(5 340 390)">
+    <rect x="218" y="294" width="244" height="168" rx="10" fill="#ece1c9" fill-opacity="0.1" stroke="#ece1c9" stroke-opacity="0.82" stroke-width="2"/>
+    <path d="M220 300L340 392L460 300" stroke="#ece1c9" stroke-opacity="0.72" stroke-width="1.8"/>
+    <circle cx="340" cy="392" r="24" fill="#9e2d24" stroke="#cfa96f" stroke-width="2"/>
+    <path d="M340 381L344 389L352 392L344 395L340 403L336 395L328 392L336 389Z" fill="#ece1c9"/>
+  </g>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.52" stroke-width="1.4"/>
+  <circle cx="312" cy="612" r="6" stroke="#cfa96f" stroke-width="1.6"/>
+  <circle cx="328" cy="612" r="6" stroke="#cfa96f" stroke-width="1.6"/>
+</svg>

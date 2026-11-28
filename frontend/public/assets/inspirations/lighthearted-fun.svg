@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3c2b18"/>
+      <stop offset="55%" stop-color="#281c10"/>
+      <stop offset="100%" stop-color="#181109"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#d6a45c" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#181109" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#d6a45c" stroke-opacity="0.54" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#d6a45c" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="6 4"/>
+  <!-- Origami Paper Bird & Playful Sparkles -->
+  <circle cx="320" cy="356" r="144" stroke="#d6a45c" stroke-opacity="0.28" stroke-width="1.4"/>
+  <path d="M188 336L448 258L348 446L302 372L188 336Z" fill="#d6a45c" fill-opacity="0.25" stroke="#ece1c9" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M448 258L302 372L322 426L348 446" stroke="#cfa96f" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M244 260L248 272L260 276L248 280L244 292L240 280L228 276L240 272Z" fill="#d6a45c"/>
+  <path d="M424 416L427 425L436 428L427 431L424 440L421 431L412 428L421 425Z" fill="#ece1c9" fill-opacity="0.85"/>
+  <circle cx="220" cy="434" r="5" fill="#d6a45c" fill-opacity="0.7"/>
+  <circle cx="394" cy="232" r="4" fill="#ece1c9" fill-opacity="0.75"/>
+  <path d="M204 612H292M348 612H436" stroke="#d6a45c" stroke-opacity="0.5" stroke-width="1.4"/>
+  <circle cx="320" cy="612" r="5" fill="#d6a45c"/>
+</svg>

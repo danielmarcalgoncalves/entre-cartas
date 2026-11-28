@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2c261d"/>
+      <stop offset="55%" stop-color="#1d1913"/>
+      <stop offset="100%" stop-color="#120f0b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="44%">
+      <stop offset="0%" stop-color="#cfa96f" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#120f0b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#8c7a5b" stroke-opacity="0.38" stroke-width="1.2"/>
+  <!-- Drafting Grid & Fountain Pen Nib -->
+  <rect x="180" y="210" width="280" height="310" rx="8" stroke="#cfa96f" stroke-opacity="0.32" stroke-width="1.4"/>
+  <path d="M180 272H460M180 334H460M180 396H460M180 458H460" stroke="#cfa96f" stroke-opacity="0.16" stroke-width="1"/>
+  <path d="M320 210L376 348L348 456H292L264 348L320 210Z" fill="#cfa96f" fill-opacity="0.2" stroke="#ece1c9" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M320 210V336" stroke="#ece1c9" stroke-width="1.8"/>
+  <circle cx="320" cy="346" r="10" fill="#1d1913" stroke="#cfa96f" stroke-width="2"/>
+  <rect x="280" y="456" width="80" height="24" rx="4" fill="#cfa96f" fill-opacity="0.4" stroke="#cfa96f" stroke-width="1.6"/>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
+  <rect x="315" y="607" width="10" height="10" stroke="#cfa96f" stroke-width="1.5"/>
+</svg>

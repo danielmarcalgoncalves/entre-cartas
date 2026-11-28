@@ -2,26 +2,27 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import DiscoveryShelf from "@/components/DiscoveryShelf";
+import InspirationsGalleryPage from "@/components/inspiration/InspirationsGalleryPage";
 
-function SearchableShelf() {
+function InspirationsContent() {
   const searchParams = useSearchParams();
   const q = searchParams.get("q") ?? "";
   const category = searchParams.get("category") ?? "all";
-  return <DiscoveryShelf initialQuery={q} initialCategory={category} />;
+  return <InspirationsGalleryPage initialCategory={category} initialQuery={q} />;
 }
 
 export default function DiscoverPage() {
   return (
-    <div className="page-shell">
-      <header className="page-heading">
-        <span className="eyebrow">Open archive · find your path</span>
-        <h1 className="display-title">Discover Letters</h1>
-        <p className="page-intro">Every envelope holds a piece of life. Search for a word, choose a category, or open whatever catches your eye.</p>
-      </header>
-      <Suspense fallback={<p className="page-intro">Opening the correspondence archive...</p>}>
-        <SearchableShelf />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <div className="inspirations-shell">
+          <p className="inspirations-intro" style={{ textAlign: "center" }}>
+            Opening the prompt gallery…
+          </p>
+        </div>
+      }
+    >
+      <InspirationsContent />
+    </Suspense>
   );
 }

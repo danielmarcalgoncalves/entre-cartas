@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
 import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
 import AvatarPickerModal, { type DefaultAvatarItem } from "@/components/my-desk/AvatarPickerModal";
+import DailyPromptCard from "@/components/my-desk/DailyPromptCard";
 import {
   ACTIVE_NOTEBOOK_ID_KEY,
   JOURNAL_UPDATED_EVENT,
@@ -67,6 +68,7 @@ export default function MyDeskPage() {
   const journalObjectRef = useRef<HTMLAnchorElement>(null);
   const journalVisualRef = useRef<HTMLDivElement>(null);
   const journalShadowRef = useRef<HTMLDivElement>(null);
+  const dailyPromptColRef = useRef<HTMLElement>(null);
   const bioTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Active Notebook metadata for personalized cover display
@@ -249,6 +251,12 @@ export default function MyDeskPage() {
           transformOrigin: "50% 50%",
         });
       }
+      if (dailyPromptColRef.current) {
+        gsap.set(dailyPromptColRef.current, {
+          rotation: 1.4,
+          transformOrigin: "50% 50%",
+        });
+      }
 
       if (prefersReducedMotion) return;
 
@@ -268,6 +276,14 @@ export default function MyDeskPage() {
           { opacity: 0, y: 22, scale: 0.96 },
           { opacity: 1, y: 0, scale: 1, duration: 0.72 },
           0.16
+        );
+      }
+      if (dailyPromptColRef.current) {
+        tl.fromTo(
+          dailyPromptColRef.current,
+          { opacity: 0, y: 18, rotation: 3.2, scale: 0.97 },
+          { opacity: 1, y: 0, rotation: 1.4, scale: 1, duration: 0.68 },
+          0.22
         );
       }
     }, stageRef);
@@ -1172,6 +1188,19 @@ export default function MyDeskPage() {
             </div>
           </div>
         </Link>
+
+        {/* ================================================================
+            ZONE 3 (RIGHT COLUMN): TODAY'S PROMPT INTERACTIVE FLIP CARD
+            - Deterministic daily prompt sourced from prompts.json
+            - Placed beside the leather journal as a tactile desk object
+            ================================================================ */}
+        <section
+          ref={dailyPromptColRef}
+          className="desk-daily-prompt-column"
+          aria-label="Today's journaling prompt"
+        >
+          <DailyPromptCard />
+        </section>
 
       </div>
 

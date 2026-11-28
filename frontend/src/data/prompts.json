@@ -1,0 +1,602 @@
+[
+  {
+    "id": 1,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What caught me completely off guard today?"
+  },
+  {
+    "id": 2,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What is one new thing—big or small—that I learned today?"
+  },
+  {
+    "id": 3,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What task or conversation did I put off today, and what was the real reason?"
+  },
+  {
+    "id": 4,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "Who crossed my mind today, and what triggered that thought?"
+  },
+  {
+    "id": 5,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What small act of kindness did I witness or offer today?"
+  },
+  {
+    "id": 6,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "If I could send a one-sentence text to myself this morning, what would it say?"
+  },
+  {
+    "id": 7,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What recurring theme is showing up in my week so far?"
+  },
+  {
+    "id": 8,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What happened today that I almost overlooked, but am genuinely glad happened?"
+  },
+  {
+    "id": 9,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "If I had a redo button for one moment today, which one would I press?"
+  },
+  {
+    "id": 10,
+    "category": "Daily Check-In",
+    "slug": "daily-check-in",
+    "prompt": "What mood or mindset do I want to bring into tomorrow?"
+  },
+  {
+    "id": 11,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What truth am I currently pretending not to see?"
+  },
+  {
+    "id": 12,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What path would I take if success were guaranteed?"
+  },
+  {
+    "id": 13,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What would I still pursue even if failure were guaranteed?"
+  },
+  {
+    "id": 14,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "In which spaces or with which people do I feel completely unmasked?"
+  },
+  {
+    "id": 15,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What long-held opinion of mine have I never actually fact-checked against my own experience?"
+  },
+  {
+    "id": 16,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "Which area of my daily routine has turned completely into autopilot?"
+  },
+  {
+    "id": 17,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What question about my life am I actively dodging right now?"
+  },
+  {
+    "id": 18,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "If I had to pack only three memories or lessons from this year to carry forward, what would they be?"
+  },
+  {
+    "id": 19,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What does a great, completely ordinary weekday afternoon look like for me in detail?"
+  },
+  {
+    "id": 20,
+    "category": "Deep Self-Discovery",
+    "slug": "deep-self-discovery",
+    "prompt": "What old identity or label am I holding onto that no longer fits who I am?"
+  },
+  {
+    "id": 21,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What specific sensory detail—a sound, scent, light, or taste—made today better?"
+  },
+  {
+    "id": 22,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "Who deserves a \"thank you\" from me that I haven't sent yet?"
+  },
+  {
+    "id": 23,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What everyday convenience in my life would feel like a miracle to someone else?"
+  },
+  {
+    "id": 24,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What made me genuinely laugh recently?"
+  },
+  {
+    "id": 25,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What song, book passage, or scene has been living rent-free in my head lately?"
+  },
+  {
+    "id": 26,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What minor daily comfort have I started taking for granted?"
+  },
+  {
+    "id": 27,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What did my past self work hard for that my present self is enjoying right now?"
+  },
+  {
+    "id": 28,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What simple daily habit brings me quiet comfort?"
+  },
+  {
+    "id": 29,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What recent favor or gesture from someone else haven't I properly acknowledged?"
+  },
+  {
+    "id": 30,
+    "category": "Gratitude & Small Joys",
+    "slug": "gratitude-small-joys",
+    "prompt": "What ordinary moment from the last few weeks do I hope I still remember decades from now?"
+  },
+  {
+    "id": 31,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "Where do I realistically want my head and my life to be three months from now?"
+  },
+  {
+    "id": 32,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "Which unfinished project would I regret leaving behind?"
+  },
+  {
+    "id": 33,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "What is something I keep pushing to \"one day\" that actually deserves a real date?"
+  },
+  {
+    "id": 34,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "What is the tiniest possible first step toward a goal I've been procrastinating on?"
+  },
+  {
+    "id": 35,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "If I only had twelve months left to focus on what matters, what gets cut immediately?"
+  },
+  {
+    "id": 36,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "What single daily habit, started today, would completely reshape my life a year from now?"
+  },
+  {
+    "id": 37,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "What specific action am I avoiding on a goal I claim is a top priority?"
+  },
+  {
+    "id": 38,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "How do I define success on my own terms, stripped of outside expectations?"
+  },
+  {
+    "id": 39,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "Looking at how I spend my time, what am I actually optimizing for right now?"
+  },
+  {
+    "id": 40,
+    "category": "Goals & Next Chapters",
+    "slug": "goals-next-chapters",
+    "prompt": "How would I spend a full month with zero obligations and an open calendar?"
+  },
+  {
+    "id": 41,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "What does the person closest to me need most from me right now?"
+  },
+  {
+    "id": 42,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "Who in my inner circle have I been assuming will always just be there without effort?"
+  },
+  {
+    "id": 43,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "What necessary conversation have I been delaying?"
+  },
+  {
+    "id": 44,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "Who haven't I caught up with in over a year that I'd love to grab a coffee or meal with?"
+  },
+  {
+    "id": 45,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "What recurring friction in a close relationship points to a deeper, unspoken issue?"
+  },
+  {
+    "id": 46,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "Who shaped the way I think or act in a major way without ever knowing it?"
+  },
+  {
+    "id": 47,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "Which drifted friendship do I miss enough to actually reach out and revive?"
+  },
+  {
+    "id": 48,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "If I rated myself honestly as a friend right now, what are my strengths and blind spots?"
+  },
+  {
+    "id": 49,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "What do I deeply admire about my partner or best friend that I haven't voiced lately?"
+  },
+  {
+    "id": 50,
+    "category": "Relationships & Connection",
+    "slug": "relationships-connection",
+    "prompt": "Which relationship dynamic have I outgrown, and how do I want to handle it?"
+  },
+  {
+    "id": 51,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "What recent accomplishment at work or in my studies am I genuinely proud of?"
+  },
+  {
+    "id": 52,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "What kind of problem-solving makes me completely lose track of time?"
+  },
+  {
+    "id": 53,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "What is the highest-impact problem I could be tackling right now?"
+  },
+  {
+    "id": 54,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "Who in my field or workplace teaches me the most just by how they operate?"
+  },
+  {
+    "id": 55,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "What honest feedback am I hesitant to ask for?"
+  },
+  {
+    "id": 56,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "What skill am I quietly building right now that hasn't paid off yet?"
+  },
+  {
+    "id": 57,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "Which old strength or habit am I relying on that is starting to hold me back?"
+  },
+  {
+    "id": 58,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "If I were entering my field from scratch today, what would I do differently?"
+  },
+  {
+    "id": 59,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "What does \"enough\" look like for my ambition and workload?"
+  },
+  {
+    "id": 60,
+    "category": "Work & Craft",
+    "slug": "work-craft",
+    "prompt": "Which recurring task in my work could I drop or automate without hurting my actual results?"
+  },
+  {
+    "id": 61,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What past mistake am I still punishing myself for?"
+  },
+  {
+    "id": 62,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What frustrating life loop keeps repeating because of my own choices rather than bad luck?"
+  },
+  {
+    "id": 63,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What fear runs my decisions quietly in the background?"
+  },
+  {
+    "id": 64,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "In what area of my life am I not being fully honest with myself?"
+  },
+  {
+    "id": 65,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What side of my personality do I edit out around others, and why?"
+  },
+  {
+    "id": 66,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What loss, change, or disappointment haven't I fully processed yet?"
+  },
+  {
+    "id": 67,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "Who am I holding resentment toward, and what does that anger say about my own boundaries?"
+  },
+  {
+    "id": 68,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What uncomfortable truth would I have to accept to actually make the change I keep talking about?"
+  },
+  {
+    "id": 69,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What narrative about my upbringing or past might only be half the picture?"
+  },
+  {
+    "id": 70,
+    "category": "Shadow Work & Hard Truths",
+    "slug": "shadow-work-hard-truths",
+    "prompt": "What makes me envious lately, and what unmet desire is hiding behind that feeling?"
+  },
+  {
+    "id": 71,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What childhood memory still carries a strong emotional charge whenever it surfaces?"
+  },
+  {
+    "id": 72,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What was I completely obsessed with when I was fifteen?"
+  },
+  {
+    "id": 73,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "Who had the biggest impact on my worldview in my late teens or twenties?"
+  },
+  {
+    "id": 74,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What place from my past do I still revisit in my thoughts?"
+  },
+  {
+    "id": 75,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What is something I walked away from that I still occasionally miss?"
+  },
+  {
+    "id": 76,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What is the smartest decision I've made in the last five years?"
+  },
+  {
+    "id": 77,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What mistake from my past ended up teaching me my most valuable lesson?"
+  },
+  {
+    "id": 78,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "Who from years ago still deserves credit for helping me get where I am?"
+  },
+  {
+    "id": 79,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What personal memory have I kept entirely to myself?"
+  },
+  {
+    "id": 80,
+    "category": "Memories & Nostalgia",
+    "slug": "memories-nostalgia",
+    "prompt": "What past chapter of my life am I still quietly missing?"
+  },
+  {
+    "id": 81,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "If I could sit down with any thinker, artist, or expert for one question, who and what would it be?"
+  },
+  {
+    "id": 82,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What would I build, write, or create if money and time were completely irrelevant?"
+  },
+  {
+    "id": 83,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What half-baked idea has been sitting in the back of my mind for years waiting to be explored?"
+  },
+  {
+    "id": 84,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "If I had to teach a masterclass on one topic tomorrow, what would it be?"
+  },
+  {
+    "id": 85,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What philosophical or life question feels too big to ever have a single final answer?"
+  },
+  {
+    "id": 86,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What topic outside my usual routine do I want to dive into just out of pure curiosity?"
+  },
+  {
+    "id": 87,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What common piece of conventional wisdom do I secretly disagree with?"
+  },
+  {
+    "id": 88,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "If I could instantly master one complex skill overnight, which one would I pick?"
+  },
+  {
+    "id": 89,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What book, movie, or concept fundamentally shifted how I see the world?"
+  },
+  {
+    "id": 90,
+    "category": "Curiosity & Big Ideas",
+    "slug": "curiosity-big-ideas",
+    "prompt": "What would I write a short essay or letter about if I knew nobody would ever judge it?"
+  },
+  {
+    "id": 91,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "If my life right now were a movie or series, what would the current episode be titled?"
+  },
+  {
+    "id": 92,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "What is my most harmless, oddly specific pet peeve?"
+  },
+  {
+    "id": 93,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "What completely useless talent or random trivia fact am I weirdly proud of knowing?"
+  },
+  {
+    "id": 94,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "If I had to eat only one meal for the rest of the month, what would make the cut?"
+  },
+  {
+    "id": 95,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "What fictional character do I relate to a little too much?"
+  },
+  {
+    "id": 96,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "What would my ideal Sunday look like if laziness were a competitive sport?"
+  },
+  {
+    "id": 97,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "What song instantly puts me in a good mood no matter what kind of day I'm having?"
+  },
+  {
+    "id": 98,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "If I opened a small shop or café tomorrow, what would its vibe and name be?"
+  },
+  {
+    "id": 99,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "What is the funniest misunderstanding or awkward moment I've had recently?"
+  },
+  {
+    "id": 100,
+    "category": "Lighthearted & Fun",
+    "slug": "lighthearted-fun",
+    "prompt": "If I could teleport anywhere for just two hours right now, where am I going?"
+  }
+]

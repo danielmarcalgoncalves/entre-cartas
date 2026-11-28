@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#361e16"/>
+      <stop offset="55%" stop-color="#24130d"/>
+      <stop offset="100%" stop-color="#140a07"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="44%" r="44%">
+      <stop offset="0%" stop-color="#ad5b30" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#cfa96f" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#140a07" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.52" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#ad5b30" stroke-opacity="0.42" stroke-width="1.2"/>
+  <g stroke="#cfa96f" stroke-opacity="0.7" stroke-width="1.5">
+    <circle cx="56" cy="56" r="4" fill="#cfa96f"/>
+    <circle cx="584" cy="56" r="4" fill="#cfa96f"/>
+    <circle cx="56" cy="764" r="4" fill="#cfa96f"/>
+    <circle cx="584" cy="764" r="4" fill="#cfa96f"/>
+  </g>
+  <!-- Ornate Arch & Inner Keyhole / Compass Star -->
+  <path d="M210 520V310C210 249.2 259.2 200 320 200C380.8 200 430 249.2 430 310V520H210Z" fill="#180d09" fill-opacity="0.58" stroke="#cfa96f" stroke-opacity="0.6" stroke-width="2"/>
+  <path d="M232 500V314C232 265.4 271.4 226 320 226C368.6 226 408 265.4 408 314V500H232Z" stroke="#ece1c9" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="4 5"/>
+  <circle cx="320" cy="340" r="56" stroke="#cfa96f" stroke-width="2" fill="#ad5b30" fill-opacity="0.18"/>
+  <path d="M320 264L334 326L396 340L334 354L320 416L306 354L244 340L306 326Z" fill="#ece1c9" fill-opacity="0.88"/>
+  <circle cx="320" cy="340" r="10" fill="#24130d" stroke="#cfa96f" stroke-width="2"/>
+  <path d="M294 456L320 420L346 456H294Z" fill="#cfa96f" fill-opacity="0.3" stroke="#cfa96f" stroke-width="1.6"/>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
+  <circle cx="320" cy="612" r="6" stroke="#cfa96f" stroke-width="1.6"/>
+</svg>

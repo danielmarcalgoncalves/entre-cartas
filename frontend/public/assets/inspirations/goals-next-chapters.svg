@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#332616"/>
+      <stop offset="55%" stop-color="#22190e"/>
+      <stop offset="100%" stop-color="#140f08"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="44%">
+      <stop offset="0%" stop-color="#d19b58" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#140f08" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#d19b58" stroke-opacity="0.54" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#d19b58" stroke-opacity="0.28" stroke-width="1"/>
+  <!-- Brass Astrolabe / North Star & Distant Peaks -->
+  <circle cx="320" cy="348" r="148" stroke="#d19b58" stroke-opacity="0.48" stroke-width="2"/>
+  <circle cx="320" cy="348" r="118" stroke="#ece1c9" stroke-opacity="0.28" stroke-width="1.2" stroke-dasharray="4 6"/>
+  <path d="M320 180V516M152 348H488" stroke="#d19b58" stroke-opacity="0.35" stroke-width="1.2"/>
+  <path d="M320 228L340 328L440 348L340 368L320 468L300 368L200 348L300 328Z" fill="#d19b58" fill-opacity="0.22" stroke="#ece1c9" stroke-width="2"/>
+  <circle cx="320" cy="348" r="14" fill="#d19b58"/>
+  <!-- Open Horizon Line / Next Chapter Path -->
+  <path d="M164 522C230 486 284 486 320 508C356 486 410 486 476 522" stroke="#ece1c9" stroke-opacity="0.72" stroke-width="2" stroke-linecap="round"/>
+  <path d="M204 612H292M348 612H436" stroke="#d19b58" stroke-opacity="0.52" stroke-width="1.4"/>
+  <path d="M320 601L330 612L320 623L310 612Z" fill="#d19b58"/>
+</svg>

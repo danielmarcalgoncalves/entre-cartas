@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38291d"/>
+      <stop offset="55%" stop-color="#271c13"/>
+      <stop offset="100%" stop-color="#17100a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#b59268" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#17100a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.52" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#b59268" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="4 6"/>
+  <!-- Vintage Hourglass & Keepsake Frame -->
+  <rect x="220" y="216" width="200" height="278" rx="6" stroke="#b59268" stroke-opacity="0.35" stroke-width="1.4"/>
+  <path d="M254 246H386M254 464H386" stroke="#ece1c9" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M266 246C266 306 306 332 320 355C334 332 374 306 374 246" stroke="#cfa96f" stroke-width="2.2"/>
+  <path d="M266 464C266 404 306 378 320 355C334 378 374 404 374 464" stroke="#cfa96f" stroke-width="2.2"/>
+  <path d="M286 456C296 426 312 414 320 414C328 414 344 426 354 456H286Z" fill="#cfa96f" fill-opacity="0.45"/>
+  <circle cx="320" cy="382" r="3" fill="#ece1c9"/>
+  <circle cx="320" cy="396" r="2.5" fill="#ece1c9"/>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
+  <circle cx="320" cy="612" r="5" fill="#cfa96f"/>
+</svg>

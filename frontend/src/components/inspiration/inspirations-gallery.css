@@ -1,0 +1,351 @@
+/* ==========================================================================
+   BETWEEN LETTERS — INSPIRATIONS PAGE (CIRCULAR GALLERY & CATEGORY FILTERS)
+   ========================================================================== */
+
+.inspirations-shell {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(20px, 3vh, 36px) clamp(14px, 3vw, 36px) 56px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.inspirations-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.inspirations-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.34);
+  background: rgba(207, 169, 111, 0.08);
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-pollen, #cfa96f);
+}
+
+[data-theme="light"] .inspirations-eyebrow {
+  border-color: rgba(138, 131, 95, 0.4);
+  background: rgba(138, 131, 95, 0.1);
+  color: #7b3b18;
+}
+
+.inspirations-title {
+  margin: 0;
+  font-family: var(--display, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(32px, 4.4vw, 48px);
+  font-weight: 500;
+  line-height: 1.08;
+  color: var(--text-primary, #ece1c9);
+}
+
+.inspirations-intro {
+  margin: 0;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: clamp(16px, 1.4vw, 18.5px);
+  line-height: 1.55;
+  color: var(--text-secondary, #c9bc9f);
+}
+
+/* Integrated Literary Category Filter Bar */
+.inspirations-filter-region {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.inspirations-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 1060px;
+  width: 100%;
+}
+
+.inspirations-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.24);
+  background: rgba(34, 26, 19, 0.72);
+  color: var(--text-secondary, #c9bc9f);
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.inspirations-filter-pill:hover {
+  border-color: var(--color-pollen, #cfa96f);
+  color: var(--text-primary, #ece1c9);
+  transform: translateY(-1px);
+}
+
+.inspirations-filter-pill.is-selected {
+  background: linear-gradient(135deg, rgba(207, 169, 111, 0.24) 0%, rgba(173, 91, 48, 0.28) 100%);
+  border-color: var(--color-pollen, #cfa96f);
+  color: #faf0de;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="light"] .inspirations-filter-pill {
+  background: rgba(252, 249, 242, 0.9);
+  border-color: rgba(138, 131, 95, 0.34);
+  color: #4f483b;
+}
+
+[data-theme="light"] .inspirations-filter-pill:hover {
+  border-color: #8c4824;
+  color: #241c15;
+}
+
+[data-theme="light"] .inspirations-filter-pill.is-selected {
+  background: linear-gradient(135deg, #9d5027 0%, #7d3c1b 100%);
+  border-color: #7d3c1b;
+  color: #fcfaf4;
+}
+
+.inspirations-filter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.inspirations-filter-count {
+  font-size: 10px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.inspirations-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  color: var(--text-muted, #9c8e76);
+}
+
+.inspirations-clear-search-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.35);
+  background: transparent;
+  color: var(--color-pollen, #cfa96f);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-theme="light"] .inspirations-clear-search-btn {
+  color: #8c4824;
+  border-color: rgba(140, 72, 36, 0.4);
+}
+
+/* Interactive Circular Gallery Stage */
+.inspirations-gallery-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(390px, 58vh, 560px);
+  border-radius: 18px;
+  border: 1px solid rgba(207, 169, 111, 0.2);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 44%, rgba(207, 169, 111, 0.08) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(28, 22, 16, 0.68) 0%, rgba(19, 15, 11, 0.84) 100%);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(236, 225, 201, 0.06);
+  overflow: hidden;
+}
+
+[data-theme="light"] .inspirations-gallery-stage {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 44%, rgba(215, 162, 122, 0.16) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(250, 245, 234, 0.92) 0%, rgba(238, 228, 208, 0.94) 100%);
+  border-color: rgba(138, 131, 95, 0.32);
+  box-shadow: 0 16px 40px rgba(74, 70, 57, 0.1);
+}
+
+.inspirations-empty-state {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 18px;
+  color: var(--text-secondary, #c9bc9f);
+}
+
+/* Active Prompt Spotlight Reader Beneath the Gallery */
+.inspirations-spotlight-card {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 18px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  border-left: 3px solid var(--color-red-sands, #ad5b30);
+  background: rgba(34, 26, 19, 0.78);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+[data-theme="light"] .inspirations-spotlight-card {
+  background: rgba(252, 249, 242, 0.95);
+  border-color: rgba(138, 131, 95, 0.34);
+  border-left: 3px solid #9d5027;
+  box-shadow: 0 10px 26px rgba(74, 70, 57, 0.08);
+}
+
+.inspirations-spotlight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inspirations-spotlight-meta {
+  font-family: var(--sans, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-pollen, #cfa96f);
+}
+
+[data-theme="light"] .inspirations-spotlight-meta {
+  color: #8c4824;
+}
+
+.inspirations-spotlight-pos {
+  font-family: var(--sans, monospace);
+  font-size: 11px;
+  color: var(--text-muted, #9c8e76);
+}
+
+.inspirations-spotlight-question {
+  margin: 0;
+  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(19px, 2vw, 24px);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary, #ece1c9);
+}
+
+.inspirations-spotlight-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(207, 169, 111, 0.22);
+}
+
+.inspirations-spotlight-hint {
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  color: var(--text-muted, #9c8e76);
+}
+
+.inspirations-spotlight-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspirations-spotlight-btn {
+  padding: 6px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.34);
+  background: rgba(207, 169, 111, 0.1);
+  color: var(--text-primary, #ece1c9);
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.inspirations-spotlight-btn:hover {
+  background: rgba(207, 169, 111, 0.22);
+  border-color: var(--color-pollen, #cfa96f);
+}
+
+[data-theme="light"] .inspirations-spotlight-btn {
+  background: rgba(138, 131, 95, 0.1);
+  border-color: rgba(138, 131, 95, 0.38);
+  color: #3e3a2f;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (MOBILE, TABLET, LAPTOP, REDUCED HEIGHT)
+   ========================================================================== */
+@media (max-width: 768px) {
+  .inspirations-shell {
+    padding: 16px 12px 44px;
+    gap: 16px;
+  }
+
+  .inspirations-filter-bar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .inspirations-gallery-stage {
+    height: clamp(330px, 52vh, 430px);
+    border-radius: 14px;
+  }
+
+  .inspirations-spotlight-card {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-height: 620px) {
+  .inspirations-gallery-stage {
+    height: clamp(290px, 64vh, 420px);
+  }
+}

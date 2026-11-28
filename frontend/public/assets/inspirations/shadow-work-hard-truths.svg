@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#351118"/>
+      <stop offset="55%" stop-color="#220a10"/>
+      <stop offset="100%" stop-color="#130508"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="#9e4d45" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#130508" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.48" stroke-width="1.8"/>
+  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#9e4d45" stroke-opacity="0.42" stroke-width="1.2"/>
+  <!-- Crescent Eclipse & Candle Flame -->
+  <circle cx="320" cy="350" r="144" stroke="#cfa96f" stroke-opacity="0.3" stroke-width="1.4"/>
+  <path d="M362 246C306 254 264 301 264 358C264 415 306 462 362 470C318 486 266 472 234 434C202 396 202 320 234 282C266 244 318 230 362 246Z" fill="#cfa96f" fill-opacity="0.22" stroke="#ece1c9" stroke-width="2"/>
+  <!-- Quiet Candle Flame -->
+  <path d="M342 308C362 332 372 356 372 376C372 396 358 410 342 410C326 410 312 396 312 376C312 356 322 332 342 308Z" fill="#cfa96f" fill-opacity="0.34" stroke="#cfa96f" stroke-width="2"/>
+  <path d="M342 344C351 356 356 368 356 378C356 388 350 396 342 396C334 396 328 388 328 378C328 368 333 356 342 344Z" fill="#ece1c9" fill-opacity="0.86"/>
+  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
+  <path d="M320 600C326 608 326 618 320 624C314 618 314 608 320 600Z" fill="#cfa96f"/>
+</svg>

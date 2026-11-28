@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { letters, type Letter } from "@/lib/letters";
 import { Tape, Sticker } from "@/components/paper-kit";
+import PullInspirationModal from "@/components/journal/PullInspirationModal";
+import { getPromptById, getRandomPrompt, type JournalPrompt } from "@/lib/prompts";
 import { useAuth } from "@/hooks/useAuth";
 import { useGuestDemo } from "@/hooks/useGuestDemo";
 import { api } from "@/services/api";
@@ -63,11 +64,13 @@ import {
   getNotebookDates,
   getNotebookTheme,
   getPaperColorById,
+  loadSelectedPromptIdForContext,
   loadUserNotebooks,
   normalizeNotebookPageForStorage,
   playPaperSound,
   renameUserNotebook,
   saveAllNotebooks,
+  saveSelectedPromptIdForContext,
   loadAllRawNotebooks,
   type Notebook,
   type NotebookColorOption,
@@ -264,6 +267,7 @@ function getPageFullPersistenceSignature(page: NotebookPage): string {
     polaroidLegenda: (page as any).polaroid_legenda || "",
     attachments: page.attachments || [],
     stickers: page.stickers || [],
+    inspirationPromptId: page.inspirationPromptId ?? null,
   });
 }
 
@@ -291,8 +295,8 @@ export default function JournalEditor() {
     setGuestNotebooks,
     guestActiveNotebookId,
     setGuestActiveNotebookId,
-    guestPinnedTheme,
-    setGuestPinnedTheme,
+    guestSelectedPromptId,
+    setGuestSelectedPromptId,
   } = useGuestDemo();
 
   const [guestPromptOpen, setGuestPromptOpen] = useState(false);
@@ -364,9 +368,6 @@ export default function JournalEditor() {
 
   const [dataFormatada, setDataFormatada] = useState("");
 
-  // Pinned theme
-  const [temaSalvo, setTemaSalvo] = useState<string>("");
-
   // Customization Menu
   const [customMenuOpen, setCustomMenuOpen] = useState(false);
   const [sheetBgId, setSheetBgId] = useState("marfim");
@@ -375,11 +376,12 @@ export default function JournalEditor() {
   const [inkColor, setInkColor] = useState("#262626");
   const [fontFamilyId, setFontFamilyId] = useState("caveat");
 
-  // Inspiration & Like Modals
+  // Inspiration & Like Modals (100 prompts backed by prompts.json)
   const [inspiracaoModal, setInspiracaoModal] = useState(false);
   const [likeModalOpen, setLikeModalOpen] = useState(false);
-  const [cartaInspiracao, setCartaInspiracao] = useState<Letter | null>(null);
-  const [promptTexto, setPromptTexto] = useState("");
+  const [selectedPromptId, setSelectedPromptId] = useState<number | null>(null);
+  const [candidatePrompt, setCandidatePrompt] = useState<JournalPrompt | null>(null);
+  const recentPromptIdsRef = useRef<number[]>([]);
 
   // Feedback, Autosave & Navigation Protection
   const [salvando, setSalvando] = useState(false);
@@ -404,6 +406,15 @@ export default function JournalEditor() {
   const [desktopEditorMode, setDesktopEditorMode] = useState<"edit" | "writing">("edit");
   const prefersReducedMotion = useReducedMotion();
   const isWritingMode = desktopEditorMode === "writing";
+  const selectedPrompt =
+    selectedPromptId !== null ? getPromptById(selectedPromptId) : null;
+  const showPersistentPromptCard =
+    isWritingMode &&
+    !modoFoco &&
+    !selectedScrapbookItem &&
+    !photoModalOpen &&
+    !stickerDrawerOpen &&
+    Boolean(selectedPrompt);
 
   const handleSwitchDesktopMode = useCallback(
     (nextMode: "edit" | "writing") => {
@@ -445,7 +456,7 @@ export default function JournalEditor() {
       const sheetEl = sheetCardRef.current;
       if (!leftEl || !rightEl || !sheetEl) return;
 
-      if (isMobileViewport || modoFoco || window.innerWidth <= 1210) {
+      if (isMobileViewport || modoFoco || window.innerWidth <= (isWritingMode ? 979 : 1210)) {
         leftEl.style.transform = "";
         rightEl.style.transform = "";
         return;
@@ -482,7 +493,7 @@ export default function JournalEditor() {
       window.removeEventListener("resize", syncSideRailsWithScroll);
       resizeObserver?.disconnect();
     };
-  }, [isMobileViewport, modoFoco, isWritingMode, selectedScrapbookItem, currentPageIndex]);
+  }, [isMobileViewport, modoFoco, isWritingMode, selectedScrapbookItem, currentPageIndex, selectedPromptId]);
   const [mobileSheetMetrics, setMobileSheetMetrics] = useState({
     scale: 0.65,
     width: Math.round(JOURNAL_PAGE_WIDTH * 0.65),
@@ -502,7 +513,7 @@ export default function JournalEditor() {
       setIsMobileViewport(matches);
       if (!matches) return;
 
-      const vw = window.innerWidth;
+      const vw = document.documentElement.clientWidth || window.innerWidth;
       const rawVh = window.innerHeight;
       const prev = lockedMobileViewportRef.current;
       const widthChanged = Math.abs(vw - prev.width) > 24;
@@ -635,18 +646,29 @@ export default function JournalEditor() {
     setDataFormatada(dataExtenso);
   }, []);
 
-  // Load pinned theme cleanly depending on auth vs guest mode
+  // Sync active inspiration prompt ID with the current Journal / page context
   useEffect(() => {
     if (authLoading) return;
-    if (isGuestMode) {
-      setTemaSalvo(guestPinnedTheme || "");
+    const curPage = latestStateRef.current.cadernoPaginas[currentPageIndex];
+    const pagePrompt = getPromptById(curPage?.inspirationPromptId);
+    if (pagePrompt) {
+      setSelectedPromptId(pagePrompt.id);
       return;
     }
-    try {
-      const temaSalvoStorage = window.localStorage.getItem(PINNED_THEME_STORAGE_KEY);
-      setTemaSalvo(temaSalvoStorage || "");
-    } catch {}
-  }, [authLoading, isGuestMode, guestPinnedTheme]);
+    if (isGuestMode) {
+      const guestPrompt = getPromptById(guestSelectedPromptId);
+      setSelectedPromptId(guestPrompt ? guestPrompt.id : null);
+      return;
+    }
+    setSelectedPromptId(loadSelectedPromptIdForContext(user?.id, activeNotebookId));
+  }, [
+    authLoading,
+    isGuestMode,
+    user?.id,
+    activeNotebookId,
+    currentPageIndex,
+    guestSelectedPromptId,
+  ]);
 
   // Close customization menu when clicking outside
   useEffect(() => {
@@ -814,6 +836,10 @@ export default function JournalEditor() {
       setCadernoTitulo("");
       setCadernoConteudo("");
       setCadernoFavoritado(false);
+      setSelectedPromptId(null);
+      setCandidatePrompt(null);
+      setInspiracaoModal(false);
+      recentPromptIdsRef.current = [];
     };
     window.addEventListener(SESSION_CLEARED_EVENT, resetEditorMemory);
   return () => {
@@ -850,6 +876,7 @@ export default function JournalEditor() {
     sheetBgId,
     inkColorId,
     fontFamilyId,
+    selectedPromptId,
   });
   latestStateRef.current = {
     user,
@@ -863,6 +890,7 @@ export default function JournalEditor() {
     sheetBgId,
     inkColorId,
     fontFamilyId,
+    selectedPromptId,
   };
 
   const getMergedPagesSnapshot = useCallback(
@@ -870,6 +898,8 @@ export default function JournalEditor() {
       const s = latestStateRef.current;
       const basePages = overridePages ? [...overridePages] : [...s.cadernoPaginas];
       if (!overridePages && basePages[s.currentPageIndex]) {
+        const resolvedPromptId =
+          basePages[s.currentPageIndex].inspirationPromptId ?? s.selectedPromptId ?? undefined;
         basePages[s.currentPageIndex] = {
           ...basePages[s.currentPageIndex],
           titulo: s.cadernoTitulo,
@@ -879,6 +909,7 @@ export default function JournalEditor() {
           tipoPapel: s.sheetBgId,
           corTinta: s.inkColorId,
           fonte: s.fontFamilyId,
+          ...(resolvedPromptId !== undefined ? { inspirationPromptId: resolvedPromptId } : {}),
         };
       }
       return basePages;
@@ -1315,6 +1346,8 @@ export default function JournalEditor() {
 
     const nextPages = [...cur.cadernoPaginas];
     if (nextPages[cur.currentPageIndex]) {
+      const resolvedPromptId =
+        nextPages[cur.currentPageIndex].inspirationPromptId ?? cur.selectedPromptId ?? undefined;
       nextPages[cur.currentPageIndex] = {
         ...nextPages[cur.currentPageIndex],
         titulo: tituloSalvar,
@@ -1324,6 +1357,7 @@ export default function JournalEditor() {
         tipoPapel: customStyle?.tipoPapel ?? cur.sheetBgId,
         corTinta: customStyle?.corTinta ?? cur.inkColorId,
         fonte: customStyle?.fonte ?? cur.fontFamilyId,
+        ...(resolvedPromptId !== undefined ? { inspirationPromptId: resolvedPromptId } : {}),
       };
     }
 
@@ -2447,6 +2481,7 @@ export default function JournalEditor() {
                 tipoPapel: cur.sheetBgId,
                 corTinta: cur.inkColorId,
                 fonte: cur.fontFamilyId,
+                ...(selectedPromptId !== null ? { inspirationPromptId: selectedPromptId } : {}),
               },
             ]
           : [];
@@ -2481,6 +2516,9 @@ export default function JournalEditor() {
 
         try {
           window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, novoCaderno.id);
+          if (selectedPromptId !== null) {
+            saveSelectedPromptIdForContext(user?.id, novoCaderno.id, selectedPromptId);
+          }
         } catch {}
 
         setActiveNotebookId(novoCaderno.id);
@@ -2571,28 +2609,81 @@ export default function JournalEditor() {
     setTimeout(() => setMensagemSucesso(""), 2500);
   };
 
+  const recordRecentPromptId = useCallback((promptId: number) => {
+    const filtered = recentPromptIdsRef.current.filter((id) => id !== promptId);
+    recentPromptIdsRef.current = [promptId, ...filtered].slice(0, 40);
+  }, []);
+
   const sortearInspiracao = () => {
-    const carta = letters[Math.floor(Math.random() * letters.length)];
-    const prompt = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
-    setCartaInspiracao(carta);
-    setPromptTexto(prompt);
+    const excluded = [selectedPromptId, candidatePrompt?.id, ...recentPromptIdsRef.current];
+    const nextPrompt = getRandomPrompt(excluded);
+    recordRecentPromptId(nextPrompt.id);
+    setCandidatePrompt(nextPrompt);
     setInspiracaoModal(true);
     playPaperSound();
   };
 
-  const aplicarInspiracao = () => {
-    if (promptTexto) {
-      setTemaSalvo(promptTexto);
-      if (isGuestMode) {
-        setGuestPinnedTheme(promptTexto);
-      } else {
-        try {
-          window.localStorage.setItem(PINNED_THEME_STORAGE_KEY, promptTexto);
-        } catch {}
+  const handleOpenSavedInspiration = () => {
+    if (selectedPrompt) {
+      setCandidatePrompt(selectedPrompt);
+      setInspiracaoModal(true);
+      playPaperSound();
+      return;
+    }
+    sortearInspiracao();
+  };
+
+  const handlePullAnotherPrompt = () => {
+    const excluded = [
+      candidatePrompt?.id,
+      ...recentPromptIdsRef.current,
+      selectedPromptId,
+    ];
+    const nextPrompt = getRandomPrompt(excluded);
+    recordRecentPromptId(nextPrompt.id);
+    setCandidatePrompt(nextPrompt);
+    playPaperSound();
+  };
+
+  const handleKeepPromptAndWrite = (prompt: JournalPrompt) => {
+    const valid = getPromptById(prompt.id);
+    if (!valid) return;
+
+    setSelectedPromptId(valid.id);
+    if (isGuestMode) {
+      setGuestSelectedPromptId(valid.id);
+    } else {
+      saveSelectedPromptIdForContext(user?.id, activeNotebookId, valid.id);
+    }
+
+    const cur = latestStateRef.current;
+    const nextPages = [...cur.cadernoPaginas];
+    if (nextPages[cur.currentPageIndex]) {
+      const updatedPage: NotebookPage = {
+        ...nextPages[cur.currentPageIndex],
+        inspirationPromptId: valid.id,
+      };
+      nextPages[cur.currentPageIndex] = updatedPage;
+      latestStateRef.current.cadernoPaginas = nextPages;
+      setCadernoPaginas(nextPages);
+
+      if (cur.activeNotebook && isJournalPageMeaningful(updatedPage)) {
+        syncLocalNotebooksStorage(cur.activeNotebook.id, nextPages, true);
+        editRevisionRef.current += 1;
+        setEditRevision((r) => r + 1);
       }
     }
+
     setInspiracaoModal(false);
     playPaperSound();
+
+    if (desktopEditorMode !== "writing") {
+      handleSwitchDesktopMode("writing");
+    }
+
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
   };
 
   const renderCustomizationMenu = (isInFocus = false) => (
@@ -2896,6 +2987,23 @@ export default function JournalEditor() {
                 <polyline points="15 18 9 12 15 6" />
               </svg>
             </button>
+
+            {isMobileViewport && showPersistentPromptCard && selectedPrompt && (
+              <button
+                type="button"
+                className="journal-mobile-prompt-card"
+                onClick={handleOpenSavedInspiration}
+                aria-label={`Active inspiration prompt: ${selectedPrompt.prompt}. Tap to review or pull another prompt.`}
+              >
+                <span className="journal-mobile-prompt-copy">
+                  <span className="journal-mobile-prompt-cat">
+                    {selectedPrompt.category} · #{String(selectedPrompt.id).padStart(2, "0")}
+                  </span>
+                  <span className="journal-mobile-prompt-text">“{selectedPrompt.prompt}”</span>
+                </span>
+                <span className="journal-mobile-prompt-action">Review ↻</span>
+              </button>
+            )}
 
             <div
               ref={sheetCardRef}
@@ -3397,33 +3505,6 @@ export default function JournalEditor() {
                   </span>
                 </button>
               )}
-
-              {temaSalvo && (
-                <div className="pinned-theme-box">
-                  <div className="pinned-theme-top">
-                    <span className="pinned-theme-label">TODAY&apos;S THEME</span>
-                    <button
-                      type="button"
-                      className="pinned-theme-clear"
-                      onClick={() => {
-                        setTemaSalvo("");
-                        if (isGuestMode) {
-                          setGuestPinnedTheme("");
-                        } else {
-                          try {
-                            window.localStorage.removeItem(PINNED_THEME_STORAGE_KEY);
-                          } catch {}
-                        }
-                      }}
-                      title="Remove theme"
-                      aria-label="Remove pinned theme"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                  <p className="pinned-theme-phrase">“{temaSalvo}”</p>
-                </div>
-              )}
                 </motion.div>
               ) : (
                 <motion.div
@@ -3438,6 +3519,28 @@ export default function JournalEditor() {
                       : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
                   }
                 >
+                  {showPersistentPromptCard && selectedPrompt && (
+                    <div className="journal-rail-group">
+                      <span className="journal-rail-group-label">Active Inspiration</span>
+                      <button
+                        type="button"
+                        className="journal-active-prompt-card"
+                        onClick={handleOpenSavedInspiration}
+                        title="Click to review, keep, or replace this writing prompt"
+                        aria-label={`Active inspiration prompt: ${selectedPrompt.prompt}. Category: ${selectedPrompt.category}. Click to review or pull another prompt.`}
+                      >
+                        <span className="journal-active-prompt-top">
+                          <span className="journal-active-prompt-cat">{selectedPrompt.category}</span>
+                          <span className="journal-active-prompt-badge">
+                            #{String(selectedPrompt.id).padStart(2, "0")}
+                          </span>
+                        </span>
+                        <p className="journal-active-prompt-text">“{selectedPrompt.prompt}”</p>
+                        <span className="journal-active-prompt-hint">Review or pull another ↻</span>
+                      </button>
+                    </div>
+                  )}
+
                   <span className="journal-rail-group-label">Writing Style</span>
                   <div className="journal-writing-custom-panel" aria-label="Writing customization">
                     <div className="journal-writing-custom-row">
@@ -3929,68 +4032,15 @@ export default function JournalEditor() {
         )}
       </AnimatePresence>
 
-      {/* Writing Inspiration Modal */}
-      <AnimatePresence>
-        {inspiracaoModal && cartaInspiracao && (
-          <div
-            className="inspiration-modal-backdrop"
-            onClick={() => setInspiracaoModal(false)}
-          >
-            <motion.div
-              className="inspiration-modal-sheet"
-              onClick={(e) => e.stopPropagation()}
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            >
-              <Tape className="modal-tape" />
-              <div className="modal-top">
-                <span className="modal-kicker">ARCHIVE INSPIRATION</span>
-                <button
-                  type="button"
-                  className="modal-close-btn"
-                  onClick={() => setInspiracaoModal(false)}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="inspiration-prompt-box">
-                <small className="prompt-label">WRITING PROMPT</small>
-                <p className="prompt-text">“{promptTexto}”</p>
-              </div>
-
-              <div className="inspiration-letter-excerpt">
-                <span className="excerpt-label">
-                  Excerpt from “{cartaInspiracao.title}”:
-                </span>
-                <blockquote>“{cartaInspiracao.excerpt}”</blockquote>
-                <span className="excerpt-author">
-                  — {cartaInspiracao.sender}
-                </span>
-              </div>
-
-              <div className="inspiration-modal-actions">
-                <button
-                  type="button"
-                  className="btn-shuffle-inspire"
-                  onClick={sortearInspiracao}
-                >
-                  Pull another prompt
-                </button>
-
-                <button
-                  type="button"
-                  className="primary-cta"
-                  onClick={aplicarInspiracao}
-                >
-                  <span>Pin this theme</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Writing Inspiration Selector Modal (FlipCard + 100 Prompts) */}
+      <PullInspirationModal
+        isOpen={inspiracaoModal}
+        candidatePrompt={candidatePrompt}
+        savedPromptId={selectedPromptId}
+        onClose={() => setInspiracaoModal(false)}
+        onPullAnother={handlePullAnotherPrompt}
+        onKeepPrompt={handleKeepPromptAndWrite}
+      />
 
       {/* Like Page Modal (Same interaction and visual style as Pull Inspiration) */}
       <AnimatePresence>
