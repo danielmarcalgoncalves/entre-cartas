@@ -2,6 +2,7 @@
 
 import React, { useId, useRef, useState } from "react";
 import {
+  resolveAttachmentFilterCss,
   type JournalAttachment,
   type JournalSticker,
 } from "@/lib/journal-storage";
@@ -21,17 +22,262 @@ export type SelectedScrapbookItem =
 
 export interface ScrapbookLayerProps {
   attachments?: JournalAttachment[];
+  pendingAttachment?: JournalAttachment | null;
   stickers?: JournalSticker[];
   readonly?: boolean;
   sheetScale?: number;
   selectedItem?: SelectedScrapbookItem;
   onSelectItem?: (item: SelectedScrapbookItem) => void;
   onChangeAttachments?: (next: JournalAttachment[], commit?: boolean) => void;
+  onChangePendingAttachment?: (next: JournalAttachment) => void;
+  onCancelPendingAttachment?: () => void;
   onChangeStickers?: (next: JournalSticker[], commit?: boolean) => void;
 }
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
+}
+
+type ResizeCorner = "nw" | "ne" | "sw" | "se";
+
+function computeResizedBox(params: {
+  corner: ResizeCorner;
+  dx: number;
+  dy: number;
+  origX: number;
+  origY: number;
+  origW: number;
+  origH: number;
+  rotationDeg: number;
+  minW: number;
+  minH: number;
+}): { x: number; y: number; width: number; height: number } {
+  const { corner, dx, dy, origX, origY, origW, origH, rotationDeg, minW, minH } = params;
+  const aspect = origH > 0 ? origW / origH : 1;
+  const rad = (rotationDeg * Math.PI) / 180;
+  const localDx = dx * Math.cos(rad) + dy * Math.sin(rad);
+  const growsRight = corner === "se" || corner === "ne";
+  const growsDown = corner === "se" || corner === "sw";
+
+  const widthDelta = growsRight ? localDx : -localDx;
+  const maxW = growsRight ? JOURNAL_PAGE_WIDTH - origX : origX + origW;
+  const maxH = growsDown ? JOURNAL_PAGE_HEIGHT - origY : origY + origH;
+
+  let nextW = clamp(origW + widthDelta, minW, Math.max(minW, maxW));
+  let nextH = clamp(nextW / aspect, minH, Math.max(minH, maxH));
+  nextW = clamp(nextH * aspect, minW, Math.max(minW, maxW));
+
+  const finalW = Math.round(nextW);
+  const finalH = Math.round(nextH);
+  const x = growsRight
+    ? origX
+    : Math.round(clamp(origX + (origW - finalW), 0, JOURNAL_PAGE_WIDTH - finalW));
+  const y = growsDown
+    ? origY
+    : Math.round(clamp(origY + (origH - finalH), 0, JOURNAL_PAGE_HEIGHT - finalH));
+
+  return { x, y, width: finalW, height: finalH };
+}
+
+const CORNER_CURSORS: Record<ResizeCorner, string> = {
+  nw: "nwse-resize",
+  se: "nwse-resize",
+  ne: "nesw-resize",
+  sw: "nesw-resize",
+};
+
+function SelectionOverlay({
+  label,
+  rotation,
+  isRotating,
+  isPending = false,
+  onStartRotate,
+  onStartResize,
+  onDelete,
+}: {
+  label: string;
+  rotation: number;
+  isRotating: boolean;
+  isPending?: boolean;
+  onStartRotate: (e: React.PointerEvent) => void;
+  onStartResize: (e: React.PointerEvent, corner: ResizeCorner) => void;
+  onDelete: (e: React.MouseEvent) => void;
+}) {
+  const corners: Array<{ id: ResizeCorner; pos: React.CSSProperties }> = [
+    { id: "nw", pos: { top: "-13px", left: "-13px" } },
+    { id: "ne", pos: { top: "-13px", right: "-13px" } },
+    { id: "sw", pos: { bottom: "-13px", left: "-13px" } },
+    { id: "se", pos: { bottom: "-13px", right: "-13px" } },
+  ];
+
+  return (
+    <div
+      aria-hidden="false"
+      style={{
+        position: "absolute",
+        inset: "-3px",
+        border: isPending ? "1.5px dashed #cfa96f" : "1.5px solid #cfa96f",
+        boxShadow: "0 0 0 1px rgba(24, 15, 8, 0.45)",
+        borderRadius: "3px",
+        pointerEvents: "none",
+      }}
+    >
+      {isPending && (
+        <span
+          className="scrapbook-preview-pill"
+          style={{
+            position: "absolute",
+            top: "-35px",
+            left: "-2px",
+            padding: "2px 8px",
+            borderRadius: "999px",
+            backgroundColor: "rgba(27, 20, 14, 0.92)",
+            border: "1px solid rgba(207, 169, 111, 0.65)",
+            color: "#f7ebd3",
+            fontSize: "9.5px",
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            whiteSpace: "nowrap",
+            boxShadow: "0 2px 6px rgba(15, 9, 4, 0.28)",
+          }}
+        >
+          Preview
+        </span>
+      )}
+      {/* Connector stem to top rotation handle */}
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: "-15px",
+          left: "50%",
+          width: "1.5px",
+          height: "14px",
+          transform: "translateX(-50%)",
+          backgroundColor: "#cfa96f",
+          boxShadow: "0 0 0 0.5px rgba(24, 15, 8, 0.35)",
+        }}
+      />
+
+      <button
+        type="button"
+        aria-label={`Rotate ${label}`}
+        title="Drag to rotate"
+        onPointerDown={onStartRotate}
+        style={{
+          position: "absolute",
+          top: "-38px",
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: "26px",
+          height: "26px",
+          borderRadius: "999px",
+          backgroundColor: "#fcf7eb",
+          border: "1.5px solid #7b4c24",
+          boxShadow: "0 2px 6px rgba(15, 9, 4, 0.32)",
+          color: "#6b4423",
+          fontSize: "12px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "grab",
+          touchAction: "none",
+          pointerEvents: "auto",
+        }}
+      >
+        ↻
+      </button>
+
+      {isRotating && (
+        <span
+          style={{
+            position: "absolute",
+            top: "-62px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            padding: "2px 7px",
+            borderRadius: "999px",
+            backgroundColor: "rgba(24, 18, 13, 0.92)",
+            border: "1px solid rgba(207, 169, 111, 0.55)",
+            color: "#f7ebd3",
+            fontSize: "10px",
+            fontWeight: 700,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {Math.round(rotation)}°
+        </span>
+      )}
+
+      <button
+        type="button"
+        aria-label={isPending ? `Cancel preview ${label}` : `Remove ${label}`}
+        title={isPending ? `Cancel preview ${label}` : `Remove ${label}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={onDelete}
+        style={{
+          position: "absolute",
+          top: "-38px",
+          right: "-8px",
+          width: "24px",
+          height: "24px",
+          borderRadius: "999px",
+          backgroundColor: "#8c2626",
+          border: "1.5px solid #fdf7eb",
+          boxShadow: "0 2px 6px rgba(15, 9, 4, 0.32)",
+          color: "#fdf7eb",
+          fontSize: "11px",
+          fontWeight: 700,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "pointer",
+          touchAction: "none",
+          pointerEvents: "auto",
+        }}
+      >
+        ✕
+      </button>
+
+      {corners.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-label={`Resize ${label} from ${c.id.toUpperCase()} corner`}
+          title="Drag corner to resize"
+          onPointerDown={(e) => onStartResize(e, c.id)}
+          style={{
+            position: "absolute",
+            ...c.pos,
+            width: "26px",
+            height: "26px",
+            padding: 0,
+            border: "none",
+            background: "transparent",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: CORNER_CURSORS[c.id],
+            touchAction: "none",
+            pointerEvents: "auto",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: "12px",
+              height: "12px",
+              borderRadius: "999px",
+              backgroundColor: "#fcf7eb",
+              border: "2px solid #7b4c24",
+              boxShadow: "0 1px 4px rgba(15, 9, 4, 0.35)",
+            }}
+          />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function getAttachmentFrameStyle(style: JournalAttachment["style"]): React.CSSProperties {
@@ -73,30 +319,46 @@ function getAttachmentFrameStyle(style: JournalAttachment["style"]): React.CSSPr
 
 export function ScrapbookLayer({
   attachments = [],
+  pendingAttachment = null,
   stickers = [],
   readonly = false,
   sheetScale = 1,
   selectedItem = null,
   onSelectItem,
   onChangeAttachments,
+  onChangePendingAttachment,
+  onCancelPendingAttachment,
   onChangeStickers,
 }: ScrapbookLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [isInteracting, setIsInteracting] = useState(false);
+  const [activeDragInfo, setActiveDragInfo] = useState<{
+    kind: "attachment" | "sticker";
+    id: string;
+    mode: "move" | "resize" | "rotate";
+  } | null>(null);
   const contourFilterId = `paper-contour-${useId().replace(/:/g, "")}`;
 
   const safeScale = sheetScale > 0 ? sheetScale : 1;
+  const renderedAttachments =
+    !readonly && pendingAttachment ? [...attachments, pendingAttachment] : attachments;
+
+  const isPendingAttachment = (id: string) =>
+    !readonly && Boolean(pendingAttachment && pendingAttachment.id === id);
 
   const startDragAttachment = (
     e: React.PointerEvent,
     item: JournalAttachment,
-    mode: "move" | "resize" | "rotate"
+    mode: "move" | "resize" | "rotate",
+    corner: ResizeCorner = "se"
   ) => {
     if (readonly) return;
     e.stopPropagation();
     e.preventDefault();
+    const editingPending = isPendingAttachment(item.id);
     onSelectItem?.({ kind: "attachment", id: item.id });
     setIsInteracting(true);
+    setActiveDragInfo({ kind: "attachment", id: item.id, mode });
 
     const startClientX = e.clientX;
     const startClientY = e.clientY;
@@ -104,85 +366,114 @@ export function ScrapbookLayer({
     const origY = item.y;
     const origW = item.width;
     const origH = item.height;
-    const aspect = origH > 0 ? origW / origH : 1;
     const rect = layerRef.current?.getBoundingClientRect();
     const centerX = rect ? rect.left + (origX + origW / 2) * safeScale : startClientX;
     const centerY = rect ? rect.top + (origY + origH / 2) * safeScale : startClientY;
     const startAngle = Math.atan2(startClientY - centerY, startClientX - centerX);
     const origRot = item.rotation || 0;
 
+    let latestPending = item;
     let latestList = attachments;
+
+    const applyTransform = (att: JournalAttachment, dx: number, dy: number, curAngle: number): JournalAttachment => {
+      if (mode === "move") {
+        return {
+          ...att,
+          x: Math.round(clamp(origX + dx, 0, JOURNAL_PAGE_WIDTH - att.width)),
+          y: Math.round(clamp(origY + dy, 0, JOURNAL_PAGE_HEIGHT - att.height)),
+        };
+      }
+      if (mode === "resize") {
+        const resized = computeResizedBox({
+          corner,
+          dx,
+          dy,
+          origX,
+          origY,
+          origW,
+          origH,
+          rotationDeg: origRot,
+          minW: 64,
+          minH: 56,
+        });
+        return {
+          ...att,
+          x: resized.x,
+          y: resized.y,
+          width: resized.width,
+          height: resized.height,
+        };
+      }
+      const degDelta = ((curAngle - startAngle) * 180) / Math.PI;
+      return {
+        ...att,
+        rotation: Math.round(clamp(origRot + degDelta, -180, 180)),
+      };
+    };
 
     const handleMove = (mv: PointerEvent) => {
       const dx = (mv.clientX - startClientX) / safeScale;
       const dy = (mv.clientY - startClientY) / safeScale;
+      const curAngle = Math.atan2(mv.clientY - centerY, mv.clientX - centerX);
 
-      latestList = attachments.map((att) => {
-        if (att.id !== item.id) return att;
-        if (mode === "move") {
-          return {
-            ...att,
-            x: Math.round(clamp(origX + dx, 0, JOURNAL_PAGE_WIDTH - att.width)),
-            y: Math.round(clamp(origY + dy, 0, JOURNAL_PAGE_HEIGHT - att.height)),
-          };
-        }
-        if (mode === "resize") {
-          const nextW = Math.round(clamp(origW + dx, 64, JOURNAL_PAGE_WIDTH - origX));
-          const nextH = Math.round(clamp(nextW / aspect, 56, JOURNAL_PAGE_HEIGHT - origY));
-          return {
-            ...att,
-            width: nextW,
-            height: nextH,
-          };
-        }
-        const curAngle = Math.atan2(mv.clientY - centerY, mv.clientX - centerX);
-        const degDelta = ((curAngle - startAngle) * 180) / Math.PI;
-        return {
-          ...att,
-          rotation: Math.round(clamp(origRot + degDelta, -180, 180)),
-        };
-      });
+      if (editingPending) {
+        latestPending = applyTransform(item, dx, dy, curAngle);
+        onChangePendingAttachment?.(latestPending);
+        return;
+      }
 
+      latestList = attachments.map((att) =>
+        att.id === item.id ? applyTransform(att, dx, dy, curAngle) : att
+      );
       onChangeAttachments?.(latestList, false);
     };
 
     const handleUp = () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
       setIsInteracting(false);
-      onChangeAttachments?.(latestList, true);
+      setActiveDragInfo(null);
+      if (editingPending) {
+        onChangePendingAttachment?.(latestPending);
+      } else {
+        onChangeAttachments?.(latestList, true);
+      }
     };
 
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
   };
 
   const startDragSticker = (
     e: React.PointerEvent,
     item: JournalSticker,
-    mode: "move" | "resize" | "rotate"
+    mode: "move" | "resize" | "rotate",
+    corner: ResizeCorner = "se"
   ) => {
     if (readonly) return;
     e.stopPropagation();
     e.preventDefault();
     onSelectItem?.({ kind: "sticker", id: item.id });
     setIsInteracting(true);
+    setActiveDragInfo({ kind: "sticker", id: item.id, mode });
 
     const def = getStickerById(item.stickerId);
     const baseW = def?.defaultWidth || 84;
     const baseH = def?.defaultHeight || 84;
-    const curW = baseW * (item.scale || 1);
-    const curH = baseH * (item.scale || 1);
+    const origScale = item.scale || 1;
+    const origW = baseW * origScale;
+    const origH = baseH * origScale;
 
     const startClientX = e.clientX;
     const startClientY = e.clientY;
     const origX = item.x;
     const origY = item.y;
-    const origScale = item.scale || 1;
 
     const rect = layerRef.current?.getBoundingClientRect();
-    const centerX = rect ? rect.left + (origX + curW / 2) * safeScale : startClientX;
-    const centerY = rect ? rect.top + (origY + curH / 2) * safeScale : startClientY;
+    const centerX = rect ? rect.left + (origX + origW / 2) * safeScale : startClientX;
+    const centerY = rect ? rect.top + (origY + origH / 2) * safeScale : startClientY;
     const startAngle = Math.atan2(startClientY - centerY, startClientX - centerX);
     const origRot = item.rotation || 0;
 
@@ -204,10 +495,25 @@ export function ScrapbookLayer({
           };
         }
         if (mode === "resize") {
-          const deltaScale = dx / Math.max(baseW, 40);
-          const nextScale = Number(clamp(origScale + deltaScale, 0.45, 2.4).toFixed(2));
+          const resized = computeResizedBox({
+            corner,
+            dx,
+            dy,
+            origX,
+            origY,
+            origW,
+            origH,
+            rotationDeg: origRot,
+            minW: baseW * 0.45,
+            minH: baseH * 0.45,
+          });
+          const nextScale = Number(
+            clamp(resized.width / Math.max(baseW, 1), 0.45, 2.4).toFixed(2)
+          );
           return {
             ...stk,
+            x: resized.x,
+            y: resized.y,
             scale: nextScale,
           };
         }
@@ -225,12 +531,15 @@ export function ScrapbookLayer({
     const handleUp = () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
       setIsInteracting(false);
+      setActiveDragInfo(null);
       onChangeStickers?.(latestList, true);
     };
 
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
   };
 
   const handleItemKeyDown = (
@@ -239,15 +548,22 @@ export function ScrapbookLayer({
     id: string
   ) => {
     if (readonly) return;
+    const editingPending = kind === "attachment" && isPendingAttachment(id);
     const step = e.shiftKey ? 10 : 2;
     if (e.key === "Escape") {
       e.stopPropagation();
-      onSelectItem?.(null);
+      if (!editingPending) {
+        onSelectItem?.(null);
+      }
       return;
     }
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       e.stopPropagation();
+      if (editingPending) {
+        onCancelPendingAttachment?.();
+        return;
+      }
       if (kind === "attachment") {
         onChangeAttachments?.(attachments.filter((a) => a.id !== id), true);
       } else {
@@ -261,6 +577,14 @@ export function ScrapbookLayer({
       e.stopPropagation();
       const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
       const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+      if (editingPending && pendingAttachment) {
+        onChangePendingAttachment?.({
+          ...pendingAttachment,
+          x: Math.round(clamp(pendingAttachment.x + dx, 0, JOURNAL_PAGE_WIDTH - pendingAttachment.width)),
+          y: Math.round(clamp(pendingAttachment.y + dy, 0, JOURNAL_PAGE_HEIGHT - pendingAttachment.height)),
+        });
+        return;
+      }
       if (kind === "attachment") {
         onChangeAttachments?.(
           attachments.map((a) =>
@@ -304,7 +628,7 @@ export function ScrapbookLayer({
         height: `${JOURNAL_PAGE_HEIGHT}px`,
         pointerEvents: "none",
         zIndex: 12,
-        overflow: "hidden",
+        overflow: readonly ? "hidden" : "visible",
       }}
       aria-label={readonly ? undefined : "Scrapbook decorations layer"}
     >
@@ -322,17 +646,31 @@ export function ScrapbookLayer({
         </defs>
       </svg>
 
-      {/* Photographs */}
-      {attachments.map((att) => {
+      {/* Photographs (committed + optional uncommitted temporary preview via identical renderer) */}
+      {renderedAttachments.map((att) => {
+        const isPending = isPendingAttachment(att.id);
         const isSelected = !readonly && selectedItem?.kind === "attachment" && selectedItem.id === att.id;
         const frameStyle = getAttachmentFrameStyle(att.style);
+        const resolvedCssFilter = resolveAttachmentFilterCss(att.style, att.filter);
+        const cutoutFilter =
+          att.style === "plain" && att.borderlessContour === "paper"
+            ? `url(#${contourFilterId}) drop-shadow(0 4px 10px rgba(24, 15, 8, 0.22))`
+            : "";
+        const combinedImgFilter =
+          [cutoutFilter, resolvedCssFilter].filter(Boolean).join(" ") || undefined;
 
         return (
           <div
             key={att.id}
+            data-scrapbook-pending={isPending ? "true" : undefined}
+            className={isPending ? "scrapbook-att-node is-pending-preview" : "scrapbook-att-node"}
             role={readonly ? undefined : "button"}
             tabIndex={readonly ? undefined : 0}
-            aria-label={readonly ? undefined : `Photograph${att.caption ? `: ${att.caption}` : ""}`}
+            aria-label={
+              readonly
+                ? undefined
+                : `${isPending ? "Preview photograph" : "Photograph"}${att.caption ? `: ${att.caption}` : ""}`
+            }
             onPointerDown={(e) => startDragAttachment(e, att, "move")}
             onClick={(e) => {
               if (!readonly) {
@@ -354,8 +692,6 @@ export function ScrapbookLayer({
               cursor: readonly ? "default" : "grab",
               touchAction: "none",
               userSelect: "none",
-              outline: isSelected ? "2px dashed #8c5a2b" : "none",
-              outlineOffset: "4px",
               ...frameStyle,
             }}
           >
@@ -396,12 +732,7 @@ export function ScrapbookLayer({
                   height: "100%",
                   objectFit: att.style === "plain" ? "contain" : "cover",
                   display: "block",
-                  filter:
-                    att.style === "vintage"
-                      ? "sepia(0.24) contrast(0.96)"
-                      : att.style === "plain" && att.borderlessContour === "paper"
-                        ? `url(#${contourFilterId}) drop-shadow(0 4px 10px rgba(24, 15, 8, 0.22))`
-                        : undefined,
+                  filter: combinedImgFilter,
                 }}
               />
             </div>
@@ -425,86 +756,32 @@ export function ScrapbookLayer({
             )}
 
             {isSelected && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Rotate photograph"
-                  title="Drag to rotate"
-                  onPointerDown={(e) => startDragAttachment(e, att, "rotate")}
-                  style={{
-                    position: "absolute",
-                    top: "-28px",
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "999px",
-                    backgroundColor: "#fdf7eb",
-                    border: "1.5px solid #6b4423",
-                    color: "#6b4423",
-                    fontSize: "12px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "crosshair",
-                    touchAction: "none",
-                  }}
-                >
-                  ↻
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remove photograph"
-                  title="Remove photograph"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChangeAttachments?.(
-                      attachments.filter((a) => a.id !== att.id),
-                      true
-                    );
-                    onSelectItem?.(null);
-                  }}
-                  style={{
-                    position: "absolute",
-                    top: "-11px",
-                    right: "-11px",
-                    width: "22px",
-                    height: "22px",
-                    borderRadius: "999px",
-                    backgroundColor: "#8c2626",
-                    border: "1.5px solid #fdf7eb",
-                    color: "#fdf7eb",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    touchAction: "none",
-                  }}
-                >
-                  ✕
-                </button>
-                <button
-                  type="button"
-                  aria-label="Resize photograph"
-                  title="Drag to resize"
-                  onPointerDown={(e) => startDragAttachment(e, att, "resize")}
-                  style={{
-                    position: "absolute",
-                    right: "-10px",
-                    bottom: "-10px",
-                    width: "22px",
-                    height: "22px",
-                    borderRadius: "5px",
-                    backgroundColor: "#fdf7eb",
-                    border: "1.5px solid #6b4423",
-                    cursor: "nwse-resize",
-                    touchAction: "none",
-                  }}
-                />
-              </>
+              <SelectionOverlay
+                label="photograph"
+                rotation={att.rotation || 0}
+                isRotating={
+                  activeDragInfo?.kind === "attachment" &&
+                  activeDragInfo.id === att.id &&
+                  activeDragInfo.mode === "rotate"
+                }
+                isPending={isPending}
+                onStartRotate={(e) => startDragAttachment(e, att, "rotate")}
+                onStartResize={(e, corner) =>
+                  startDragAttachment(e, att, "resize", corner)
+                }
+                onDelete={(e) => {
+                  e.stopPropagation();
+                  if (isPending) {
+                    onCancelPendingAttachment?.();
+                    return;
+                  }
+                  onChangeAttachments?.(
+                    attachments.filter((a) => a.id !== att.id),
+                    true
+                  );
+                  onSelectItem?.(null);
+                }}
+              />
             )}
           </div>
         );
@@ -545,93 +822,32 @@ export function ScrapbookLayer({
               cursor: readonly ? "default" : "grab",
               touchAction: "none",
               userSelect: "none",
-              outline: isSelected ? "2px dashed #8c5a2b" : "none",
-              outlineOffset: "4px",
             }}
           >
             {renderStickerGraphic(stk.stickerId)}
 
             {isSelected && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Rotate sticker"
-                  title="Drag to rotate"
-                  onPointerDown={(e) => startDragSticker(e, stk, "rotate")}
-                  style={{
-                    position: "absolute",
-                    top: "-28px",
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "999px",
-                    backgroundColor: "#fdf7eb",
-                    border: "1.5px solid #6b4423",
-                    color: "#6b4423",
-                    fontSize: "12px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "crosshair",
-                    touchAction: "none",
-                  }}
-                >
-                  ↻
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remove sticker"
-                  title="Remove sticker"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChangeStickers?.(
-                      stickers.filter((s) => s.id !== stk.id),
-                      true
-                    );
-                    onSelectItem?.(null);
-                  }}
-                  style={{
-                    position: "absolute",
-                    top: "-11px",
-                    right: "-11px",
-                    width: "22px",
-                    height: "22px",
-                    borderRadius: "999px",
-                    backgroundColor: "#8c2626",
-                    border: "1.5px solid #fdf7eb",
-                    color: "#fdf7eb",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    touchAction: "none",
-                  }}
-                >
-                  ✕
-                </button>
-                <button
-                  type="button"
-                  aria-label="Resize sticker"
-                  title="Drag to resize"
-                  onPointerDown={(e) => startDragSticker(e, stk, "resize")}
-                  style={{
-                    position: "absolute",
-                    right: "-10px",
-                    bottom: "-10px",
-                    width: "22px",
-                    height: "22px",
-                    borderRadius: "5px",
-                    backgroundColor: "#fdf7eb",
-                    border: "1.5px solid #6b4423",
-                    cursor: "nwse-resize",
-                    touchAction: "none",
-                  }}
-                />
-              </>
+              <SelectionOverlay
+                label="sticker"
+                rotation={stk.rotation || 0}
+                isRotating={
+                  activeDragInfo?.kind === "sticker" &&
+                  activeDragInfo.id === stk.id &&
+                  activeDragInfo.mode === "rotate"
+                }
+                onStartRotate={(e) => startDragSticker(e, stk, "rotate")}
+                onStartResize={(e, corner) =>
+                  startDragSticker(e, stk, "resize", corner)
+                }
+                onDelete={(e) => {
+                  e.stopPropagation();
+                  onChangeStickers?.(
+                    stickers.filter((s) => s.id !== stk.id),
+                    true
+                  );
+                  onSelectItem?.(null);
+                }}
+              />
             )}
           </div>
         );

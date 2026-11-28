@@ -551,11 +551,148 @@
   cursor: text;
 }
 
+/* Subtle Between Letters Mode Switch Transition (Edit Mode <-> Writing Mode, ~380ms total) */
+.writing-desk-wrap.is-mode-transition-out {
+  opacity: 0.35;
+  transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.writing-desk-wrap.is-mode-transition-in {
+  animation: blJournalDeskEnter 230ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes blJournalDeskEnter {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.journal-mode-transition-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: rgba(20, 15, 12, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f4ead7;
+  user-select: none;
+  pointer-events: auto;
+}
+
+[data-theme="light"] .journal-mode-transition-veil {
+  background-color: rgba(244, 237, 224, 0.94);
+  color: #2f2318;
+}
+
+.journal-mode-transition-veil.is-entering {
+  animation: blModeVeilIn 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.journal-mode-transition-veil.is-exiting {
+  pointer-events: none;
+  animation: blModeVeilOut 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.journal-mode-transition-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  animation: blModeBrandRise 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.journal-mode-transition-seal {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  color: #c9a86a;
+}
+
+.journal-mode-transition-seal .bl-seal-monogram-text {
+  fill: #f4ead7;
+}
+
+[data-theme="light"] .journal-mode-transition-seal {
+  color: #8c4824;
+}
+
+[data-theme="light"] .journal-mode-transition-seal .bl-seal-monogram-text {
+  fill: #2f2318;
+}
+
+.journal-mode-transition-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journal-mode-transition-wordmark {
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+}
+
+.journal-mode-transition-mode {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #d1b679;
+}
+
+[data-theme="light"] .journal-mode-transition-mode {
+  color: #8c4824;
+}
+
+@keyframes blModeVeilIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes blModeVeilOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes blModeBrandRise {
+  from {
+    opacity: 0.4;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .writing-desk-wrap:not(.is-mobile-journal) .desk-left-col,
   .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-btn,
   .writing-desk-wrap:not(.is-mobile-journal) .journal-top-volume-btn,
-  .writing-desk-wrap:not(.is-mobile-journal) .journal-top-view-btn {
+  .writing-desk-wrap:not(.is-mobile-journal) .journal-top-view-btn,
+  .writing-desk-wrap.is-mode-transition-out,
+  .writing-desk-wrap.is-mode-transition-in,
+  .journal-mode-transition-veil,
+  .journal-mode-transition-brand {
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

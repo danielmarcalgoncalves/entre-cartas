@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import AuthModal from "@/components/AuthModal";
 import { guardJournalNavigation } from "@/lib/journal-navigation-guard";
+import { JOURNAL_EDIT_MODE_EVENT } from "@/lib/journal-storage";
 import { ADMIN_ROUTE_PATH, isAuthorizedAdminUser } from "@/lib/admin-config";
 
 interface NavItem {
@@ -78,6 +79,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const [isFocusedInside, setIsFocusedInside] = useState(false);
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isJournalEditMode, setIsJournalEditMode] = useState(false);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   const headerRef = useRef<HTMLElement | null>(null);
@@ -92,13 +94,14 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     setAvatarLoadError(false);
   }, [profilePhotoUrl]);
 
-  // Collapse sidebar when user clicks outside of it
+  // Collapse sidebar/menus when user clicks outside of header
   useEffect(() => {
     const handlePointerDownOutside = (event: PointerEvent) => {
       if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
         setIsFocusedInside(false);
         setIsPinnedOpen(false);
         setIsHovered(false);
+        setIsSettingsOpen(false);
       }
     };
 
@@ -108,10 +111,31 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Track Journal Edit Mode layout transitions
+  useEffect(() => {
+    const handleJournalEditMode = (event: Event) => {
+      const detail = (event as CustomEvent<{ isEditMode?: boolean }>).detail;
+      setIsJournalEditMode(Boolean(detail?.isEditMode));
+    };
+
+    window.addEventListener(JOURNAL_EDIT_MODE_EVENT, handleJournalEditMode);
+    if (document.documentElement.dataset.journalEditMode === "true") {
+      setIsJournalEditMode(true);
+    }
+    return () => {
+      window.removeEventListener(JOURNAL_EDIT_MODE_EVENT, handleJournalEditMode);
+    };
+  }, []);
+
   // Collapse transient open states on route change
   useEffect(() => {
     setIsPinnedOpen(false);
     setIsFocusedInside(false);
+    setIsSettingsOpen(false);
+    const onJournal = pathname === "/journal" || pathname.startsWith("/journal/");
+    if (!onJournal) {
+      setIsJournalEditMode(false);
+    }
   }, [pathname]);
 
   const isPresentationPage =
@@ -150,6 +174,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   const showAuthenticatedSidebar = Boolean(user);
   const isGuestPreview = !loading && !user && !isMyDeskPage;
+  const activeJournalEditTopbar = isJournalPage && isJournalEditMode;
 
   return (
     <div
@@ -157,8 +182,10 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         showAuthenticatedSidebar ? "site-wrap--with-sidebar" : "site-wrap--guest"
       } ${isMyDeskPage ? "site-wrap--my-desk" : ""} ${
         isJournalPage ? "site-wrap--journal-route" : ""
-      } ${isDiscoverPage ? "site-wrap--discover" : ""} ${
-        showAuthenticatedSidebar
+      } ${activeJournalEditTopbar ? "site-wrap--journal-edit-mode" : ""} ${
+        isDiscoverPage ? "site-wrap--discover" : ""
+      } ${
+        showAuthenticatedSidebar && !activeJournalEditTopbar
           ? isSidebarExpanded
             ? "sidebar-is-open"
             : "sidebar-is-collapsed"
@@ -206,7 +233,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             </nav>
           </header>
-        ) : showAuthenticatedSidebar ? (
+        ) : showAuthenticatedSidebar && !activeJournalEditTopbar ? (
           <div className="top-note">
             An intimate digital journal to write your day and cherish memories
             {isPro && (
@@ -282,16 +309,27 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       {showAuthenticatedSidebar && (
         <header
           ref={headerRef}
-          className={`site-header site-header--vertical ${isSidebarExpanded ? "is-expanded" : "is-collapsed"}`}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-          onFocusCapture={() => setIsFocusedInside(true)}
+          className={`site-header ${
+            activeJournalEditTopbar
+              ? "site-header--edit-topbar"
+              : `site-header--vertical ${isSidebarExpanded ? "is-expanded" : "is-collapsed"}`
+          }`}
+          onMouseEnter={() => {
+            if (!activeJournalEditTopbar) setIsHovered(true);
+          }}
+          onMouseLeave={() => {
+            if (!activeJournalEditTopbar) setIsHovered(false);
+          }}
+          onFocusCapture={() => {
+            if (!activeJournalEditTopbar) setIsFocusedInside(true);
+          }}
           onBlurCapture={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-            setIsFocusedInside(false);
-          }
-        }}
-      >
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsFocusedInside(false);
+              if (activeJournalEditTopbar) setIsSettingsOpen(false);
+            }
+          }}
+        >
         <div className="nav-inner">
           {/* 1. First Element: User Profile Option with Profile Photo */}
           <button
@@ -591,12 +629,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       <main
         className={`site-main ${isMyDeskPage ? "site-main--desk" : ""} ${
           isDiscoverPage ? "site-main--discover" : ""
-        }`}
+        } ${activeJournalEditTopbar ? "site-main--journal-edit-mode" : ""}`}
       >
         {children}
       </main>
 
-      {!isMyDeskPage && !isDiscoverPage && (
+      {!isMyDeskPage && !isDiscoverPage && !activeJournalEditTopbar && (
         <footer className="site-footer">
           <div className="footer-inner">
             <div>

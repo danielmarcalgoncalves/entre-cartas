@@ -6,6 +6,53 @@ import "./auth-loading.css";
 const BRAND_PHRASE = "between letters";
 const CHAR_INTERVAL_MS = 52;
 
+export function BetweenLettersSealIcon({
+  className = "bl-session-loading-icon",
+}: {
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <circle
+        cx="24"
+        cy="24"
+        r="21.5"
+        stroke="currentColor"
+        strokeOpacity="0.65"
+        strokeWidth="1.2"
+      />
+      <circle
+        cx="24"
+        cy="24"
+        r="17.5"
+        stroke="currentColor"
+        strokeOpacity="0.32"
+        strokeWidth="0.9"
+        strokeDasharray="2 2.2"
+      />
+      <text
+        x="24"
+        y="29.5"
+        textAnchor="middle"
+        className="bl-seal-monogram-text"
+        fontFamily="Cormorant Garamond, Georgia, serif"
+        fontSize="16.5"
+        fontStyle="italic"
+        fontWeight="500"
+        letterSpacing="0.06em"
+      >
+        BT
+      </text>
+    </svg>
+  );
+}
+
 export function AuthSessionLoadingScreen() {
   const [visibleCount, setVisibleCount] = useState(0);
 
@@ -44,45 +91,7 @@ export function AuthSessionLoadingScreen() {
       aria-label="Restoring your Between Letters session"
     >
       <div className="bl-session-loading-brand">
-        {/* Refined BT monogram seal icon */}
-        <svg
-          className="bl-session-loading-icon"
-          viewBox="0 0 48 48"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-        >
-          <circle
-            cx="24"
-            cy="24"
-            r="21.5"
-            stroke="#c9a86a"
-            strokeOpacity="0.65"
-            strokeWidth="1.2"
-          />
-          <circle
-            cx="24"
-            cy="24"
-            r="17.5"
-            stroke="#c9a86a"
-            strokeOpacity="0.32"
-            strokeWidth="0.9"
-            strokeDasharray="2 2.2"
-          />
-          <text
-            x="24"
-            y="29.5"
-            textAnchor="middle"
-            fill="#f4ead7"
-            fontFamily="Cormorant Garamond, Georgia, serif"
-            fontSize="16.5"
-            fontStyle="italic"
-            fontWeight="500"
-            letterSpacing="0.06em"
-          >
-            BT
-          </text>
-        </svg>
+        <BetweenLettersSealIcon className="bl-session-loading-icon" />
 
         <span className="bl-session-loading-text-wrap">
           <span>{typedText}</span>

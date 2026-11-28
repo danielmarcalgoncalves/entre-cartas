@@ -8,6 +8,7 @@ import {
 import { getAllPrompts, getPromptById } from "@/lib/prompts";
 
 export const JOURNAL_UPDATED_EVENT = "entre-cartas:journal-updated";
+export const JOURNAL_EDIT_MODE_EVENT = "entre-cartas:journal-edit-mode";
 export const SESSION_CLEARED_EVENT = "entre-cartas:session-cleared";
 export const NOTEBOOKS_STORAGE_KEY = "entre-cartas:notebooks:v2";
 export const ACTIVE_NOTEBOOK_ID_KEY = "entre-cartas:active-notebook-id";
@@ -18,6 +19,30 @@ export const SELECTED_PROMPTS_STORAGE_KEY = "entre-cartas:journal:selected-promp
 export type JournalAttachmentStyle = "polaroid" | "washi" | "vintage" | "plain";
 
 export type BorderlessContourMode = "none" | "paper";
+
+export type JournalAttachmentFilter = "none" | "sepia" | "grayscale" | "warm" | "faded";
+
+export const ATTACHMENT_FILTER_OPTIONS: ReadonlyArray<{
+  id: JournalAttachmentFilter;
+  label: string;
+  cssFilter: string;
+}> = [
+  { id: "none", label: "Natural", cssFilter: "" },
+  { id: "sepia", label: "Vintage", cssFilter: "sepia(0.42) contrast(0.96)" },
+  { id: "grayscale", label: "B&W", cssFilter: "grayscale(1) contrast(1.06)" },
+  { id: "warm", label: "Warm Film", cssFilter: "sepia(0.18) saturate(1.18) brightness(1.03)" },
+  { id: "faded", label: "Faded", cssFilter: "contrast(0.86) brightness(1.06) saturate(0.82)" },
+];
+
+export function resolveAttachmentFilterCss(
+  style: JournalAttachmentStyle,
+  filter?: JournalAttachmentFilter
+): string {
+  const explicit = ATTACHMENT_FILTER_OPTIONS.find((opt) => opt.id === filter)?.cssFilter || "";
+  if (explicit) return explicit;
+  if (style === "vintage") return "sepia(0.24) contrast(0.96)";
+  return "";
+}
 
 export interface JournalAttachment {
   id: string;
@@ -31,6 +56,7 @@ export interface JournalAttachment {
   zIndex: number;
   style: JournalAttachmentStyle;
   borderlessContour?: BorderlessContourMode;
+  filter?: JournalAttachmentFilter;
   caption?: string;
 }
 
@@ -185,6 +211,7 @@ export const PAPER_OPTIONS = [
   { id: "warm-beige", name: "Warm Beige", color: "#EFE5D3" },
   { id: "dusty-rose", name: "Dusty Rose", color: "#F3E5E3" },
   { id: "muted-sage", name: "Muted Sage", color: "#E6EDE6" },
+  { id: "nocturne", name: "Nocturne", color: "#26211D" },
   // Backwards compatibility aliases
   { id: "marfim", name: "Ivory", color: "#FCFBF7" },
   { id: "pergaminho", name: "Cream", color: "#F6EEDB" },
@@ -197,6 +224,7 @@ export const INK_OPTIONS = [
   { id: "azul-noite", name: "Deep Midnight Blue", color: "#1C2A39" },
   { id: "sepia", name: "Archival Sepia", color: "#4A3E31" },
   { id: "grafite", name: "Sober Graphite", color: "#3A3A3A" },
+  { id: "parchment-ink", name: "Warm Parchment Ink", color: "#EFE4CE" },
 ];
 
 export const FONT_OPTIONS = [

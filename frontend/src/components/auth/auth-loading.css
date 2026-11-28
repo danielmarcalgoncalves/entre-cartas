@@ -26,6 +26,11 @@
   width: clamp(36px, 5vw, 46px);
   height: clamp(36px, 5vw, 46px);
   display: block;
+  color: #c9a86a;
+}
+
+.bl-seal-monogram-text {
+  fill: #f4ead7;
 }
 
 .bl-session-loading-text-wrap {

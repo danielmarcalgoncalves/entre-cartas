@@ -28,11 +28,17 @@ import { StickerCatalogDrawer } from "@/components/journal/StickerCatalogDrawer"
 import { PhotoUploadModal } from "@/components/journal/PhotoUploadModal";
 import PaperInkModal from "@/components/journal/PaperInkModal";
 import MobileJournalOverlays from "@/components/journal/MobileJournalOverlays";
+import { BetweenLettersSealIcon } from "@/components/auth/AuthSessionLoadingScreen";
+import JournalEditSidebar, {
+  type EditStudioTab,
+  type PhotoPreviewCandidate,
+} from "@/components/journal/edit-studio/JournalEditSidebar";
 import { useMobileJournalGestures } from "@/components/journal/useMobileJournalGestures";
 import "./journal/journal-sidebar.css";
 import "./journal/journal-modes.css";
 import "./journal/mobile-journal.css";
-import { type StickerDefinition } from "@/lib/scrapbook-stickers";
+import "./journal/edit-studio/journal-edit-studio.css";
+import { getStickerById, type StickerDefinition } from "@/lib/scrapbook-stickers";
 import {
   JOURNAL_MAX_CHARS_PER_PAGE,
   JOURNAL_MAX_LINES_PER_PAGE,
@@ -51,6 +57,7 @@ import {
   ACTIVE_NOTEBOOK_PAGE_KEY,
   FONT_OPTIONS,
   INK_OPTIONS,
+  JOURNAL_EDIT_MODE_EVENT,
   JOURNAL_UPDATED_EVENT,
   NOTEBOOK_COLOR_OPTIONS,
   NOTEBOOKS_STORAGE_KEY,
@@ -83,6 +90,7 @@ export {
   ACTIVE_NOTEBOOK_PAGE_KEY,
   FONT_OPTIONS,
   INK_OPTIONS,
+  JOURNAL_EDIT_MODE_EVENT,
   JOURNAL_UPDATED_EVENT,
   NOTEBOOK_COLOR_OPTIONS,
   NOTEBOOKS_STORAGE_KEY,
@@ -324,23 +332,6 @@ export default function JournalEditor() {
     setGuestPromptOpen(true);
   };
 
-  // Preserve identical canonical 580x820 sheet layout on narrow viewports via proportional scaling
-  useEffect(() => {
-    const updateSheetScale = () => {
-      const vw = window.innerWidth;
-      const availableWidth = vw < 680 ? vw - 64 : vw - 140;
-      const nextScale =
-        availableWidth < JOURNAL_PAGE_WIDTH
-          ? Math.max(0.45, Number((availableWidth / JOURNAL_PAGE_WIDTH).toFixed(4)))
-          : 1;
-      setSheetScale(nextScale);
-    };
-
-    updateSheetScale();
-    window.addEventListener("resize", updateSheetScale);
-  return () => window.removeEventListener("resize", updateSheetScale);
-  }, []);
-
   // Focus Mode
   const [modoFoco, setModoFoco] = useState(false);
 
@@ -406,8 +397,83 @@ export default function JournalEditor() {
   // Dedicated mobile-first Journal state (<= 768px) and unified Edit / Writing Mode
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [desktopEditorMode, setDesktopEditorMode] = useState<"edit" | "writing">("edit");
+  const [editStudioTab, setEditStudioTab] = useState<EditStudioTab>("photos");
+  const [editDrawerOpen, setEditDrawerOpen] = useState<boolean>(true);
+  const editCanvasStageRef = useRef<HTMLDivElement>(null);
+  const prevSelectedScrapbookKeyRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const isWritingMode = desktopEditorMode === "writing";
+  const isEditStudio = !isWritingMode && !modoFoco;
+
+  // Live Photo Preview state (isolated from permanent pages, LocalStorage, autosave, and Journal3D)
+  interface PendingPhotoPreviewState {
+    attachment: JournalAttachment;
+    pendingFile: File | null;
+    objectUrlToRevoke: string | null;
+    sourceLabel: string;
+    previousSelection: SelectedScrapbookItem;
+  }
+
+  interface PendingPreviewDecisionState {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    discardLabel: string;
+    stayLabel: string;
+    onAfterConfirm: () => void | Promise<void>;
+    onAfterDiscard: () => void | Promise<void>;
+    onStay?: () => void;
+  }
+
+  const [pendingPhotoPreview, setPendingPhotoPreview] =
+    useState<PendingPhotoPreviewState | null>(null);
+  const pendingPhotoPreviewRef = useRef<PendingPhotoPreviewState | null>(null);
+  pendingPhotoPreviewRef.current = pendingPhotoPreview;
+  const [committingPendingPhoto, setCommittingPendingPhoto] = useState(false);
+  const [pendingPhotoError, setPendingPhotoError] = useState<string | null>(null);
+  const [pendingPreviewDecision, setPendingPreviewDecision] =
+    useState<PendingPreviewDecisionState | null>(null);
+
+  // Subtle Between Letters transition state when switching Edit Mode <-> Writing Mode (~380ms)
+  const [modeTransition, setModeTransition] = useState<{
+    phase: "idle" | "out" | "in";
+    targetMode: "edit" | "writing";
+  }>({ phase: "idle", targetMode: "edit" });
+  const modeTransitionRef = useRef(modeTransition);
+  modeTransitionRef.current = modeTransition;
+  const modeTransitionTimersRef = useRef<number[]>([]);
+
+  const clearModeTransitionTimers = useCallback(() => {
+    modeTransitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+    modeTransitionTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearModeTransitionTimers();
+    };
+  }, [clearModeTransitionTimers]);
+  const guardPendingPhotoPreviewRef = useRef<
+    (
+      config: {
+        title: string;
+        description: string;
+        confirmLabel?: string;
+        discardLabel?: string;
+        stayLabel?: string;
+        onStay?: () => void;
+      },
+      proceedFn: () => void | Promise<void>
+    ) => boolean
+  >(() => false);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPhotoPreviewRef.current?.objectUrlToRevoke) {
+        URL.revokeObjectURL(pendingPhotoPreviewRef.current.objectUrlToRevoke);
+      }
+    };
+  }, []);
   const selectedPrompt =
     selectedPromptId !== null ? getPromptById(selectedPromptId) : null;
   const showPersistentPromptCard =
@@ -418,35 +484,73 @@ export default function JournalEditor() {
     !stickerDrawerOpen &&
     Boolean(selectedPrompt);
 
-  const handleSwitchDesktopMode = useCallback(
-    (nextMode: "edit" | "writing") => {
-      if (nextMode === desktopEditorMode) return;
-      playPaperSound();
-      if (nextMode === "writing") {
-        setSelectedScrapbookItem(null);
-        setStickerDrawerOpen(false);
-        setPhotoModalOpen(false);
-        setCustomMenuOpen(false);
-      }
-      setDesktopEditorMode(nextMode);
-    },
-    [desktopEditorMode]
-  );
-
-  const handleViewJournal3D = useCallback(() => {
-    playPaperSound();
-    if (activeNotebookId) {
-      try {
-        window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, activeNotebookId);
-      } catch {}
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.innerWidth <= 1024) {
+      setEditDrawerOpen(false);
     }
-    const target = activeNotebookId
-      ? `/notebook?id=${encodeURIComponent(activeNotebookId)}`
-      : "/notebook";
-    void guardJournalNavigation(() => {
-      router.push(target);
-    });
-  }, [activeNotebookId, router]);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent(JOURNAL_EDIT_MODE_EVENT, {
+        detail: { isEditMode: isEditStudio },
+      })
+    );
+    document.documentElement.dataset.journalEditMode = isEditStudio ? "true" : "false";
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent(JOURNAL_EDIT_MODE_EVENT, {
+          detail: { isEditMode: false },
+        })
+      );
+      delete document.documentElement.dataset.journalEditMode;
+    };
+  }, [isEditStudio]);
+
+  useEffect(() => {
+    const nextKey = selectedScrapbookItem
+      ? `${selectedScrapbookItem.kind}:${selectedScrapbookItem.id}`
+      : null;
+    if (nextKey && nextKey !== prevSelectedScrapbookKeyRef.current && isEditStudio) {
+      setEditStudioTab("element");
+      if (typeof window !== "undefined" && window.innerWidth > 1024) {
+        setEditDrawerOpen(true);
+      }
+    }
+    prevSelectedScrapbookKeyRef.current = nextKey;
+  }, [selectedScrapbookItem, isEditStudio]);
+
+  // Preserve identical canonical 580x820 sheet layout via proportional scaling
+  useEffect(() => {
+    const updateSheetScale = () => {
+      const vw = window.innerWidth;
+      const stageWidth = editCanvasStageRef.current?.clientWidth || vw;
+      const availableWidth = isEditStudio
+        ? Math.max(240, stageWidth - 112)
+        : vw < 680
+        ? vw - 64
+        : vw - 140;
+      const nextScale =
+        availableWidth < JOURNAL_PAGE_WIDTH
+          ? Math.max(0.42, Number((availableWidth / JOURNAL_PAGE_WIDTH).toFixed(4)))
+          : 1;
+      setSheetScale(nextScale);
+    };
+
+    updateSheetScale();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && editCanvasStageRef.current) {
+      ro = new ResizeObserver(updateSheetScale);
+      ro.observe(editCanvasStageRef.current);
+    }
+    window.addEventListener("resize", updateSheetScale);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateSheetScale);
+    };
+  }, [isEditStudio, editDrawerOpen]);
 
   // Desktop scroll-following for Left and Right side elements, clamped strictly to the 580x820 sheet bottom boundary
   useEffect(() => {
@@ -1191,13 +1295,36 @@ export default function JournalEditor() {
 
   // Register navigation guard for SiteShell actions (search, Sign Out) and intercept all internal <Link> clicks
   useEffect(() => {
-    if (authLoading || isGuestMode) return;
+    if (authLoading) return;
 
     const unregister = registerJournalNavigationGuard({
-      hasPendingChanges: hasPendingSaveWork,
-      flushBeforeNavigation: () => flushBackendSave(),
+      hasPendingChanges: () => (isGuestMode ? false : hasPendingSaveWork()),
+      flushBeforeNavigation: () => (isGuestMode ? Promise.resolve(true) : flushBackendSave()),
       promptSaveFailureModal: (pendingAction) =>
         openNavFailureModal(pendingAction, "leaving the editor"),
+      interceptPendingPhoto: (pendingAction) => {
+        if (!pendingPhotoPreviewRef.current) return false;
+        guardPendingPhotoPreviewRef.current(
+          {
+            title: "Leave the journal with an unconfirmed preview?",
+            description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to your page or discard it before leaving.`,
+            confirmLabel: "Add to Page & Continue",
+            discardLabel: "Discard Preview & Continue",
+            stayLabel: "Stay Here",
+          },
+          () => {
+            if (!isGuestMode && hasPendingSaveWork()) {
+              void flushBackendSave().then((ok) => {
+                if (ok) pendingAction();
+                else openNavFailureModal(pendingAction, "leaving the editor");
+              });
+              return;
+            }
+            pendingAction();
+          }
+        );
+        return true;
+      },
     });
 
     const handleDocumentLinkClick = (e: MouseEvent) => {
@@ -1227,7 +1354,39 @@ export default function JournalEditor() {
       const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (nextPath === currentPath) return;
 
-      if (!hasPendingSaveWork()) return;
+      if (pendingPhotoPreviewRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        guardPendingPhotoPreviewRef.current(
+          {
+            title: "Leave the journal with an unconfirmed preview?",
+            description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to your page or discard it before navigating away.`,
+            confirmLabel: "Add to Page & Continue",
+            discardLabel: "Discard Preview & Continue",
+            stayLabel: "Stay Here",
+          },
+          async () => {
+            if (!isGuestMode && hasPendingSaveWork()) {
+              if (!latestStateRef.current.activeNotebook) {
+                setSaveErrorMessage(
+                  "Your writing is not yet saved inside a journal. Create a journal to keep it before leaving."
+                );
+                openNavFailureModal(() => router.push(nextPath), "leaving the editor");
+                return;
+              }
+              const ok = await flushBackendSave();
+              if (!ok) {
+                openNavFailureModal(() => router.push(nextPath), "leaving the editor");
+                return;
+              }
+            }
+            router.push(nextPath);
+          }
+        );
+        return;
+      }
+
+      if (isGuestMode || !hasPendingSaveWork()) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -1251,7 +1410,7 @@ export default function JournalEditor() {
     };
 
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!hasPendingSaveWork()) return;
+      if (!pendingPhotoPreviewRef.current && (isGuestMode || !hasPendingSaveWork())) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -1315,19 +1474,36 @@ export default function JournalEditor() {
         }, 350);
       };
 
-      if (activeNotebookIdRef.current !== notebookId && hasPendingSaveWork()) {
-        void (async () => {
-          const ok = await flushBackendSave();
-          if (ok) {
-            applyTarget();
-          } else {
-            openNavFailureModal(applyTarget, "switching journals");
-          }
-        })();
+      const runSwitchTarget = () => {
+        if (activeNotebookIdRef.current !== notebookId && hasPendingSaveWork()) {
+          void (async () => {
+            const ok = await flushBackendSave();
+            if (ok) {
+              applyTarget();
+            } else {
+              openNavFailureModal(applyTarget, "switching journals");
+            }
+          })();
+          return;
+        }
+        applyTarget();
+      };
+
+      if (pendingPhotoPreviewRef.current) {
+        guardPendingPhotoPreviewRef.current(
+          {
+            title: "Switch journals with an active preview?",
+            description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to your page or discard it before opening another journal.`,
+            confirmLabel: "Add to Page & Switch",
+            discardLabel: "Discard Preview & Switch",
+            stayLabel: "Stay Here",
+          },
+          runSwitchTarget
+        );
         return;
       }
 
-      applyTarget();
+      runSwitchTarget();
     };
 
     window.addEventListener("entre-cartas:abrir-edicao-caderno", handleEditRequest);
@@ -1476,6 +1652,320 @@ export default function JournalEditor() {
     }
   };
 
+  const discardPendingPhotoInternal = useCallback(() => {
+    const draft = pendingPhotoPreviewRef.current;
+    if (!draft) return;
+    if (draft.objectUrlToRevoke) {
+      URL.revokeObjectURL(draft.objectUrlToRevoke);
+    }
+    const prevSel = draft.previousSelection;
+    pendingPhotoPreviewRef.current = null;
+    setPendingPhotoPreview(null);
+    setPendingPhotoError(null);
+
+    const curPage =
+      latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+    const prevStillExists =
+      prevSel &&
+      (prevSel.kind === "attachment"
+        ? curPage?.attachments?.some((a) => a.id === prevSel.id)
+        : curPage?.stickers?.some((s) => s.id === prevSel.id));
+    setSelectedScrapbookItem(prevStillExists ? prevSel : null);
+    playPaperSound();
+  }, []);
+
+  const commitPendingPhotoInternal = useCallback(async (): Promise<boolean> => {
+    const draft = pendingPhotoPreviewRef.current;
+    if (!draft) return true;
+    if (committingPendingPhoto) return false;
+
+    const s = latestStateRef.current;
+    if (draft.pendingFile) {
+      if (s.isGuestMode) {
+        setGuestPhotoNoticeOpen(true);
+        return false;
+      }
+      if (!s.activeNotebook) {
+        setPendingPhotoError(
+          "Create or select a journal volume before adding this upload."
+        );
+        return false;
+      }
+    }
+
+    setCommittingPendingPhoto(true);
+    setPendingPhotoError(null);
+
+    try {
+      let finalAttachment: JournalAttachment = { ...draft.attachment };
+
+      if (draft.pendingFile && s.activeNotebook) {
+        const uploaded = await api.journal.uploadMedia(
+          s.activeNotebook.id,
+          draft.pendingFile
+        );
+        await new Promise<void>((resolve) => {
+          const preloader = new Image();
+          preloader.onload = () => resolve();
+          preloader.onerror = () => resolve();
+          preloader.src = uploaded.url;
+        });
+        finalAttachment = {
+          ...finalAttachment,
+          objectKey: uploaded.objectKey,
+          url: uploaded.url,
+        };
+      }
+
+      const curPage =
+        latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+      const existingAttachments = curPage?.attachments ?? [];
+      const existingStickers = curPage?.stickers ?? [];
+
+      applyCurrentPageScrapbook([...existingAttachments, finalAttachment], existingStickers, {
+        commit: true,
+      });
+
+      if (draft.objectUrlToRevoke) {
+        const urlToClean = draft.objectUrlToRevoke;
+        setTimeout(() => URL.revokeObjectURL(urlToClean), 250);
+      }
+
+      pendingPhotoPreviewRef.current = null;
+      setPendingPhotoPreview(null);
+      setSelectedScrapbookItem({ kind: "attachment", id: finalAttachment.id });
+      playPaperSound();
+      return true;
+    } catch (err: any) {
+      setPendingPhotoError(err?.message || "Unable to add photograph to page.");
+      return false;
+    } finally {
+      setCommittingPendingPhoto(false);
+    }
+  }, [committingPendingPhoto]);
+
+  const guardPendingPhotoPreview = useCallback(
+    (
+      config: {
+        title: string;
+        description: string;
+        confirmLabel?: string;
+        discardLabel?: string;
+        stayLabel?: string;
+        onStay?: () => void;
+      },
+      proceedFn: () => void | Promise<void>
+    ): boolean => {
+      if (!pendingPhotoPreviewRef.current) {
+        void proceedFn();
+        return false;
+      }
+
+      setPendingPreviewDecision({
+        title: config.title,
+        description: config.description,
+        confirmLabel: config.confirmLabel || "Add to Page & Continue",
+        discardLabel: config.discardLabel || "Discard Preview & Continue",
+        stayLabel: config.stayLabel || "Keep Editing Preview",
+        onAfterConfirm: async () => {
+          const ok = await commitPendingPhotoInternal();
+          if (ok) {
+            setPendingPreviewDecision(null);
+            await proceedFn();
+          } else {
+            setPendingPreviewDecision(null);
+          }
+        },
+        onAfterDiscard: async () => {
+          discardPendingPhotoInternal();
+          setPendingPreviewDecision(null);
+          await proceedFn();
+        },
+        onStay: config.onStay,
+      });
+      return true;
+    },
+    [commitPendingPhotoInternal, discardPendingPhotoInternal]
+  );
+  guardPendingPhotoPreviewRef.current = guardPendingPhotoPreview;
+
+  const activatePhotoPreview = useCallback(
+    (candidate: PhotoPreviewCandidate, previousSelection: SelectedScrapbookItem) => {
+      const curPage =
+        latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+      const existingAttachments = curPage?.attachments ?? [];
+      const existingStickers = curPage?.stickers ?? [];
+      const offset = (existingAttachments.length % 4) * 20;
+      const placedDraft: JournalAttachment = {
+        ...candidate.attachment,
+        x: Math.min(340, 120 + offset),
+        y: Math.min(520, 140 + offset),
+        zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers),
+      };
+      setPendingPhotoError(null);
+      setPendingPhotoPreview({
+        attachment: placedDraft,
+        pendingFile: candidate.pendingFile ?? null,
+        objectUrlToRevoke: candidate.objectUrlToRevoke ?? null,
+        sourceLabel: candidate.sourceLabel,
+        previousSelection,
+      });
+      setSelectedScrapbookItem({ kind: "attachment", id: placedDraft.id });
+      setEditStudioTab("element");
+      if (typeof window !== "undefined") {
+        setEditDrawerOpen(window.innerWidth > 1024);
+      }
+      playPaperSound();
+    },
+    []
+  );
+
+  const handleStartPhotoPreview = useCallback(
+    (candidate: PhotoPreviewCandidate) => {
+      const existingDraft = pendingPhotoPreviewRef.current;
+      if (existingDraft) {
+        guardPendingPhotoPreview(
+          {
+            title: "Replace current photo preview?",
+            description: `You have an unconfirmed preview ("${existingDraft.sourceLabel}") on this page. Commit it or discard it before previewing "${candidate.sourceLabel}".`,
+            confirmLabel: "Add to Page & Switch",
+            discardLabel: "Discard Current & Switch",
+            stayLabel: "Keep Current Preview",
+            onStay: () => {
+              if (candidate.objectUrlToRevoke) {
+                URL.revokeObjectURL(candidate.objectUrlToRevoke);
+              }
+            },
+          },
+          () => activatePhotoPreview(candidate, null)
+        );
+        return;
+      }
+      activatePhotoPreview(candidate, selectedScrapbookItem);
+    },
+    [activatePhotoPreview, guardPendingPhotoPreview, selectedScrapbookItem]
+  );
+
+  const handleSwitchDesktopMode = useCallback(
+    (nextMode: "edit" | "writing") => {
+      const activeTarget =
+        modeTransitionRef.current.phase !== "idle"
+          ? modeTransitionRef.current.targetMode
+          : desktopEditorMode;
+      if (nextMode === activeTarget) return;
+
+      const commitModeChange = (target: "edit" | "writing") => {
+        if (target === "writing") {
+          setStickerDrawerOpen(false);
+          setPhotoModalOpen(false);
+          setCustomMenuOpen(false);
+        }
+        setDesktopEditorMode(target);
+      };
+
+      const runSwitch = () => {
+        clearModeTransitionTimers();
+        playPaperSound();
+
+        const reducedMotion =
+          Boolean(prefersReducedMotion) ||
+          (typeof window !== "undefined" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+        if (reducedMotion) {
+          commitModeChange(nextMode);
+          setModeTransition({ phase: "idle", targetMode: nextMode });
+          return;
+        }
+
+        // If user reversed direction before the mid-point layout swap, reveal immediately
+        if (
+          modeTransitionRef.current.phase === "out" &&
+          nextMode === desktopEditorMode
+        ) {
+          setModeTransition({ phase: "in", targetMode: nextMode });
+          const revealId = window.setTimeout(() => {
+            setModeTransition({ phase: "idle", targetMode: nextMode });
+          }, 230);
+          modeTransitionTimersRef.current.push(revealId);
+          return;
+        }
+
+        // Phase 1 (0 -> 150ms): gently soften current interface and raise Between Letters veil
+        setModeTransition({ phase: "out", targetMode: nextMode });
+
+        const swapTimerId = window.setTimeout(() => {
+          // Phase 2 (150ms): swap workspace & global nav behind opaque veil so both never appear together
+          commitModeChange(nextMode);
+          setModeTransition({ phase: "in", targetMode: nextMode });
+
+          const doneTimerId = window.setTimeout(() => {
+            // Phase 3 (380ms): finish destination reveal
+            setModeTransition({ phase: "idle", targetMode: nextMode });
+          }, 230);
+          modeTransitionTimersRef.current.push(doneTimerId);
+        }, 150);
+
+        modeTransitionTimersRef.current.push(swapTimerId);
+      };
+
+      if (nextMode === "writing" && pendingPhotoPreviewRef.current) {
+        guardPendingPhotoPreview(
+          {
+            title: "Leave Edit Mode with an active preview?",
+            description: `You have an unconfirmed preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to your page or discard it before switching to Writing Mode.`,
+            confirmLabel: "Add to Page & Switch",
+            discardLabel: "Discard Preview & Switch",
+            stayLabel: "Stay in Edit Mode",
+          },
+          runSwitch
+        );
+        return;
+      }
+
+      runSwitch();
+    },
+    [
+      clearModeTransitionTimers,
+      desktopEditorMode,
+      guardPendingPhotoPreview,
+      prefersReducedMotion,
+    ]
+  );
+
+  const handleViewJournal3D = useCallback(() => {
+    const proceedTo3D = () => {
+      playPaperSound();
+      if (activeNotebookId) {
+        try {
+          window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, activeNotebookId);
+        } catch {}
+      }
+      const target = activeNotebookId
+        ? `/notebook?id=${encodeURIComponent(activeNotebookId)}`
+        : "/notebook";
+      void guardJournalNavigation(() => {
+        router.push(target);
+      });
+    };
+
+    if (pendingPhotoPreviewRef.current) {
+      guardPendingPhotoPreview(
+        {
+          title: "Open 3D Journal with an active preview?",
+          description: `Unconfirmed preview "${pendingPhotoPreviewRef.current.sourceLabel}" is not shown in the 3D Journal until added to the page.`,
+          confirmLabel: "Add to Page & View 3D",
+          discardLabel: "Discard Preview & View 3D",
+          stayLabel: "Keep Previewing",
+        },
+        proceedTo3D
+      );
+      return;
+    }
+
+    proceedTo3D();
+  }, [activeNotebookId, guardPendingPhotoPreview, router]);
+
   const handleChangePageAttachments = (nextAttachments: JournalAttachment[], commit = true) => {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     applyCurrentPageScrapbook(nextAttachments, curPage?.stickers ?? [], { commit });
@@ -1547,7 +2037,11 @@ export default function JournalEditor() {
       commit: true,
       recordUndo: false,
     });
-    setSelectedScrapbookItem(null);
+    setSelectedScrapbookItem(
+      pendingPhotoPreviewRef.current
+        ? { kind: "attachment", id: pendingPhotoPreviewRef.current.attachment.id }
+        : null
+    );
   };
 
   const handleRedoScrapbook = () => {
@@ -1566,7 +2060,11 @@ export default function JournalEditor() {
       commit: true,
       recordUndo: false,
     });
-    setSelectedScrapbookItem(null);
+    setSelectedScrapbookItem(
+      pendingPhotoPreviewRef.current
+        ? { kind: "attachment", id: pendingPhotoPreviewRef.current.attachment.id }
+        : null
+    );
   };
 
   const handleShiftSelectedZIndex = (direction: "forward" | "backward") => {
@@ -1595,15 +2093,32 @@ export default function JournalEditor() {
     }
   };
 
+  const handleUpdatePendingAttachment = useCallback((nextAtt: JournalAttachment) => {
+    setPendingPhotoPreview((prev) =>
+      prev && prev.attachment.id === nextAtt.id
+        ? { ...prev, attachment: nextAtt }
+        : prev
+    );
+  }, []);
+
   const handleUpdateSelectedAttachment = (
     patch: Partial<
       Pick<
         JournalAttachment,
-        "style" | "borderlessContour" | "caption" | "width" | "height" | "rotation"
+        "style" | "borderlessContour" | "filter" | "caption" | "width" | "height" | "rotation"
       >
     >
   ) => {
     if (!selectedScrapbookItem || selectedScrapbookItem.kind !== "attachment") return;
+    const draft = pendingPhotoPreviewRef.current;
+    if (draft && draft.attachment.id === selectedScrapbookItem.id) {
+      setPendingPhotoPreview((prev) =>
+        prev && prev.attachment.id === selectedScrapbookItem.id
+          ? { ...prev, attachment: { ...prev.attachment, ...patch } }
+          : prev
+      );
+      return;
+    }
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
@@ -1628,6 +2143,13 @@ export default function JournalEditor() {
 
   const handleDeleteSelectedScrapbookItem = () => {
     if (!selectedScrapbookItem) return;
+    if (
+      selectedScrapbookItem.kind === "attachment" &&
+      pendingPhotoPreviewRef.current?.attachment.id === selectedScrapbookItem.id
+    ) {
+      discardPendingPhotoInternal();
+      return;
+    }
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
@@ -1647,10 +2169,81 @@ export default function JournalEditor() {
     setSelectedScrapbookItem(null);
   };
 
+  const handleDuplicateSelectedScrapbookItem = () => {
+    if (!selectedScrapbookItem) return;
+    const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+    const attachmentsList = curPage?.attachments ?? [];
+    const stickersList = curPage?.stickers ?? [];
+    const nextZ = getNextScrapbookZIndex(attachmentsList, stickersList);
+
+    if (selectedScrapbookItem.kind === "attachment") {
+      const source = attachmentsList.find((a) => a.id === selectedScrapbookItem.id);
+      if (!source) return;
+      const newId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `att_${crypto.randomUUID()}`
+          : `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const cloned: JournalAttachment = {
+        ...source,
+        id: newId,
+        x: Math.min(Math.max(0, JOURNAL_PAGE_WIDTH - source.width), source.x + 18),
+        y: Math.min(Math.max(0, JOURNAL_PAGE_HEIGHT - source.height), source.y + 18),
+        zIndex: nextZ,
+      };
+      applyCurrentPageScrapbook([...attachmentsList, cloned], stickersList, {
+        commit: true,
+      });
+      setSelectedScrapbookItem({ kind: "attachment", id: cloned.id });
+      playPaperSound();
+      return;
+    }
+
+    const source = stickersList.find((s) => s.id === selectedScrapbookItem.id);
+    if (!source) return;
+    const def = getStickerById(source.stickerId);
+    const w = (def?.defaultWidth || 84) * (source.scale || 1);
+    const h = (def?.defaultHeight || 84) * (source.scale || 1);
+    const newId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `stk_${crypto.randomUUID()}`
+        : `stk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const cloned: JournalSticker = {
+      ...source,
+      id: newId,
+      x: Math.min(Math.max(0, JOURNAL_PAGE_WIDTH - w), source.x + 18),
+      y: Math.min(Math.max(0, JOURNAL_PAGE_HEIGHT - h), source.y + 18),
+      zIndex: nextZ,
+    };
+    applyCurrentPageScrapbook(attachmentsList, [...stickersList, cloned], {
+      commit: true,
+    });
+    setSelectedScrapbookItem({ kind: "sticker", id: cloned.id });
+    playPaperSound();
+  };
+
+  const handleSelectEditTab = (tab: EditStudioTab) => {
+    playPaperSound();
+    if (editStudioTab === tab) {
+      setEditDrawerOpen((prev) => !prev);
+      return;
+    }
+    setEditStudioTab(tab);
+    setEditDrawerOpen(true);
+  };
+
+  const activePendingAttachment =
+    isEditStudio && pendingPhotoPreview ? pendingPhotoPreview.attachment : null;
+
   const selectedAttachmentObj =
     selectedScrapbookItem?.kind === "attachment"
-      ? currentPageAttachments.find((a) => a.id === selectedScrapbookItem.id) ?? null
+      ? activePendingAttachment && activePendingAttachment.id === selectedScrapbookItem.id
+        ? activePendingAttachment
+        : currentPageAttachments.find((a) => a.id === selectedScrapbookItem.id) ?? null
       : null;
+
+  const isSelectedAttachmentPending = Boolean(
+    activePendingAttachment && selectedAttachmentObj?.id === activePendingAttachment.id
+  );
   const selectedStickerObj =
     selectedScrapbookItem?.kind === "sticker"
       ? currentPageStickers.find((s) => s.id === selectedScrapbookItem.id) ?? null
@@ -1667,93 +2260,187 @@ export default function JournalEditor() {
 
   const navegarAnterior = () => {
     if (currentPageIndex <= 0) return;
-    resetScrapbookSelectionAndHistory();
+    const runPrevPage = () => {
+      resetScrapbookSelectionAndHistory();
 
-    const paginasAtuais = [...cadernoPaginas];
-    if (paginasAtuais[currentPageIndex]) {
-      paginasAtuais[currentPageIndex] = {
-        ...paginasAtuais[currentPageIndex],
-        titulo: cadernoTitulo,
-        conteudo: cadernoConteudo,
-        favoritado: cadernoFavoritado,
-        atualizadoEm: new Date().toISOString(),
-        tipoPapel: sheetBgId,
-        corTinta: inkColorId,
-        fonte: fontFamilyId,
-      };
+      const cur = latestStateRef.current;
+      const paginasAtuais = [...cur.cadernoPaginas];
+      if (paginasAtuais[cur.currentPageIndex]) {
+        paginasAtuais[cur.currentPageIndex] = {
+          ...paginasAtuais[cur.currentPageIndex],
+          titulo: cur.cadernoTitulo,
+          conteudo: cur.cadernoConteudo,
+          favoritado: cur.cadernoFavoritado,
+          atualizadoEm: new Date().toISOString(),
+          tipoPapel: cur.sheetBgId,
+          corTinta: cur.inkColorId,
+          fonte: cur.fontFamilyId,
+        };
+      }
+
+      const anteriorIndex = cur.currentPageIndex - 1;
+      if (anteriorIndex < 0) return;
+      const antPag = paginasAtuais[anteriorIndex];
+      latestStateRef.current.cadernoPaginas = paginasAtuais;
+      latestStateRef.current.currentPageIndex = anteriorIndex;
+      latestStateRef.current.cadernoTitulo = antPag?.titulo || "";
+      latestStateRef.current.cadernoConteudo = antPag?.conteudo || "";
+      latestStateRef.current.cadernoFavoritado = Boolean(antPag?.favoritado);
+
+      setCadernoPaginas(paginasAtuais);
+      setCurrentPageIndex(anteriorIndex);
+      setCadernoTitulo(antPag?.titulo || "");
+      setCadernoConteudo(antPag?.conteudo || "");
+      setCadernoFavoritado(Boolean(antPag?.favoritado));
+      applyPageFormatting(antPag);
+      playPaperSound();
+      salvarCadernosNoStorage(paginasAtuais);
+    };
+
+    if (pendingPhotoPreviewRef.current) {
+      guardPendingPhotoPreview(
+        {
+          title: "Change page with an active preview?",
+          description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to this page or discard it before turning pages.`,
+          confirmLabel: "Add to Page & Go Back",
+          discardLabel: "Discard Preview & Go Back",
+          stayLabel: "Stay on Page",
+        },
+        runPrevPage
+      );
+      return;
     }
 
-    const anteriorIndex = currentPageIndex - 1;
-    const antPag = paginasAtuais[anteriorIndex];
-    latestStateRef.current.cadernoPaginas = paginasAtuais;
-    latestStateRef.current.currentPageIndex = anteriorIndex;
-    latestStateRef.current.cadernoTitulo = antPag?.titulo || "";
-    latestStateRef.current.cadernoConteudo = antPag?.conteudo || "";
-    latestStateRef.current.cadernoFavoritado = Boolean(antPag?.favoritado);
+    runPrevPage();
+  };
 
-    setCadernoPaginas(paginasAtuais);
-    setCurrentPageIndex(anteriorIndex);
-    setCadernoTitulo(antPag?.titulo || "");
-    setCadernoConteudo(antPag?.conteudo || "");
-    setCadernoFavoritado(Boolean(antPag?.favoritado));
-    applyPageFormatting(antPag);
-    playPaperSound();
-    salvarCadernosNoStorage(paginasAtuais);
+  const handleGoToPage = (targetIndex: number) => {
+    if (targetIndex < 0 || targetIndex >= cadernoPaginas.length) return;
+    if (targetIndex === currentPageIndex) return;
+    const runGoToPage = () => {
+      resetScrapbookSelectionAndHistory();
+
+      const cur = latestStateRef.current;
+      const paginasAtuais = [...cur.cadernoPaginas];
+      if (paginasAtuais[cur.currentPageIndex]) {
+        paginasAtuais[cur.currentPageIndex] = {
+          ...paginasAtuais[cur.currentPageIndex],
+          titulo: cur.cadernoTitulo,
+          conteudo: cur.cadernoConteudo,
+          favoritado: cur.cadernoFavoritado,
+          atualizadoEm: new Date().toISOString(),
+          tipoPapel: cur.sheetBgId,
+          corTinta: cur.inkColorId,
+          fonte: cur.fontFamilyId,
+        };
+      }
+
+      const nextPage = paginasAtuais[targetIndex];
+      latestStateRef.current.cadernoPaginas = paginasAtuais;
+      latestStateRef.current.currentPageIndex = targetIndex;
+      latestStateRef.current.cadernoTitulo = nextPage?.titulo || "";
+      latestStateRef.current.cadernoConteudo = nextPage?.conteudo || "";
+      latestStateRef.current.cadernoFavoritado = Boolean(nextPage?.favoritado);
+
+      setCadernoPaginas(paginasAtuais);
+      setCurrentPageIndex(targetIndex);
+      setCadernoTitulo(nextPage?.titulo || "");
+      setCadernoConteudo(nextPage?.conteudo || "");
+      setCadernoFavoritado(Boolean(nextPage?.favoritado));
+      applyPageFormatting(nextPage);
+      playPaperSound();
+      salvarCadernosNoStorage(paginasAtuais);
+    };
+
+    if (pendingPhotoPreviewRef.current) {
+      guardPendingPhotoPreview(
+        {
+          title: "Switch page with an active preview?",
+          description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it or discard it before opening Page ${targetIndex + 1}.`,
+          confirmLabel: "Add to Page & Switch",
+          discardLabel: "Discard Preview & Switch",
+          stayLabel: "Stay on Page",
+        },
+        runGoToPage
+      );
+      return;
+    }
+
+    runGoToPage();
   };
 
   const navegarProximo = () => {
     if (!podeAvancarPagina) return;
-    resetScrapbookSelectionAndHistory();
+    const runNextPage = () => {
+      resetScrapbookSelectionAndHistory();
 
-    const paginasAtuais = [...cadernoPaginas];
-    if (paginasAtuais[currentPageIndex]) {
-      paginasAtuais[currentPageIndex] = {
-        ...paginasAtuais[currentPageIndex],
-        titulo: cadernoTitulo,
-        conteudo: cadernoConteudo,
-        favoritado: cadernoFavoritado,
-        atualizadoEm: new Date().toISOString(),
-        tipoPapel: sheetBgId,
-        corTinta: inkColorId,
-        fonte: fontFamilyId,
-      };
+      const cur = latestStateRef.current;
+      const paginasAtuais = [...cur.cadernoPaginas];
+      if (paginasAtuais[cur.currentPageIndex]) {
+        paginasAtuais[cur.currentPageIndex] = {
+          ...paginasAtuais[cur.currentPageIndex],
+          titulo: cur.cadernoTitulo,
+          conteudo: cur.cadernoConteudo,
+          favoritado: cur.cadernoFavoritado,
+          atualizadoEm: new Date().toISOString(),
+          tipoPapel: cur.sheetBgId,
+          corTinta: cur.inkColorId,
+          fonte: cur.fontFamilyId,
+        };
+      }
+
+      const proximoIndex = cur.currentPageIndex + 1;
+
+      if (proximoIndex < paginasAtuais.length) {
+        const proxPag = paginasAtuais[proximoIndex];
+        latestStateRef.current.cadernoPaginas = paginasAtuais;
+        latestStateRef.current.currentPageIndex = proximoIndex;
+        latestStateRef.current.cadernoTitulo = proxPag?.titulo || "";
+        latestStateRef.current.cadernoConteudo = proxPag?.conteudo || "";
+        latestStateRef.current.cadernoFavoritado = Boolean(proxPag?.favoritado);
+
+        setCadernoPaginas(paginasAtuais);
+        setCurrentPageIndex(proximoIndex);
+        setCadernoTitulo(proxPag?.titulo || "");
+        setCadernoConteudo(proxPag?.conteudo || "");
+        setCadernoFavoritado(Boolean(proxPag?.favoritado));
+        applyPageFormatting(proxPag);
+        playPaperSound();
+        salvarCadernosNoStorage(paginasAtuais);
+      } else {
+        const novaPagina = createBlankPage();
+        const novasPaginas = [...paginasAtuais, novaPagina];
+        latestStateRef.current.cadernoPaginas = novasPaginas;
+        latestStateRef.current.currentPageIndex = proximoIndex;
+        latestStateRef.current.cadernoTitulo = "";
+        latestStateRef.current.cadernoConteudo = "";
+        latestStateRef.current.cadernoFavoritado = false;
+
+        setCadernoPaginas(novasPaginas);
+        setCurrentPageIndex(proximoIndex);
+        setCadernoTitulo("");
+        setCadernoConteudo("");
+        setCadernoFavoritado(false);
+        playPaperSound();
+        salvarCadernosNoStorage(novasPaginas);
+      }
+    };
+
+    if (pendingPhotoPreviewRef.current) {
+      guardPendingPhotoPreview(
+        {
+          title: "Turn page with an active preview?",
+          description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to this page or discard it before moving to the next page.`,
+          confirmLabel: "Add to Page & Continue",
+          discardLabel: "Discard Preview & Continue",
+          stayLabel: "Stay on Page",
+        },
+        runNextPage
+      );
+      return;
     }
 
-    const proximoIndex = currentPageIndex + 1;
-
-    if (proximoIndex < paginasAtuais.length) {
-      const proxPag = paginasAtuais[proximoIndex];
-      latestStateRef.current.cadernoPaginas = paginasAtuais;
-      latestStateRef.current.currentPageIndex = proximoIndex;
-      latestStateRef.current.cadernoTitulo = proxPag?.titulo || "";
-      latestStateRef.current.cadernoConteudo = proxPag?.conteudo || "";
-      latestStateRef.current.cadernoFavoritado = Boolean(proxPag?.favoritado);
-
-      setCadernoPaginas(paginasAtuais);
-      setCurrentPageIndex(proximoIndex);
-      setCadernoTitulo(proxPag?.titulo || "");
-      setCadernoConteudo(proxPag?.conteudo || "");
-      setCadernoFavoritado(Boolean(proxPag?.favoritado));
-      applyPageFormatting(proxPag);
-      playPaperSound();
-      salvarCadernosNoStorage(paginasAtuais);
-    } else {
-      const novaPagina = createBlankPage();
-      const novasPaginas = [...paginasAtuais, novaPagina];
-      latestStateRef.current.cadernoPaginas = novasPaginas;
-      latestStateRef.current.currentPageIndex = proximoIndex;
-      latestStateRef.current.cadernoTitulo = "";
-      latestStateRef.current.cadernoConteudo = "";
-      latestStateRef.current.cadernoFavoritado = false;
-
-      setCadernoPaginas(novasPaginas);
-      setCurrentPageIndex(proximoIndex);
-      setCadernoTitulo("");
-      setCadernoConteudo("");
-      setCadernoFavoritado(false);
-      playPaperSound();
-      salvarCadernosNoStorage(novasPaginas);
-    }
+    runNextPage();
   };
 
   const avancarParaProximaPaginaComTexto = (
@@ -2326,22 +3013,23 @@ export default function JournalEditor() {
     atualizarRascunhoCaderno(undefined, undefined, novoStatus);
   };
 
-  const salvarPagina = async () => {
-    if (isGuestMode) {
-      playPaperSound();
-      openGuestPrompt("save");
-      return;
-    }
+  const executeSavePage = async () => {
+    const s = latestStateRef.current;
+    const curPage = s.cadernoPaginas[s.currentPageIndex];
+    const hasScrapbookMedia =
+      Boolean(curPage?.attachments && curPage.attachments.length > 0) ||
+      Boolean(curPage?.stickers && curPage.stickers.length > 0);
 
     if (
-      !hasMeaningfulJournalText(cadernoConteudo) &&
-      !hasMeaningfulJournalText(cadernoTitulo)
+      !hasMeaningfulJournalText(s.cadernoConteudo) &&
+      !hasMeaningfulJournalText(s.cadernoTitulo) &&
+      !hasScrapbookMedia
     ) {
       alert("Please write something on the page before saving.");
       return;
     }
 
-    if (!activeNotebook) {
+    if (!s.activeNotebook) {
       setCadernoPromptNotice("You must create a journal before saving this page.");
       setPendingSaveAfterCreation(true);
       setNotebookDrawerOpen(true);
@@ -2353,21 +3041,21 @@ export default function JournalEditor() {
     playPaperSound();
 
     const tituloFinal =
-      cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`;
-    const conteudoNormalizado = normalizeJournalContentForStorage(cadernoConteudo);
+      s.cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`;
+    const conteudoNormalizado = normalizeJournalContentForStorage(s.cadernoConteudo);
     setCadernoTitulo(tituloFinal);
 
-    const paginasAtualizadas = [...cadernoPaginas];
-    if (paginasAtualizadas[currentPageIndex]) {
-      paginasAtualizadas[currentPageIndex] = {
-        ...paginasAtualizadas[currentPageIndex],
+    const paginasAtualizadas = [...s.cadernoPaginas];
+    if (paginasAtualizadas[s.currentPageIndex]) {
+      paginasAtualizadas[s.currentPageIndex] = {
+        ...paginasAtualizadas[s.currentPageIndex],
         titulo: tituloFinal,
         conteudo: conteudoNormalizado,
-        favoritado: cadernoFavoritado,
+        favoritado: s.cadernoFavoritado,
         atualizadoEm: new Date().toISOString(),
-        tipoPapel: sheetBgId,
-        corTinta: inkColorId,
-        fonte: fontFamilyId,
+        tipoPapel: s.sheetBgId,
+        corTinta: s.inkColorId,
+        fonte: s.fontFamilyId,
       };
     }
 
@@ -2380,10 +3068,34 @@ export default function JournalEditor() {
     setSalvando(false);
     if (savedOk) {
       setMensagemSucesso(
-        `Page saved in journal "${activeNotebook.nome}".`
+        `Page saved in journal "${s.activeNotebook.nome}".`
       );
       setTimeout(() => setMensagemSucesso(""), 3000);
     }
+  };
+
+  const salvarPagina = async () => {
+    if (isGuestMode) {
+      playPaperSound();
+      openGuestPrompt("save");
+      return;
+    }
+
+    if (pendingPhotoPreviewRef.current) {
+      guardPendingPhotoPreview(
+        {
+          title: "Include active photo preview in save?",
+          description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to the page before saving, or discard it to save only committed elements.`,
+          confirmLabel: "Add to Page & Save",
+          discardLabel: "Discard Preview & Save Page",
+          stayLabel: "Keep Previewing",
+        },
+        executeSavePage
+      );
+      return;
+    }
+
+    await executeSavePage();
   };
 
   const applyNotebookSelection = (nb: Notebook) => {
@@ -2423,16 +3135,35 @@ export default function JournalEditor() {
       return;
     }
 
-    if (activeNotebook && activeNotebook.id !== nb.id && hasPendingSaveWork()) {
-      const ok = await flushBackendSave();
-      if (!ok) {
-        setNotebookDrawerOpen(false);
-        openNavFailureModal(() => applyNotebookSelection(nb), "switching journals");
-        return;
+    const proceedSelectNotebook = async () => {
+      if (activeNotebook && activeNotebook.id !== nb.id && hasPendingSaveWork()) {
+        const ok = await flushBackendSave();
+        if (!ok) {
+          setNotebookDrawerOpen(false);
+          openNavFailureModal(() => applyNotebookSelection(nb), "switching journals");
+          return;
+        }
       }
+
+      applyNotebookSelection(nb);
+    };
+
+    if (activeNotebook && activeNotebook.id !== nb.id && pendingPhotoPreviewRef.current) {
+      setNotebookDrawerOpen(false);
+      guardPendingPhotoPreview(
+        {
+          title: "Switch journals with an active preview?",
+          description: `You have an unconfirmed photo preview ("${pendingPhotoPreviewRef.current.sourceLabel}") on this page. Add it to this page or discard it before switching to "${nb.nome}".`,
+          confirmLabel: "Add to Page & Switch",
+          discardLabel: "Discard Preview & Switch",
+          stayLabel: "Stay Here",
+        },
+        proceedSelectNotebook
+      );
+      return;
     }
 
-    applyNotebookSelection(nb);
+    await proceedSelectNotebook();
   };
 
   const criarNovoCaderno = async (e: React.FormEvent) => {
@@ -2758,9 +3489,11 @@ export default function JournalEditor() {
       handleSwitchDesktopMode("writing");
     }
 
-    requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
+    if (!pendingPhotoPreviewRef.current) {
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+    }
   };
 
   const renderCustomizationMenu = (isInFocus = false) => (
@@ -2781,16 +3514,107 @@ export default function JournalEditor() {
     </div>
   );
 
+  const renderModeSwitcher = () => {
+    const activeTabMode =
+      modeTransition.phase !== "idle" ? modeTransition.targetMode : desktopEditorMode;
+    const isWritingTabActive = activeTabMode === "writing";
+
+    return (
+      <div
+        className="journal-mode-switcher"
+        role="tablist"
+        aria-label="Journal editor mode"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isWritingTabActive}
+          className={`journal-mode-btn ${!isWritingTabActive ? "is-active" : ""}`}
+          onClick={() => handleSwitchDesktopMode("edit")}
+        >
+          {!isWritingTabActive && (
+            <motion.span
+              layoutId="journal-mode-pill"
+              className="journal-mode-pill"
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0.01 }
+                  : { type: "spring", stiffness: 420, damping: 34 }
+              }
+            />
+          )}
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="M21 15l-5-5L5 21" />
+          </svg>
+          <span>Edit Mode</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isWritingTabActive}
+          className={`journal-mode-btn ${isWritingTabActive ? "is-active" : ""}`}
+          onClick={() => handleSwitchDesktopMode("writing")}
+        >
+          {isWritingTabActive && (
+            <motion.span
+              layoutId="journal-mode-pill"
+              className="journal-mode-pill"
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0.01 }
+                  : { type: "spring", stiffness: 420, damping: 34 }
+              }
+            />
+          )}
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 19l7-7 3 3-7 7-3-3z" />
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+            <path d="M2 2l7.586 7.586" />
+          </svg>
+          <span>Writing Mode</span>
+        </button>
+      </div>
+    );
+  };
+
   return (
+    <>
     <section
       className={`writing-desk-wrap ${modoFoco ? "is-focus-mode" : ""} ${
         isMobileViewport ? "is-mobile-journal" : ""
-      } ${isWritingMode ? "is-desktop-writing-mode" : ""}`}
+      } ${isWritingMode ? "is-desktop-writing-mode" : ""} ${
+        isEditStudio ? "is-edit-studio" : ""
+      } ${modeTransition.phase === "out" ? "is-mode-transition-out" : ""} ${
+        modeTransition.phase === "in" ? "is-mode-transition-in" : ""
+      }`}
       id="mesa-de-escrita"
       aria-label="Personal Journal Writing Desk"
     >
-      {/* Meaningful Journal Empty State Banner when no journals exist yet */}
-      {notebooks.length === 0 && !modoFoco && (
+      {/* Meaningful Journal Empty State Banner when no journals exist yet (Writing Mode) */}
+      {notebooks.length === 0 && !modoFoco && !isEditStudio && (
         <motion.div
           className="architecture-empty-banner"
           initial={{ opacity: 0, y: 10 }}
@@ -2847,8 +3671,153 @@ export default function JournalEditor() {
         </div>
       )}
 
-      <div className="writing-desk-container">
-        {/* Left Column: Creative Tools & Element Studio */}
+      {/* Compact Edit Studio Top Toolbar (Focus Mode strictly absent in Edit Mode) */}
+      {isEditStudio && (
+        <header className="edit-studio-topbar" aria-label="Edit studio toolbar">
+          <div className="edit-studio-topbar-left">
+            <button
+              type="button"
+              className="edit-topbar-icon-btn"
+              onClick={handleUndoScrapbook}
+              disabled={scrapbookUndoStack.length === 0}
+              title="Undo last scrapbook change"
+              aria-label="Undo"
+            >
+              ↶ <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              className="edit-topbar-icon-btn"
+              onClick={handleRedoScrapbook}
+              disabled={scrapbookRedoStack.length === 0}
+              title="Redo scrapbook change"
+              aria-label="Redo"
+            >
+              ↷ <span>Redo</span>
+            </button>
+            <span className="edit-topbar-divider" aria-hidden="true" />
+            <span className="edit-topbar-meta">
+              {pendingPhotoPreview
+                ? "1 preview (unsaved)"
+                : selectedScrapbookItem
+                ? "1 selected"
+                : `${currentPageAttachments.length} photo${
+                    currentPageAttachments.length === 1 ? "" : "s"
+                  } · ${currentPageStickers.length} sticker${
+                    currentPageStickers.length === 1 ? "" : "s"
+                  }`}
+            </span>
+          </div>
+
+          <div className="edit-studio-topbar-center">
+            <div className="journal-mode-toolbar">{renderModeSwitcher()}</div>
+          </div>
+
+          <div className="edit-studio-topbar-right">
+            {!isGuestMode && autosaveStatus !== "idle" && (
+              <span className="edit-topbar-meta" role="status" aria-live="polite">
+                {autosaveStatus === "saving"
+                  ? "Saving..."
+                  : autosaveStatus === "saved"
+                  ? "✓ Saved"
+                  : "Unsaved"}
+              </span>
+            )}
+            <button
+              type="button"
+              className="edit-topbar-save-btn"
+              onClick={salvarPagina}
+              disabled={salvando}
+              title="Save current page in your active journal"
+            >
+              <SaveIcon className="save-btn-icon" />
+              <span>{salvando ? "Saving..." : "Save Journal Page"}</span>
+            </button>
+          </div>
+        </header>
+      )}
+
+      <div className={`writing-desk-container ${isEditStudio ? "is-edit-studio" : ""}`}>
+        {/* Column 1: Dual Sidebar Studio (Edit Mode) or Original Left Tools (Writing Mode) */}
+        {isEditStudio ? (
+          <JournalEditSidebar
+            activeTab={editStudioTab}
+            drawerOpen={editDrawerOpen}
+            isGuestMode={isGuestMode}
+            isMobileViewport={isMobileViewport}
+            activeNotebook={activeNotebook}
+            activeNotebookId={activeNotebookId}
+            pages={cadernoPaginas}
+            currentPageIndex={currentPageIndex}
+            canAdvancePage={podeAvancarPagina}
+            selectedAttachment={selectedAttachmentObj}
+            selectedSticker={selectedStickerObj}
+            isPendingPhotoPreview={isSelectedAttachmentPending}
+            committingPhotoPreview={committingPendingPhoto}
+            pendingPhotoError={pendingPhotoError}
+            nextZIndex={getNextScrapbookZIndex()}
+            sheetBgId={sheetBgId}
+            inkColorId={inkColorId}
+            fontFamilyId={fontFamilyId}
+            activePrompt={selectedPrompt}
+            isLikedPage={cadernoFavoritado}
+            onSelectTab={handleSelectEditTab}
+            onToggleDrawer={() => {
+              playPaperSound();
+              setEditDrawerOpen((prev) => !prev);
+            }}
+            onCloseDrawer={() => setEditDrawerOpen(false)}
+            onGuestUploadLocked={() => setGuestPhotoNoticeOpen(true)}
+            onStartPhotoPreview={handleStartPhotoPreview}
+            onCommitPhotoPreview={() => {
+              void commitPendingPhotoInternal();
+            }}
+            onCancelPhotoPreview={discardPendingPhotoInternal}
+            onInsertSticker={handleInsertSticker}
+            onUpdateAttachment={handleUpdateSelectedAttachment}
+            onUpdateSticker={handleUpdateSelectedSticker}
+            onShiftZIndex={handleShiftSelectedZIndex}
+            onDuplicateElement={handleDuplicateSelectedScrapbookItem}
+            onDeleteElement={handleDeleteSelectedScrapbookItem}
+            onSelectPaper={(paperId, color) => {
+              setSheetBgId(paperId);
+              setSheetBgColor(color);
+              atualizarRascunhoCaderno(undefined, undefined, undefined, {
+                tipoPapel: paperId,
+              });
+            }}
+            onSelectInk={(inkId, color) => {
+              setInkColorId(inkId);
+              setInkColor(color);
+              atualizarRascunhoCaderno(undefined, undefined, undefined, {
+                corTinta: inkId,
+              });
+            }}
+            onSelectFont={(fontId) => {
+              setFontFamilyId(fontId);
+              atualizarRascunhoCaderno(undefined, undefined, undefined, {
+                fonte: fontId,
+              });
+            }}
+            onOpenNotebookDrawer={() => {
+              if (isGuestMode) {
+                playPaperSound();
+                openGuestPrompt("notebook-open");
+                return;
+              }
+              setCadernoPromptNotice(null);
+              setNotebookDrawerOpen(true);
+            }}
+            onSelectPage={handleGoToPage}
+            onNextPage={navegarProximo}
+            onViewJournal3D={handleViewJournal3D}
+            onOpenLikeModal={() => {
+              playPaperSound();
+              setLikeModalOpen(true);
+            }}
+            onPullInspiration={sortearInspiracao}
+          />
+        ) : (
         <div ref={leftColRef} className="desk-left-col">
           {/* Creative Tools Section (directly above Element Studio) */}
           <section
@@ -2954,89 +3923,27 @@ export default function JournalEditor() {
             onDelete={handleDeleteSelectedScrapbookItem}
           />
         </div>
+        )}
 
-        {/* Center Column: Mode Selector Toolbar & Dedicated Ruled Notebook Sheet */}
-        <div className="desk-center-col">
-          {!isMobileViewport && !modoFoco && (
-            <div className="journal-mode-toolbar">
-              <div
-                className="journal-mode-switcher"
-                role="tablist"
-                aria-label="Journal editor mode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!isWritingMode}
-                  className={`journal-mode-btn ${!isWritingMode ? "is-active" : ""}`}
-                  onClick={() => handleSwitchDesktopMode("edit")}
-                >
-                  {!isWritingMode && (
-                    <motion.span
-                      layoutId="journal-mode-pill"
-                      className="journal-mode-pill"
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0.01 }
-                          : { type: "spring", stiffness: 420, damping: 34 }
-                      }
-                    />
-                  )}
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <path d="M21 15l-5-5L5 21" />
-                  </svg>
-                  <span>Edit Mode</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isWritingMode}
-                  className={`journal-mode-btn ${isWritingMode ? "is-active" : ""}`}
-                  onClick={() => handleSwitchDesktopMode("writing")}
-                >
-                  {isWritingMode && (
-                    <motion.span
-                      layoutId="journal-mode-pill"
-                      className="journal-mode-pill"
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0.01 }
-                          : { type: "spring", stiffness: 420, damping: 34 }
-                      }
-                    />
-                  )}
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 19l7-7 3 3-7 7-3-3z" />
-                    <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
-                    <path d="M2 2l7.586 7.586" />
-                  </svg>
-                  <span>Writing Mode</span>
-                </button>
-              </div>
-            </div>
+        {/* Center Column: Canonical 580x820 Ruled Notebook Sheet (never unmounts across mode toggles) */}
+        <div
+          ref={editCanvasStageRef}
+          className={`desk-center-col ${isEditStudio ? "is-edit-studio-canvas" : ""}`}
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget && selectedScrapbookItem) {
+              if (pendingPhotoPreviewRef.current) {
+                setSelectedScrapbookItem({
+                  kind: "attachment",
+                  id: pendingPhotoPreviewRef.current.attachment.id,
+                });
+              } else {
+                setSelectedScrapbookItem(null);
+              }
+            }
+          }}
+        >
+          {!isMobileViewport && !modoFoco && !isEditStudio && (
+            <div className="journal-mode-toolbar">{renderModeSwitcher()}</div>
           )}
 
           <div
@@ -3135,7 +4042,12 @@ export default function JournalEditor() {
                     fontFamily: getFontFamilyById(fontFamilyId),
                   }}
                   onPointerDown={() => {
-                    if (selectedScrapbookItem) {
+                    if (pendingPhotoPreviewRef.current) {
+                      setSelectedScrapbookItem({
+                        kind: "attachment",
+                        id: pendingPhotoPreviewRef.current.attachment.id,
+                      });
+                    } else if (selectedScrapbookItem) {
                       setSelectedScrapbookItem(null);
                     }
                     if (isMobileViewport && mobileActiveOverlay !== "closed") {
@@ -3233,19 +4145,22 @@ export default function JournalEditor() {
                   </div>
                   <ScrapbookLayer
                     attachments={currentPageAttachments}
+                    pendingAttachment={activePendingAttachment}
                     stickers={currentPageStickers}
                     readonly={isWritingMode}
                     sheetScale={isMobileViewport ? mobileSheetMetrics.scale : sheetScale}
                     selectedItem={isWritingMode ? null : selectedScrapbookItem}
                     onSelectItem={setSelectedScrapbookItem}
                     onChangeAttachments={handleChangePageAttachments}
+                    onChangePendingAttachment={handleUpdatePendingAttachment}
+                    onCancelPendingAttachment={discardPendingPhotoInternal}
                     onChangeStickers={handleChangePageStickers}
                   />
                 </motion.div>
               </div>
             </div>
 
-            {isMobileViewport && !modoFoco && (
+            {isMobileViewport && !modoFoco && !isEditStudio && (
               <nav
                 className="mobile-journal-bottom-nav"
                 aria-label="Journal page navigation"
@@ -3324,9 +4239,64 @@ export default function JournalEditor() {
               </svg>
             </button>
           </div>
+
+          {isEditStudio && pendingPhotoPreview && (
+            <div
+              className="edit-canvas-preview-bar"
+              role="region"
+              aria-label="Live photo preview controls"
+            >
+              <div className="edit-canvas-preview-label">
+                <span className="edit-preview-badge">Preview</span>
+                <span
+                  className="edit-canvas-preview-name"
+                  title={pendingPhotoPreview.sourceLabel}
+                >
+                  {pendingPhotoPreview.sourceLabel}
+                </span>
+              </div>
+              <div className="edit-canvas-preview-btns">
+                {(!editDrawerOpen || editStudioTab !== "element") && (
+                  <button
+                    type="button"
+                    className="edit-secondary-btn"
+                    onClick={() => {
+                      setSelectedScrapbookItem({
+                        kind: "attachment",
+                        id: pendingPhotoPreview.attachment.id,
+                      });
+                      setEditStudioTab("element");
+                      setEditDrawerOpen(true);
+                    }}
+                  >
+                    Style
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="edit-secondary-btn"
+                  onClick={discardPendingPhotoInternal}
+                  disabled={committingPendingPhoto}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="edit-primary-btn"
+                  onClick={() => {
+                    void commitPendingPhotoInternal();
+                  }}
+                  disabled={committingPendingPhoto}
+                >
+                  {committingPendingPhoto ? "Adding..." : "Add to Page"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Column: Reorganized Journal Identity, Writing Tools & Session Actions */}
+        {/* Right Column (Writing Mode only — Edit Studio uses Left Dual Sidebar) */}
+        {!isEditStudio && (
         <aside
           ref={rightColRef}
           className="desk-right-col journal-right-rail"
@@ -3764,6 +4734,7 @@ export default function JournalEditor() {
             </div>
           </div>
         </aside>
+        )}
       </div>
 
       {/* Paper & Ink Customization Modal */}
@@ -4392,8 +5363,8 @@ export default function JournalEditor() {
         )}
       </AnimatePresence>
 
-      {/* Mobile-First Contextual Overlays (<= 768px only) */}
-      {isMobileViewport && !modoFoco && (
+      {/* Mobile-First Contextual Overlays (Writing Mode <= 768px only) */}
+      {isMobileViewport && !modoFoco && !isEditStudio && (
         <MobileJournalOverlays
           activeOverlay={mobileActiveOverlay}
           onCloseOverlay={closeMobileOverlay}
@@ -4444,6 +5415,69 @@ export default function JournalEditor() {
         />
       )}
 
+      {/* Pending Live Photo Preview Resolution Modal */}
+      <AnimatePresence>
+        {pendingPreviewDecision && (
+          <motion.div
+            className="drawer-backdrop edit-decision-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              if (committingPendingPhoto) return;
+              pendingPreviewDecision.onStay?.();
+              setPendingPreviewDecision(null);
+            }}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-decision-title"
+              className="edit-decision-card"
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span className="edit-preview-badge">Unconfirmed Photo Preview</span>
+              <h3 id="edit-decision-title" className="edit-decision-title">
+                {pendingPreviewDecision.title}
+              </h3>
+              <p className="edit-decision-desc">{pendingPreviewDecision.description}</p>
+              <div className="edit-decision-actions">
+                <button
+                  type="button"
+                  className="edit-primary-btn"
+                  disabled={committingPendingPhoto}
+                  onClick={() => void pendingPreviewDecision.onAfterConfirm()}
+                >
+                  {committingPendingPhoto ? "Adding..." : pendingPreviewDecision.confirmLabel}
+                </button>
+                <button
+                  type="button"
+                  className="edit-danger-btn"
+                  disabled={committingPendingPhoto}
+                  onClick={() => void pendingPreviewDecision.onAfterDiscard()}
+                >
+                  {pendingPreviewDecision.discardLabel}
+                </button>
+                <button
+                  type="button"
+                  className="edit-secondary-btn"
+                  disabled={committingPendingPhoto}
+                  onClick={() => {
+                    pendingPreviewDecision.onStay?.();
+                    setPendingPreviewDecision(null);
+                  }}
+                >
+                  {pendingPreviewDecision.stayLabel}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Account Required Prompt for Guest Save & Notebook Restrictions */}
       <GuestSavePromptModal
         isOpen={guestPromptOpen}
@@ -4451,5 +5485,32 @@ export default function JournalEditor() {
         variant={guestPromptVariant}
       />
     </section>
+
+    {/* Subtle Between Letters transition veil between Edit Mode and Writing Mode */}
+    {modeTransition.phase !== "idle" && (
+      <div
+        className={`journal-mode-transition-veil ${
+          modeTransition.phase === "out" ? "is-entering" : "is-exiting"
+        }`}
+        role="status"
+        aria-live="polite"
+        aria-label={
+          modeTransition.targetMode === "writing"
+            ? "Switching to Writing Mode"
+            : "Switching to Edit Mode"
+        }
+      >
+        <div className="journal-mode-transition-brand">
+          <BetweenLettersSealIcon className="journal-mode-transition-seal" />
+          <div className="journal-mode-transition-copy">
+            <span className="journal-mode-transition-wordmark">between letters</span>
+            <span className="journal-mode-transition-mode">
+              {modeTransition.targetMode === "writing" ? "Writing Mode" : "Edit Mode"}
+            </span>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

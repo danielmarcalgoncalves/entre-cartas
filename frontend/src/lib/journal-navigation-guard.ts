@@ -4,6 +4,7 @@ export interface JournalNavigationGuard {
   hasPendingChanges: () => boolean;
   flushBeforeNavigation: () => Promise<boolean>;
   promptSaveFailureModal: (onSuccessAction: () => void) => void;
+  interceptPendingPhoto?: (onSuccessAction: () => void) => boolean;
 }
 
 let activeGuard: JournalNavigationGuard | null = null;
@@ -32,6 +33,10 @@ export function getJournalNavigationGuard(): JournalNavigationGuard | null {
 export async function guardJournalNavigation(
   proceedAction: () => void
 ): Promise<boolean> {
+  if (activeGuard?.interceptPendingPhoto && activeGuard.interceptPendingPhoto(proceedAction)) {
+    return false;
+  }
+
   if (!activeGuard || !activeGuard.hasPendingChanges()) {
     proceedAction();
     return true;

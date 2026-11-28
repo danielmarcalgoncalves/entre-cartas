@@ -2,11 +2,13 @@
 
 import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type {
-  BorderlessContourMode,
-  JournalAttachment,
-  JournalAttachmentStyle,
-  JournalSticker,
+import {
+  ATTACHMENT_FILTER_OPTIONS,
+  type BorderlessContourMode,
+  type JournalAttachment,
+  type JournalAttachmentFilter,
+  type JournalAttachmentStyle,
+  type JournalSticker,
 } from "@/lib/journal-storage";
 import {
   JOURNAL_PAGE_HEIGHT,
@@ -38,7 +40,7 @@ export interface ScrapbookInspectorPanelProps {
   selectedAttachment: JournalAttachment | null;
   selectedSticker: JournalSticker | null;
   onUpdateAttachment: (
-    patch: Partial<Pick<JournalAttachment, "style" | "borderlessContour" | "caption" | "width" | "height" | "rotation">>
+    patch: Partial<Pick<JournalAttachment, "style" | "borderlessContour" | "filter" | "caption" | "width" | "height" | "rotation">>
   ) => void;
   onUpdateSticker: (
     patch: Partial<Pick<JournalSticker, "scale" | "rotation">>
@@ -171,6 +173,25 @@ export function ScrapbookInspectorPanel({
                   </select>
                 </label>
               )}
+
+              <label className="scrapbook-inspector-field">
+                <span className="scrapbook-inspector-label">Filter</span>
+                <select
+                  className="scrapbook-inspector-select"
+                  value={selectedAttachment.filter || "none"}
+                  onChange={(e) =>
+                    onUpdateAttachment({
+                      filter: e.target.value as JournalAttachmentFilter,
+                    })
+                  }
+                >
+                  {ATTACHMENT_FILTER_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
               <label className="scrapbook-inspector-field">
                 <span className="scrapbook-inspector-label">Caption</span>
