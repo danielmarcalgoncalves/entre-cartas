@@ -1466,6 +1466,45 @@
   text-align: center;
 }
 
+.daily-prompt-back-actions {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 8px;
+  flex-shrink: 0;
+}
+
+.daily-prompt-write-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(140, 72, 36, 0.35);
+  background: linear-gradient(135deg, #8c4824, #6b3518);
+  color: #fcf7ee;
+  font-family: var(--sans, sans-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(33, 19, 9, 0.22);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.daily-prompt-write-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 14px rgba(33, 19, 9, 0.3);
+}
+
+.daily-prompt-write-btn:focus-visible {
+  outline: 2px solid #8c4824;
+  outline-offset: 2px;
+}
+
 .daily-prompt-back-footer {
   display: flex;
   align-items: center;

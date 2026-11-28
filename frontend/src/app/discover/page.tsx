@@ -15,10 +15,10 @@ export default function DiscoverPage() {
   return (
     <Suspense
       fallback={
-        <div className="inspirations-shell">
-          <p className="inspirations-intro" style={{ textAlign: "center" }}>
+        <div className="inspirations-fullscreen">
+          <div className="inspirations-empty-state">
             Opening the prompt gallery…
-          </p>
+          </div>
         </div>
       }
     >

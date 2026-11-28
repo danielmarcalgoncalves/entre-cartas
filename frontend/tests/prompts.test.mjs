@@ -199,3 +199,17 @@ test("getDailyPrompt is deterministic per local calendar date and rotates withou
   }
   assert.equal(seen100Days.size, 100, "100 consecutive days must cover all 100 unique prompts");
 });
+
+test("buildJournalWritePromptHref builds Writing Mode Journal links only for valid prompt IDs", () => {
+  const promptsLib = loadPromptsModule();
+
+  assert.equal(promptsLib.buildJournalWritePromptHref(1), "/journal?prompt=1&mode=write");
+  assert.equal(promptsLib.buildJournalWritePromptHref("42"), "/journal?prompt=42&mode=write");
+  assert.equal(promptsLib.buildJournalWritePromptHref(100), "/journal?prompt=100&mode=write");
+
+  assert.equal(promptsLib.buildJournalWritePromptHref(0), "/journal?mode=write");
+  assert.equal(promptsLib.buildJournalWritePromptHref(101), "/journal?mode=write");
+  assert.equal(promptsLib.buildJournalWritePromptHref("abc"), "/journal?mode=write");
+  assert.equal(promptsLib.buildJournalWritePromptHref(null), "/journal?mode=write");
+  assert.equal(promptsLib.buildJournalWritePromptHref(undefined), "/journal?mode=write");
+});

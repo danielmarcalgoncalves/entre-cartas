@@ -22,6 +22,16 @@ const HISTORY_MS = 90;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const snap = (deg: number) => Math.round(deg / 180) * 180;
 const isBack = (deg: number) => Math.abs(Math.round(deg / 180)) % 2 === 1;
+const isInteractiveTarget = (
+  target: EventTarget | null,
+  root: HTMLElement | null
+): boolean => {
+  if (!(target instanceof Element) || target === root) return false;
+  const interactive = target.closest(
+    "button, a, input, textarea, select, [data-flip-ignore]"
+  );
+  return Boolean(interactive && interactive !== root);
+};
 
 export interface FlipCardProps {
   front?: React.ReactNode;
@@ -35,8 +45,6 @@ export interface FlipCardProps {
   dragDistance?: number;
   tilt?: boolean;
   tiltMax?: number;
-  glare?: boolean;
-  glareOpacity?: number;
   hoverScale?: number;
   perspective?: number;
   stiffness?: number;
@@ -66,7 +74,7 @@ interface GripState {
 
 /**
  * Interactive 3D flip card adapted from the reference FlipCard implementation.
- * Supports click-to-flip, drag-to-flip with velocity fling, hover tilt, glare,
+ * Supports click-to-flip, drag-to-flip with velocity fling, hover tilt,
  * keyboard accessibility (Enter/Space), and reduced-motion fade fallback.
  */
 export default function FlipCard({
@@ -81,8 +89,6 @@ export default function FlipCard({
   dragDistance = 0,
   tilt = true,
   tiltMax = 12,
-  glare = true,
-  glareOpacity = 0.22,
   hoverScale = 1.03,
   perspective = 1100,
   stiffness = 170,
@@ -115,9 +121,6 @@ export default function FlipCard({
   const tiltX = useSpring(0, TILT_SPRING);
   const tiltY = useSpring(0, TILT_SPRING);
   const lift = useSpring(1, LIFT_SPRING);
-  const sheen = useSpring(0, LIFT_SPRING);
-  const gx = useMotionValue(50);
-  const gy = useMotionValue(50);
 
   const sumX = useTransform([turn, tiltX], ([t, x]) => Number(t) + Number(x));
   const sumY = useTransform([turn, tiltY], ([t, y]) => Number(t) + Number(y));
@@ -126,8 +129,6 @@ export default function FlipCard({
   const facing = useTransform(turn, (t) => Math.abs(Math.cos((t * Math.PI) / 180)));
   const spread = useTransform(facing, (f) => 0.08 + 0.92 * f);
   const shade = useTransform(facing, (f) => 0.1 + 0.9 * f * f);
-  const gxPct = useMotionTemplate`${gx}%`;
-  const gyPct = useMotionTemplate`${gy}%`;
 
   const settle = (to: number, velocity: number, instant: boolean) => {
     spin.current?.stop();
@@ -158,7 +159,6 @@ export default function FlipCard({
   const rest = () => {
     tiltX.set(0);
     tiltY.set(0);
-    sheen.set(0);
     lift.set(1);
   };
 
@@ -188,7 +188,14 @@ export default function FlipCard({
   }, [disabled]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || e.button !== 0 || grip.current) return;
+    if (
+      disabled ||
+      e.button !== 0 ||
+      grip.current ||
+      isInteractiveTarget(e.target, rootRef.current)
+    ) {
+      return;
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -215,7 +222,6 @@ export default function FlipCard({
         setDragging(true);
         tiltX.set(0);
         tiltY.set(0);
-        sheen.set(0);
       }
       const fallbackWidth =
         typeof width === "number" ? width : rootRef.current?.offsetWidth || 300;
@@ -235,9 +241,6 @@ export default function FlipCard({
     const py = clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
     tiltX.set((0.5 - py) * 2 * tiltMax);
     tiltY.set((px - 0.5) * 2 * tiltMax);
-    gx.set(px * 100);
-    gy.set(py * 100);
-    sheen.set(1);
   };
 
   const release = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
@@ -270,20 +273,25 @@ export default function FlipCard({
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
+    if (
+      disabled ||
+      isInteractiveTarget(e.target, rootRef.current) ||
+      (e.key !== "Enter" && e.key !== " ")
+    ) {
+      return;
+    }
     e.preventDefault();
     if (!e.repeat) flip(false);
   };
 
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!disabled && e.detail === 0) flip(false);
+    if (!disabled && e.detail === 0 && !isInteractiveTarget(e.target, rootRef.current)) {
+      flip(false);
+    }
   };
 
   const rotorStyle = {
     transform: axis === "x" ? turnX : turnY,
-    "--fc-gx": gxPct,
-    "--fc-gy": gyPct,
-    "--fc-sheen": sheen,
   } as unknown as MotionStyle;
 
   const rootStyle = {
@@ -294,7 +302,6 @@ export default function FlipCard({
     "--fc-ink": color,
     "--fc-shadow": shadowColor,
     "--fc-shadow-o": shadowOpacity,
-    "--fc-glare": glareOpacity,
   } as React.CSSProperties;
 
   return (
@@ -345,7 +352,6 @@ export default function FlipCard({
           inert={shown ? true : undefined}
         >
           {front}
-          {glare ? <span className="flip-card__glare" aria-hidden="true" /> : null}
         </div>
         <div
           className="flip-card__face flip-card__face--back"
@@ -353,7 +359,6 @@ export default function FlipCard({
           inert={!shown ? true : undefined}
         >
           {back}
-          {glare ? <span className="flip-card__glare" aria-hidden="true" /> : null}
         </div>
       </motion.div>
     </div>

@@ -382,6 +382,8 @@ export default function JournalEditor() {
   const [selectedPromptId, setSelectedPromptId] = useState<number | null>(null);
   const [candidatePrompt, setCandidatePrompt] = useState<JournalPrompt | null>(null);
   const recentPromptIdsRef = useRef<number[]>([]);
+  const [notebooksReady, setNotebooksReady] = useState(false);
+  const handledIncomingSearchRef = useRef<string | null>(null);
 
   // Feedback, Autosave & Navigation Protection
   const [salvando, setSalvando] = useState(false);
@@ -720,6 +722,7 @@ export default function JournalEditor() {
         setCadernoFavoritado(Boolean(pages[0]?.favoritado));
         applyPageFormatting(pages[0]);
       }
+      setNotebooksReady(true);
       return;
     }
 
@@ -811,11 +814,14 @@ export default function JournalEditor() {
         setCadernoFavoritado(false);
       }
     }
+    setNotebooksReady(true);
   };
 
   useEffect(() => {
     hasInitialLoadedRef.current = false;
     appliedUrlNotebookRef.current = null;
+    handledIncomingSearchRef.current = null;
+    setNotebooksReady(false);
     confirmedSnapshotsRef.current = {};
     setAutosaveStatus("idle");
     setSaveErrorMessage(null);
@@ -825,6 +831,8 @@ export default function JournalEditor() {
     const resetEditorMemory = () => {
       hasInitialLoadedRef.current = false;
       appliedUrlNotebookRef.current = null;
+      handledIncomingSearchRef.current = null;
+      setNotebooksReady(false);
       confirmedSnapshotsRef.current = {};
       inFlightSavePromiseRef.current = null;
       setAutosaveStatus("idle");
@@ -2613,6 +2621,75 @@ export default function JournalEditor() {
     const filtered = recentPromptIdsRef.current.filter((id) => id !== promptId);
     recentPromptIdsRef.current = [promptId, ...filtered].slice(0, 40);
   }, []);
+
+  // Activate Writing Mode and load an incoming ?prompt=<id>&mode=write handoff from Gallery or My Desk
+  useEffect(() => {
+    if (authLoading || !notebooksReady || typeof window === "undefined") return;
+    const rawSearch = window.location.search;
+    if (!rawSearch || handledIncomingSearchRef.current === rawSearch) return;
+
+    const params = new URLSearchParams(rawSearch);
+    const rawPrompt = params.get("prompt");
+    const rawMode = params.get("mode");
+    if (rawPrompt === null && rawMode === null) return;
+
+    handledIncomingSearchRef.current = rawSearch;
+
+    if (rawMode === "write" || rawMode === "writing") {
+      setSelectedScrapbookItem(null);
+      setStickerDrawerOpen(false);
+      setPhotoModalOpen(false);
+      setCustomMenuOpen(false);
+      setDesktopEditorMode("writing");
+      if (!isMobileViewport) {
+        requestAnimationFrame(() => {
+          textareaRef.current?.focus();
+        });
+      }
+    }
+
+    if (rawPrompt !== null) {
+      const resolved = getPromptById(rawPrompt);
+      if (resolved) {
+        setSelectedPromptId(resolved.id);
+        recordRecentPromptId(resolved.id);
+        if (isGuestMode) {
+          setGuestSelectedPromptId(resolved.id);
+        } else {
+          saveSelectedPromptIdForContext(user?.id, activeNotebookId, resolved.id);
+        }
+
+        const cur = latestStateRef.current;
+        const nextPages = [...cur.cadernoPaginas];
+        const curPage = nextPages[cur.currentPageIndex];
+        if (curPage) {
+          nextPages[cur.currentPageIndex] = {
+            ...curPage,
+            inspirationPromptId: resolved.id,
+          };
+          latestStateRef.current.cadernoPaginas = nextPages;
+          setCadernoPaginas(nextPages);
+        }
+      }
+    }
+
+    try {
+      params.delete("prompt");
+      params.delete("mode");
+      const remaining = params.toString();
+      const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ""}${window.location.hash}`;
+      window.history.replaceState(null, "", cleanUrl);
+    } catch {}
+  }, [
+    authLoading,
+    notebooksReady,
+    isGuestMode,
+    user?.id,
+    activeNotebookId,
+    isMobileViewport,
+    recordRecentPromptId,
+    setGuestSelectedPromptId,
+  ]);
 
   const sortearInspiracao = () => {
     const excluded = [selectedPromptId, candidatePrompt?.id, ...recentPromptIdsRef.current];

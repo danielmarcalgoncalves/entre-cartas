@@ -197,8 +197,6 @@ export default function PullInspirationModal({
                   dragDistance={0}
                   tilt
                   tiltMax={12}
-                  glare
-                  glareOpacity={0.22}
                   hoverScale={1.03}
                   perspective={1100}
                   stiffness={170}

@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import FlipCard from "@/components/inspiration/FlipCard";
-import { getCategoryMeta, getDailyPrompt, type JournalPrompt } from "@/lib/prompts";
+import {
+  buildJournalWritePromptHref,
+  getCategoryMeta,
+  getDailyPrompt,
+  type JournalPrompt,
+} from "@/lib/prompts";
 
 function formatDeskPromptDate(date: Date): string {
   return date.toLocaleDateString("en-US", {
@@ -16,6 +22,7 @@ function formatDeskPromptDate(date: Date): string {
  * Always resolves deterministically from the user's local calendar date via prompts.json.
  */
 export default function DailyPromptCard() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [dailyPrompt, setDailyPrompt] = useState<JournalPrompt | null>(null);
   const [dateBadge, setDateBadge] = useState<string>("DAILY REFLECTION");
@@ -133,6 +140,25 @@ export default function DailyPromptCard() {
           </p>
         </div>
 
+        {mounted && dailyPrompt && (
+          <div className="daily-prompt-back-actions">
+            <button
+              type="button"
+              className="daily-prompt-write-btn"
+              data-flip-ignore=""
+              aria-label={`Write About This Theme — open Journal in Writing Mode with prompt #${dailyPrompt.id}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(buildJournalWritePromptHref(dailyPrompt.id));
+              }}
+            >
+              <span>Write About This Theme</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        )}
+
         <div className="daily-prompt-back-footer">
           <span className="daily-prompt-back-label">Today&apos;s Prompt</span>
           <span className="daily-prompt-back-flip">Flip back ↻</span>
@@ -155,8 +181,6 @@ export default function DailyPromptCard() {
           dragDistance={0}
           tilt
           tiltMax={12}
-          glare
-          glareOpacity={0.22}
           hoverScale={1.03}
           perspective={1100}
           stiffness={170}

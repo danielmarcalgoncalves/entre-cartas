@@ -145,6 +145,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     pathname === "/my-desk" || pathname.startsWith("/my-desk/");
   const isJournalPage =
     pathname === "/journal" || pathname.startsWith("/journal/");
+  const isDiscoverPage =
+    pathname === "/discover" || pathname.startsWith("/discover/");
 
   const showAuthenticatedSidebar = Boolean(user);
   const isGuestPreview = !loading && !user && !isMyDeskPage;
@@ -155,7 +157,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         showAuthenticatedSidebar ? "site-wrap--with-sidebar" : "site-wrap--guest"
       } ${isMyDeskPage ? "site-wrap--my-desk" : ""} ${
         isJournalPage ? "site-wrap--journal-route" : ""
-      } ${
+      } ${isDiscoverPage ? "site-wrap--discover" : ""} ${
         showAuthenticatedSidebar
           ? isSidebarExpanded
             ? "sidebar-is-open"
@@ -586,11 +588,15 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       </header>
       )}
 
-      <main className={`site-main ${isMyDeskPage ? "site-main--desk" : ""}`}>
+      <main
+        className={`site-main ${isMyDeskPage ? "site-main--desk" : ""} ${
+          isDiscoverPage ? "site-main--discover" : ""
+        }`}
+      >
         {children}
       </main>
 
-      {!isMyDeskPage && (
+      {!isMyDeskPage && !isDiscoverPage && (
         <footer className="site-footer">
           <div className="footer-inner">
             <div>

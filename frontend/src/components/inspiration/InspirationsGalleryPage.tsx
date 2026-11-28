@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import CircularGallery, {
-  type CircularGalleryHandle,
   type CircularGalleryItem,
 } from "@/components/inspiration/CircularGallery";
 import { useTheme } from "@/hooks/useTheme";
 import {
+  buildJournalWritePromptHref,
   getAllPrompts,
   getCategoryMeta,
+  getPromptById,
   getPromptCategories,
   getPromptsByCategory,
   type JournalPrompt,
@@ -21,16 +24,17 @@ interface InspirationsGalleryPageProps {
 }
 
 /**
- * Full Inspirations gallery powered by prompts.json (100 prompts across 10 categories)
- * and the interactive CircularGallery component with category filtering.
+ * Full-screen Inspirations gallery powered by prompts.json (100 prompts across 10 categories),
+ * featuring a full-viewport CircularGallery canvas and an upper-right category filter dropdown.
  */
 export default function InspirationsGalleryPage({
   initialCategory = "all",
   initialQuery = "",
 }: InspirationsGalleryPageProps) {
+  const router = useRouter();
   const { theme } = useTheme();
   const isLight = theme === "light";
-  const galleryRef = useRef<CircularGalleryHandle>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const categories = useMemo(() => getPromptCategories(), []);
   const allPrompts = useMemo(() => getAllPrompts(), []);
@@ -42,7 +46,10 @@ export default function InspirationsGalleryPage({
 
   const [selectedSlug, setSelectedSlug] = useState<string>(normalizedInitialCategory);
   const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
-  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [filterOpen, setFilterOpen] = useState(false);
+
+  const filterAnchorRef = useRef<HTMLDivElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
 
   const filteredPrompts = useMemo<readonly JournalPrompt[]>(() => {
     const base =
@@ -71,102 +78,214 @@ export default function InspirationsGalleryPage({
     });
   }, [filteredPrompts]);
 
-  const safeActiveIndex =
-    filteredPrompts.length > 0 ? activeIndex % filteredPrompts.length : 0;
-  const activePrompt =
-    filteredPrompts.length > 0 ? filteredPrompts[safeActiveIndex] : null;
-
   const selectedCategoryMeta =
     selectedSlug === "all" ? null : getCategoryMeta(selectedSlug);
 
+  // Close dropdown on outside pointerdown or Escape key
+  useEffect(() => {
+    if (!filterOpen) return undefined;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        filterAnchorRef.current &&
+        !filterAnchorRef.current.contains(event.target as Node)
+      ) {
+        setFilterOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setFilterOpen(false);
+        filterTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filterOpen]);
+
   const handleSelectCategory = (slug: string) => {
     setSelectedSlug(slug);
-    setActiveIndex(0);
+    setFilterOpen(false);
+    filterTriggerRef.current?.focus();
   };
 
   return (
-    <div className="inspirations-shell">
-      <header className="inspirations-header">
-        <span className="inspirations-eyebrow">
-          <span aria-hidden="true">✦</span>
-          <span>100 Journaling Prompts · Reflections &amp; Questions</span>
-        </span>
+    <div className="inspirations-fullscreen">
+      {/* Subtle floating title in the upper-left corner */}
+      <header className="inspirations-floating-title">
         <h1 className="inspirations-title">Inspirations</h1>
-        <p className="inspirations-intro">
-          Drag across the circular archive, scroll, or choose a theme below. Click any card to
-          open its question in full.
+        <p className="inspirations-subtitle" aria-live="polite">
+          {filteredPrompts.length}{" "}
+          {filteredPrompts.length === 1 ? "prompt" : "prompts"}
+          {selectedCategoryMeta ? ` · ${selectedCategoryMeta.name}` : " · All styles"}
         </p>
-      </header>
 
-      <section className="inspirations-filter-region" aria-label="Prompt category filters">
-        <div className="inspirations-filter-bar" role="group" aria-label="Filter prompts by style">
+        {searchQuery.trim() !== "" && (
           <button
             type="button"
-            className={`inspirations-filter-pill ${selectedSlug === "all" ? "is-selected" : ""}`}
-            aria-pressed={selectedSlug === "all"}
-            onClick={() => handleSelectCategory("all")}
+            className="inspirations-clear-search-btn"
+            onClick={() => setSearchQuery("")}
           >
-            <span>All Prompts</span>
-            <span className="inspirations-filter-count">{allPrompts.length}</span>
+            Clear search “{searchQuery.trim()}” ✕
           </button>
+        )}
+      </header>
 
-          {categories.map((cat) => {
-            const isSelected = selectedSlug === cat.slug;
-            return (
-              <button
-                key={cat.slug}
-                type="button"
-                className={`inspirations-filter-pill ${isSelected ? "is-selected" : ""}`}
-                aria-pressed={isSelected}
-                onClick={() => handleSelectCategory(cat.slug)}
-              >
-                <span
-                  className="inspirations-filter-dot"
-                  style={{ backgroundColor: cat.accent }}
-                  aria-hidden="true"
-                />
-                <span>{cat.name}</span>
-                <span className="inspirations-filter-count">10</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="inspirations-status-row" aria-live="polite">
-          <span>
-            Showing <strong>{filteredPrompts.length}</strong>{" "}
-            {filteredPrompts.length === 1 ? "prompt" : "prompts"}
-            {selectedCategoryMeta ? ` in ${selectedCategoryMeta.name}` : " across all 10 styles"}
-          </span>
-
-          {searchQuery.trim() !== "" && (
-            <button
-              type="button"
-              className="inspirations-clear-search-btn"
-              onClick={() => {
-                setSearchQuery("");
-                setActiveIndex(0);
-              }}
-            >
-              Clear search “{searchQuery.trim()}” ✕
-            </button>
+      {/* Discreet floating Category Filter Dropdown in the upper-right corner */}
+      <div ref={filterAnchorRef} className="inspirations-filter-anchor">
+        <button
+          ref={filterTriggerRef}
+          type="button"
+          className={`inspirations-filter-trigger ${filterOpen ? "is-open" : ""}`}
+          aria-haspopup="listbox"
+          aria-expanded={filterOpen}
+          aria-controls="inspirations-filter-menu"
+          aria-label={`Filter Prompts — currently showing ${selectedCategoryMeta ? selectedCategoryMeta.name : "All Prompts"} (${filteredPrompts.length})`}
+          onClick={() => setFilterOpen((prev) => !prev)}
+        >
+          {selectedCategoryMeta ? (
+            <span
+              className="inspirations-filter-dot"
+              style={{ backgroundColor: selectedCategoryMeta.accent }}
+              aria-hidden="true"
+            />
+          ) : (
+            <span className="inspirations-filter-glyph" aria-hidden="true">
+              ✦
+            </span>
           )}
-        </div>
-      </section>
+          <span className="inspirations-filter-label">
+            {selectedCategoryMeta ? selectedCategoryMeta.name : "Filter Prompts"}
+          </span>
+          <span className="inspirations-filter-count">{filteredPrompts.length}</span>
+          <span
+            className={`inspirations-filter-chevron ${filterOpen ? "is-open" : ""}`}
+            aria-hidden="true"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </button>
 
+        <AnimatePresence>
+          {filterOpen && (
+            <motion.div
+              id="inspirations-filter-menu"
+              role="listbox"
+              aria-label="Prompt categories"
+              className="inspirations-filter-menu"
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 1 }
+                  : { opacity: 0, y: -6, scale: 0.97 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -6, scale: 0.97 }
+              }
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0.01 }
+                  : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }
+              }
+            >
+              <button
+                type="button"
+                role="option"
+                aria-selected={selectedSlug === "all"}
+                className={`inspirations-filter-option ${
+                  selectedSlug === "all" ? "is-selected" : ""
+                }`}
+                onClick={() => handleSelectCategory("all")}
+              >
+                <span className="inspirations-filter-option-main">
+                  <span className="inspirations-filter-glyph" aria-hidden="true">
+                    ✦
+                  </span>
+                  <span>All Prompts</span>
+                </span>
+                <span className="inspirations-filter-option-right">
+                  <span className="inspirations-filter-option-count">
+                    {allPrompts.length}
+                  </span>
+                  {selectedSlug === "all" && (
+                    <span className="inspirations-filter-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </span>
+              </button>
+
+              <div className="inspirations-filter-divider" role="separator" />
+
+              {categories.map((cat) => {
+                const isSelected = selectedSlug === cat.slug;
+                return (
+                  <button
+                    key={cat.slug}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`inspirations-filter-option ${
+                      isSelected ? "is-selected" : ""
+                    }`}
+                    onClick={() => handleSelectCategory(cat.slug)}
+                  >
+                    <span className="inspirations-filter-option-main">
+                      <span
+                        className="inspirations-filter-dot"
+                        style={{ backgroundColor: cat.accent }}
+                        aria-hidden="true"
+                      />
+                      <span>{cat.name}</span>
+                    </span>
+                    <span className="inspirations-filter-option-right">
+                      <span className="inspirations-filter-option-count">10</span>
+                      {isSelected && (
+                        <span className="inspirations-filter-check" aria-hidden="true">
+                          ✓
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Full-Screen Interactive Circular Gallery Canvas */}
       <section
         className="inspirations-gallery-stage"
         aria-label="Interactive circular prompt gallery"
       >
         {galleryItems.length > 0 ? (
           <CircularGallery
-            ref={galleryRef}
             items={galleryItems}
             bend={3}
             textColor={isLight ? "#2c241b" : "#ece1c9"}
             borderRadius={0.05}
             scrollEase={0.05}
-            onActiveChange={setActiveIndex}
             itemSize={1}
             itemAspect={0.78}
             gap={0.26}
@@ -180,17 +299,23 @@ export default function InspirationsGalleryPage({
             showTitles
             openOnClick
             intro
+            actionLabel="Write About This Theme"
+            onActionClick={(item) => {
+              const resolved = getPromptById(item.id);
+              if (resolved) {
+                router.push(buildJournalWritePromptHref(resolved.id));
+              }
+            }}
           />
         ) : (
           <div className="inspirations-empty-state">
             <p>No prompts matched that search in this category.</p>
             <button
               type="button"
-              className="inspirations-spotlight-btn"
+              className="inspirations-empty-reset-btn"
               onClick={() => {
                 setSelectedSlug("all");
                 setSearchQuery("");
-                setActiveIndex(0);
               }}
             >
               Show All 100 Prompts
@@ -198,63 +323,6 @@ export default function InspirationsGalleryPage({
           </div>
         )}
       </section>
-
-      {activePrompt && (
-        <section
-          className="inspirations-spotlight-card"
-          aria-label="Currently centered prompt"
-        >
-          <div className="inspirations-spotlight-top">
-            <span className="inspirations-spotlight-meta">
-              {activePrompt.category} · Prompt #{String(activePrompt.id).padStart(2, "0")}
-            </span>
-            <span className="inspirations-spotlight-pos">
-              {safeActiveIndex + 1} / {filteredPrompts.length}
-            </span>
-          </div>
-
-          <p className="inspirations-spotlight-question">“{activePrompt.prompt}”</p>
-
-          <div className="inspirations-spotlight-actions">
-            <span className="inspirations-spotlight-hint">
-              Drag, scroll, or use Arrow keys to explore cards
-            </span>
-            <div className="inspirations-spotlight-btns">
-              <button
-                type="button"
-                className="inspirations-spotlight-btn"
-                onClick={() =>
-                  galleryRef.current?.focus(
-                    (safeActiveIndex - 1 + filteredPrompts.length) % filteredPrompts.length
-                  )
-                }
-                aria-label="Previous prompt"
-              >
-                ← Prev
-              </button>
-              <button
-                type="button"
-                className="inspirations-spotlight-btn"
-                onClick={() =>
-                  galleryRef.current?.focus(
-                    (safeActiveIndex + 1) % filteredPrompts.length
-                  )
-                }
-                aria-label="Next prompt"
-              >
-                Next →
-              </button>
-              <button
-                type="button"
-                className="inspirations-spotlight-btn"
-                onClick={() => galleryRef.current?.open(safeActiveIndex)}
-              >
-                Open Card
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

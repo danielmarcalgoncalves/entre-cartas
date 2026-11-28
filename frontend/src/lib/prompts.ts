@@ -211,3 +211,17 @@ export function getDailyPrompt(date: Date = new Date()): JournalPrompt {
   const index = ((dayNumber % total) + total) % total;
   return PROMPTS_DATA[index];
 }
+
+/**
+ * Builds a canonical Journal route that opens Writing Mode with the given
+ * inspiration prompt active (validated against prompts.json).
+ */
+export function buildJournalWritePromptHref(
+  promptId: number | string | null | undefined
+): string {
+  const valid = getPromptById(promptId);
+  if (valid) {
+    return `/journal?prompt=${valid.id}&mode=write`;
+  }
+  return "/journal?mode=write";
+}

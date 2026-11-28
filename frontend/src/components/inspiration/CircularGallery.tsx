@@ -44,6 +44,8 @@ export interface CircularGalleryProps
   forceFallback?: boolean;
   onItemClick?: (item: CircularGalleryItem, index: number) => void;
   onActiveChange?: (index: number) => void;
+  actionLabel?: string;
+  onActionClick?: (item: CircularGalleryItem, index: number) => void;
   dpr?: number;
 }
 
@@ -299,6 +301,8 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
       forceFallback = false,
       onItemClick,
       onActiveChange,
+      actionLabel = "Write About This Theme",
+      onActionClick,
       dpr,
       className = "",
       style,
@@ -349,6 +353,7 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
       intro,
       onItemClick,
       onActiveChange,
+      onActionClick,
       dpr,
     };
     const settingsRef = useRef(settings);
@@ -654,7 +659,11 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
         const openFrame = (item: CircularGalleryItem) => {
           const aspect = textureFor(item.image).aspect || w / Math.max(1, h);
           const titleSpace = item.text && s.showTitles ? captionSize() * 1.9 : 0;
-          const descSpace = item.description ? clamp(view.height * 0.25, 118, 172) : 0;
+          const descSpace = item.description
+            ? s.onActionClick
+              ? clamp(view.height * 0.3, 152, 218)
+              : clamp(view.height * 0.25, 118, 172)
+            : 0;
           const captionSpace = titleSpace + descSpace;
           const availHeight = Math.max(120, view.height - margin * 2 - captionSpace);
           const width = Math.min(view.width - margin * 2, availHeight * aspect);
@@ -1221,6 +1230,7 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
 
       const resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(container);
+      window.addEventListener("resize", resize);
       const intersection = new IntersectionObserver((entries) => {
         visible = entries.some((entry) => entry.isIntersecting);
         if (visible) {
@@ -1271,6 +1281,7 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
         window.clearTimeout(snapTimer);
         engineRef.current = null;
         resizeObserver.disconnect();
+        window.removeEventListener("resize", resize);
         intersection.disconnect();
         canvas.removeEventListener("webglcontextlost", onContextLost);
         container.removeEventListener("pointerdown", onPointerDown);
@@ -1472,6 +1483,23 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
                 {current.description && (
                   <p className="cg-fallback-modal-prompt">“{current.description}”</p>
                 )}
+                {onActionClick && current && (
+                  <div className="circular-gallery-caption-actions">
+                    <button
+                      type="button"
+                      className="circular-gallery-write-btn"
+                      aria-label={`${actionLabel} — open Journal in Writing Mode with ${current.category || "prompt"}${current.id !== undefined ? ` #${String(current.id).padStart(2, "0")}` : ""}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onActionClick(current, safeActiveIndex);
+                      }}
+                    >
+                      <span>{actionLabel}</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1507,6 +1535,24 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
           )}
           {current?.description && (
             <p className={CLASSES.captionText}>“{current.description}”</p>
+          )}
+          {onActionClick && current && (
+            <div className="circular-gallery-caption-actions">
+              <button
+                type="button"
+                className="circular-gallery-write-btn"
+                tabIndex={open ? 0 : -1}
+                aria-label={`${actionLabel} — open Journal in Writing Mode with ${current.category || "prompt"}${current.id !== undefined ? ` #${String(current.id).padStart(2, "0")}` : ""}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onActionClick(current, safeActiveIndex);
+                }}
+              >
+                <span>{actionLabel}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
           )}
         </div>
         <button
