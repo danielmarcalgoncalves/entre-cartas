@@ -121,10 +121,15 @@ export const api = {
       isPro?: boolean;
     }> => apiRequest('/journal/focus-mode/access'),
     listNotebooks: () => apiRequest('/journal/notebooks'),
-    upsertNotebook: (clientId: string, dados: { nome: string; corCapa: string; paginas: any[] }) =>
+    upsertNotebook: (clientId: string, dados: { nome: string; corCapa: string; paginas: any[]; capa?: any }) =>
       apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}`, {
         method: 'PUT',
         body: JSON.stringify(dados),
+      }),
+    updateNotebookCover: (clientId: string, capa: any) =>
+      apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}/cover`, {
+        method: 'PUT',
+        body: JSON.stringify({ capa }),
       }),
     deleteNotebook: (clientId: string) =>
       apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}`, {

@@ -57,7 +57,7 @@
 
 [data-theme="light"] .cabinet-masthead {
   background: var(--cabinet-wood-light);
-  border-color: rgba(138, 131, 95, 0.35);
+  border-color: rgba(110, 96, 68, 0.44);
   box-shadow:
     0 14px 34px rgba(74, 70, 57, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.75);
@@ -317,9 +317,9 @@
 }
 
 [data-theme="light"] .catalog-toolbar {
-  background: rgba(252, 249, 242, 0.92);
-  border-color: rgba(138, 131, 95, 0.28);
-  box-shadow: 0 6px 18px rgba(74, 70, 57, 0.06);
+  background: rgba(252, 249, 242, 0.96);
+  border-color: rgba(110, 96, 68, 0.42);
+  box-shadow: 0 6px 18px rgba(74, 70, 57, 0.08);
 }
 
 .catalog-tabs {
@@ -839,9 +839,13 @@
 }
 
 [data-theme="light"] .cabinet-create-input {
-  background: #fffcf5;
-  border-color: rgba(138, 131, 95, 0.42);
+  background: #ffffff;
+  border-color: rgba(110, 96, 68, 0.48);
   color: #2c1e12;
+}
+
+[data-theme="light"] .cabinet-create-input::placeholder {
+  color: #686050;
 }
 
 .cabinet-cover-picker {
@@ -872,7 +876,7 @@
 
 [data-theme="light"] .cabinet-cover-option {
   background: #fcf7eb;
-  border-color: rgba(138, 131, 95, 0.32);
+  border-color: rgba(110, 96, 68, 0.42);
 }
 
 [data-theme="light"] .cabinet-cover-option.is-selected {

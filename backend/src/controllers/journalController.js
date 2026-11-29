@@ -21,8 +21,211 @@ const MAX_CONCURRENT_JOURNAL_UPLOADS = 4;
 const MAX_CONCURRENT_UPLOADS_PER_USER = 1;
 const MAX_JOURNAL_MEDIA_FREE = 30;
 const MAX_JOURNAL_MEDIA_PRO = 150;
+const MAX_COVER_ELEMENTS = 40;
+const ALLOWED_COVER_COLORS = new Set(['marrom', 'verde', 'vinho', 'preto']);
+const ALLOWED_COVER_STYLES = new Set(['polaroid', 'washi', 'vintage', 'plain']);
+const ALLOWED_COVER_FILTERS = new Set(['none', 'sepia', 'grayscale', 'warm', 'faded']);
+const ALLOWED_COVER_ALIGNS = new Set(['left', 'center', 'right']);
+const ALLOWED_COVER_FONTS = new Set(['caveat', 'garamond', 'cormorant', 'typewriter', 'literary']);
 let activeJournalUploads = 0;
 const activeUserJournalUploads = new Map();
+
+function clampNumber(val, min, max, fallback = min) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+function isDisallowedUri(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim().toLowerCase();
+  return (
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('javascript:') ||
+    trimmed.startsWith('vbscript:')
+  );
+}
+
+function isSafeCoverImageUrlForUser(url, usuarioId) {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || isDisallowedUri(trimmed)) return false;
+  if (trimmed.startsWith('/api/journal/media/')) {
+    return trimmed.startsWith(`/api/journal/media/${Number(usuarioId)}/`);
+  }
+  if (trimmed.startsWith('/images/')) return true;
+  if (trimmed.startsWith('https://')) return true;
+  return false;
+}
+
+function parseJsonSafe(raw, fallback) {
+  if (!raw) return fallback;
+  if (typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function extractCoverObjectKeys(capa, usuarioId) {
+  const keys = new Set();
+  const prefix = `journal/${Number(usuarioId)}/`;
+  if (!capa || typeof capa !== 'object' || !Array.isArray(capa.elements)) return keys;
+  for (const el of capa.elements) {
+    if (
+      el &&
+      el.kind === 'image' &&
+      typeof el.objectKey === 'string' &&
+      el.objectKey.startsWith(prefix)
+    ) {
+      keys.add(el.objectKey);
+    }
+  }
+  return keys;
+}
+
+function validateAndNormalizeCoverPayload(rawCapa, fallbackCorCapa, usuarioId) {
+  if (rawCapa === null) {
+    return { ok: true, value: null };
+  }
+  if (!rawCapa || typeof rawCapa !== 'object' || Array.isArray(rawCapa)) {
+    return { ok: false, status: 400, error: 'Cover configuration must be a JSON object.' };
+  }
+
+  const fallbackColor = ALLOWED_COVER_COLORS.has(String(fallbackCorCapa || '').toLowerCase())
+    ? String(fallbackCorCapa).toLowerCase()
+    : 'marrom';
+  const rawBg = String(rawCapa.backgroundColorId || fallbackColor).toLowerCase().trim();
+  const backgroundColorId = ALLOWED_COVER_COLORS.has(rawBg) ? rawBg : fallbackColor;
+
+  if (!Array.isArray(rawCapa.elements)) {
+    return { ok: false, status: 400, error: 'Cover elements must be an array.' };
+  }
+  if (rawCapa.elements.length > MAX_COVER_ELEMENTS) {
+    return {
+      ok: false,
+      status: 400,
+      error: `A journal cover supports at most ${MAX_COVER_ELEMENTS} elements.`,
+    };
+  }
+
+  const userMediaPrefix = `journal/${Number(usuarioId)}/`;
+  const normalizedElements = [];
+
+  for (let i = 0; i < rawCapa.elements.length; i += 1) {
+    const item = rawCapa.elements[i];
+    if (!item || typeof item !== 'object') {
+      return { ok: false, status: 400, error: 'Each cover element must be an object.' };
+    }
+
+    const id =
+      typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim().slice(0, 80)
+        : `cover-el-${i + 1}`;
+    const zIndex = Math.round(clampNumber(item.zIndex, 1, 999, i + 1));
+    const rotation = Math.round(clampNumber(item.rotation, -360, 360, 0));
+
+    if (item.kind === 'image') {
+      const url = typeof item.url === 'string' ? item.url.trim() : '';
+      const objectKey = typeof item.objectKey === 'string' ? item.objectKey.trim() : '';
+
+      if (isDisallowedUri(url) || isDisallowedUri(objectKey)) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Cover images must be uploaded via media storage. Inline Base64 images are not allowed.',
+        };
+      }
+      if (!isSafeCoverImageUrlForUser(url, usuarioId)) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Cover image source is invalid or belongs to another account.',
+        };
+      }
+      if (
+        objectKey &&
+        !objectKey.startsWith('curated:') &&
+        !objectKey.startsWith(userMediaPrefix)
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Cover photograph reference does not belong to this account.',
+        };
+      }
+
+      const style = ALLOWED_COVER_STYLES.has(item.style) ? item.style : 'plain';
+      const filter = ALLOWED_COVER_FILTERS.has(item.filter) ? item.filter : 'none';
+      const borderlessContour = item.borderlessContour === 'paper' ? 'paper' : 'none';
+      const caption = typeof item.caption === 'string' ? item.caption.slice(0, 120) : '';
+
+      normalizedElements.push({
+        id,
+        kind: 'image',
+        objectKey: objectKey.slice(0, 260),
+        url: url.slice(0, 500),
+        x: Math.round(clampNumber(item.x, -420, 840, 60)),
+        y: Math.round(clampNumber(item.y, -594, 1188, 80)),
+        width: Math.round(clampNumber(item.width, 24, 900, 160)),
+        height: Math.round(clampNumber(item.height, 24, 1200, 140)),
+        rotation,
+        zIndex,
+        style,
+        borderlessContour,
+        filter,
+        caption,
+      });
+      continue;
+    }
+
+    if (item.kind === 'text') {
+      const rawText = typeof item.text === 'string' ? item.text : '';
+      const rawColor = typeof item.color === 'string' ? item.color.trim() : '#ead0a1';
+      const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#ead0a1';
+      const fontFamilyId = ALLOWED_COVER_FONTS.has(item.fontFamilyId)
+        ? item.fontFamilyId
+        : 'cormorant';
+      const align = ALLOWED_COVER_ALIGNS.has(item.align) ? item.align : 'center';
+      const weightNum = Number(item.fontWeight);
+      const fontWeight = weightNum === 700 ? 700 : weightNum === 600 ? 600 : 400;
+
+      normalizedElements.push({
+        id,
+        kind: 'text',
+        text: rawText.slice(0, 1000),
+        x: Math.round(clampNumber(item.x, -420, 840, 72)),
+        y: Math.round(clampNumber(item.y, -594, 1188, 140)),
+        width: Math.round(clampNumber(item.width, 40, 900, 240)),
+        height: Math.round(clampNumber(item.height, 24, 900, 68)),
+        rotation,
+        zIndex,
+        fontFamilyId,
+        fontSize: Math.round(clampNumber(item.fontSize, 10, 140, 28)),
+        color: safeColor,
+        align,
+        fontWeight,
+        italic: Boolean(item.italic),
+      });
+      continue;
+    }
+
+    return { ok: false, status: 400, error: 'Unsupported cover element type.' };
+  }
+
+  normalizedElements.sort((a, b) => a.zIndex - b.zIndex);
+  const reindexed = normalizedElements.map((el, idx) => ({ ...el, zIndex: idx + 1 }));
+
+  return {
+    ok: true,
+    value: {
+      version: 1,
+      backgroundColorId,
+      elements: reindexed,
+    },
+  };
+}
 
 function hasValidImageMagicBytes(buffer, mimetype) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
@@ -86,17 +289,19 @@ async function cleanupUnusedJournalMedia(usuarioId, candidateKeys) {
   if (!candidateKeys || candidateKeys.size === 0) return;
   try {
     const [rows] = await pool.query(
-      'SELECT paginas_json FROM cadernos WHERE usuario_id = ?',
+      'SELECT paginas_json, capa_json FROM cadernos WHERE usuario_id = ?',
       [usuarioId]
     );
     const stillReferenced = new Set();
     for (const row of rows) {
-      try {
-        const parsed = JSON.parse(row.paginas_json || '[]');
-        for (const k of extractAttachmentObjectKeys(parsed, usuarioId)) {
-          stillReferenced.add(k);
-        }
-      } catch {}
+      const parsedPages = parseJsonSafe(row.paginas_json, []);
+      for (const k of extractAttachmentObjectKeys(parsedPages, usuarioId)) {
+        stillReferenced.add(k);
+      }
+      const parsedCover = parseJsonSafe(row.capa_json, null);
+      for (const k of extractCoverObjectKeys(parsedCover, usuarioId)) {
+        stillReferenced.add(k);
+      }
     }
     for (const key of candidateKeys) {
       if (!stillReferenced.has(key)) {
@@ -115,7 +320,7 @@ async function listNotebooks(req, res) {
   try {
     const usuarioId = req.usuarioId;
     const [rows] = await pool.query(
-      `SELECT id, client_id, nome, cor_capa, paginas_json, criado_em, atualizado_em
+      `SELECT id, client_id, nome, cor_capa, paginas_json, capa_json, criado_em, atualizado_em
        FROM cadernos
        WHERE usuario_id = ?
        ORDER BY criado_em ASC`,
@@ -124,10 +329,17 @@ async function listNotebooks(req, res) {
 
     const notebooks = rows.map((r) => {
       let paginas = [];
-      try {
-        const parsed = JSON.parse(r.paginas_json || '[]');
-        if (Array.isArray(parsed)) paginas = parsed;
-      } catch {}
+      const parsedPages = parseJsonSafe(r.paginas_json, []);
+      if (Array.isArray(parsedPages)) paginas = parsedPages;
+
+      const parsedCoverRaw = parseJsonSafe(r.capa_json, null);
+      let capa = null;
+      if (parsedCoverRaw) {
+        const checked = validateAndNormalizeCoverPayload(parsedCoverRaw, r.cor_capa || 'marrom', usuarioId);
+        if (checked.ok) {
+          capa = checked.value;
+        }
+      }
 
       return {
         id: r.client_id,
@@ -135,6 +347,7 @@ async function listNotebooks(req, res) {
         nome: r.nome,
         corCapa: r.cor_capa || 'marrom',
         paginas,
+        capa,
         criadoEm: r.criado_em ? new Date(r.criado_em).toISOString() : undefined,
         atualizadoEm: r.atualizado_em ? new Date(r.atualizado_em).toISOString() : undefined,
         ownerId: usuarioId,
@@ -156,7 +369,9 @@ async function upsertNotebook(req, res) {
     const usuarioId = req.usuarioId;
     const papelUsuario = req.usuarioPapel || 'usuario';
     const clientId = String(req.params.clientId || '').trim().slice(0, 120);
-    const { nome, corCapa = 'marrom', paginas = [] } = req.body;
+    const body = req.body || {};
+    const { nome, corCapa = 'marrom', paginas = [] } = body;
+    const hasCapa = Object.prototype.hasOwnProperty.call(body, 'capa');
 
     if (!clientId) {
       return res.status(400).json({ error: 'Journal identifier is required.' });
@@ -169,6 +384,20 @@ async function upsertNotebook(req, res) {
     if (containsDisallowedBase64Media(safePages)) {
       return res.status(400).json({ error: 'Embedded Base64 image data is not permitted in journal pages.' });
     }
+
+    let normalizedCapa = null;
+    if (hasCapa) {
+      const coverCheck = validateAndNormalizeCoverPayload(body.capa, corCapa, usuarioId);
+      if (!coverCheck.ok) {
+        return res.status(coverCheck.status || 400).json({ error: coverCheck.error });
+      }
+      normalizedCapa = coverCheck.value;
+    }
+
+    const effectiveColor = normalizedCapa?.backgroundColorId
+      ? normalizedCapa.backgroundColorId
+      : String(corCapa || 'marrom').slice(0, 30);
+
     const pagesJson = JSON.stringify(safePages);
     let removedKeys = new Set();
 
@@ -179,9 +408,11 @@ async function upsertNotebook(req, res) {
       const papelEfetivo = (userRows[0] && userRows[0].papel) || papelUsuario;
 
       const [existing] = await conn.query(
-        'SELECT id, paginas_json FROM cadernos WHERE usuario_id = ? AND client_id = ? FOR UPDATE',
+        'SELECT id, paginas_json, capa_json FROM cadernos WHERE usuario_id = ? AND client_id = ? FOR UPDATE',
         [usuarioId, clientId]
       );
+
+      let persistedCapa = normalizedCapa;
 
       if (existing.length === 0) {
         const entitlement = await evaluateUserEntitlement(conn, usuarioId);
@@ -212,35 +443,54 @@ async function upsertNotebook(req, res) {
           );
         }
 
+        const capaJsonToInsert = hasCapa && normalizedCapa ? JSON.stringify(normalizedCapa) : null;
         await conn.query(
-          `INSERT INTO cadernos (client_id, usuario_id, nome, cor_capa, paginas_json)
-           VALUES (?, ?, ?, ?, ?)`,
-          [clientId, usuarioId, String(nome).trim().slice(0, 120), String(corCapa).slice(0, 30), pagesJson]
+          `INSERT INTO cadernos (client_id, usuario_id, nome, cor_capa, paginas_json, capa_json)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [clientId, usuarioId, String(nome).trim().slice(0, 120), effectiveColor, pagesJson, capaJsonToInsert]
         );
       } else {
-        let prevPages = [];
-        try {
-          prevPages = JSON.parse(existing[0].paginas_json || '[]');
-        } catch {}
-        const prevKeys = extractAttachmentObjectKeys(prevPages, usuarioId);
-        const nextKeys = extractAttachmentObjectKeys(safePages, usuarioId);
+        const prevPages = parseJsonSafe(existing[0].paginas_json, []);
+        const prevCapa = parseJsonSafe(existing[0].capa_json, null);
+        if (!hasCapa) {
+          persistedCapa = prevCapa;
+        }
+
+        const prevKeys = new Set([
+          ...extractAttachmentObjectKeys(prevPages, usuarioId),
+          ...extractCoverObjectKeys(prevCapa, usuarioId),
+        ]);
+        const nextKeys = new Set([
+          ...extractAttachmentObjectKeys(safePages, usuarioId),
+          ...extractCoverObjectKeys(persistedCapa, usuarioId),
+        ]);
         for (const k of prevKeys) {
           if (!nextKeys.has(k)) removedKeys.add(k);
         }
 
-        await conn.query(
-          `UPDATE cadernos
-           SET nome = ?, cor_capa = ?, paginas_json = ?
-           WHERE usuario_id = ? AND client_id = ?`,
-          [String(nome).trim().slice(0, 120), String(corCapa).slice(0, 30), pagesJson, usuarioId, clientId]
-        );
+        if (hasCapa) {
+          const capaJsonToUpdate = normalizedCapa ? JSON.stringify(normalizedCapa) : null;
+          await conn.query(
+            `UPDATE cadernos
+             SET nome = ?, cor_capa = ?, paginas_json = ?, capa_json = ?
+             WHERE usuario_id = ? AND client_id = ?`,
+            [String(nome).trim().slice(0, 120), effectiveColor, pagesJson, capaJsonToUpdate, usuarioId, clientId]
+          );
+        } else {
+          await conn.query(
+            `UPDATE cadernos
+             SET nome = ?, cor_capa = ?, paginas_json = ?
+             WHERE usuario_id = ? AND client_id = ?`,
+            [String(nome).trim().slice(0, 120), effectiveColor, pagesJson, usuarioId, clientId]
+          );
+        }
       }
 
       await conn.commit();
       if (removedKeys.size > 0) {
         await cleanupUnusedJournalMedia(usuarioId, removedKeys);
       }
-      return res.json({ message: 'Journal saved.', id: clientId });
+      return res.json({ message: 'Journal saved.', id: clientId, capa: persistedCapa || null });
     } catch (txErr) {
       await conn.rollback();
       throw txErr;
@@ -254,6 +504,94 @@ async function upsertNotebook(req, res) {
 }
 
 // =========================================================================
+// 2b. UPDATE NOTEBOOK COVER ONLY (PUT /api/journal/notebooks/:clientId/cover)
+// =========================================================================
+async function updateNotebookCover(req, res) {
+  try {
+    const usuarioId = req.usuarioId;
+    if (!usuarioId) {
+      return res.status(401).json({ error: 'Authentication required to update journal cover.' });
+    }
+    const clientId = String(req.params.clientId || '').trim().slice(0, 120);
+    if (!clientId) {
+      return res.status(400).json({ error: 'Journal identifier is required.' });
+    }
+
+    const body = req.body || {};
+    const rawCapa = Object.prototype.hasOwnProperty.call(body, 'capa') ? body.capa : body;
+    let removedKeys = new Set();
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      const [existing] = await conn.query(
+        'SELECT id, cor_capa, capa_json FROM cadernos WHERE usuario_id = ? AND client_id = ? FOR UPDATE',
+        [usuarioId, clientId]
+      );
+      if (existing.length === 0) {
+        await conn.rollback();
+        return res.status(404).json({ error: 'Journal not found for this account.' });
+      }
+
+      const row = existing[0];
+      const coverCheck = validateAndNormalizeCoverPayload(rawCapa, row.cor_capa || 'marrom', usuarioId);
+      if (!coverCheck.ok) {
+        await conn.rollback();
+        return res.status(coverCheck.status || 400).json({ error: coverCheck.error });
+      }
+
+      const normalizedCapa = coverCheck.value;
+      const nextColor = normalizedCapa?.backgroundColorId
+        ? normalizedCapa.backgroundColorId
+        : (row.cor_capa || 'marrom');
+      const nextCapaJson = normalizedCapa ? JSON.stringify(normalizedCapa) : null;
+
+      const prevCapa = parseJsonSafe(row.capa_json, null);
+      const prevKeys = extractCoverObjectKeys(prevCapa, usuarioId);
+      const nextKeys = extractCoverObjectKeys(normalizedCapa, usuarioId);
+      for (const k of prevKeys) {
+        if (!nextKeys.has(k)) removedKeys.add(k);
+      }
+
+      await conn.query(
+        `UPDATE cadernos
+         SET cor_capa = ?, capa_json = ?
+         WHERE usuario_id = ? AND client_id = ?`,
+        [nextColor, nextCapaJson, usuarioId, clientId]
+      );
+
+      await conn.commit();
+      if (removedKeys.size > 0) {
+        await cleanupUnusedJournalMedia(usuarioId, removedKeys);
+      }
+
+      sendLog('JOURNAL_COVER_UPDATED', req, {
+        usuario_id: usuarioId,
+        client_id: clientId,
+        elements_count: normalizedCapa?.elements?.length || 0,
+      });
+
+      return res.json({
+        message: 'Journal cover saved.',
+        id: clientId,
+        corCapa: nextColor,
+        capa: normalizedCapa,
+        atualizadoEm: new Date().toISOString(),
+      });
+    } catch (txErr) {
+      await conn.rollback();
+      throw txErr;
+    } finally {
+      conn.release();
+    }
+  } catch (err) {
+    console.error('[journalController] updateNotebookCover error:', err.message);
+    return res.status(500).json({ error: 'Failed to save journal cover.' });
+  }
+}
+
+// =========================================================================
 // 3. DELETE USER NOTEBOOK (DELETE /api/journal/notebooks/:clientId)
 // =========================================================================
 async function deleteNotebook(req, res) {
@@ -262,7 +600,7 @@ async function deleteNotebook(req, res) {
     const clientId = String(req.params.clientId || '').trim();
 
     const [rows] = await pool.query(
-      'SELECT paginas_json FROM cadernos WHERE usuario_id = ? AND client_id = ? LIMIT 1',
+      'SELECT paginas_json, capa_json FROM cadernos WHERE usuario_id = ? AND client_id = ? LIMIT 1',
       [usuarioId, clientId]
     );
 
@@ -275,14 +613,16 @@ async function deleteNotebook(req, res) {
       return res.status(404).json({ error: 'Journal not found for this account.' });
     }
 
-    if (rows[0]?.paginas_json) {
-      try {
-        const parsed = JSON.parse(rows[0].paginas_json || '[]');
-        const candidateKeys = extractAttachmentObjectKeys(parsed, usuarioId);
-        if (candidateKeys.size > 0) {
-          await cleanupUnusedJournalMedia(usuarioId, candidateKeys);
-        }
-      } catch {}
+    if (rows[0]) {
+      const parsedPages = parseJsonSafe(rows[0].paginas_json, []);
+      const parsedCover = parseJsonSafe(rows[0].capa_json, null);
+      const candidateKeys = new Set([
+        ...extractAttachmentObjectKeys(parsedPages, usuarioId),
+        ...extractCoverObjectKeys(parsedCover, usuarioId),
+      ]);
+      if (candidateKeys.size > 0) {
+        await cleanupUnusedJournalMedia(usuarioId, candidateKeys);
+      }
     }
 
     sendLog('CADERNO_EXCLUIDO', req, { usuario_id: usuarioId, client_id: clientId });
@@ -341,19 +681,26 @@ async function uploadJournalPhoto(req, res) {
     const isPro = entitlement?.papel === 'premium' || entitlement?.papel === 'admin';
     const maxMedia = isPro ? MAX_JOURNAL_MEDIA_PRO : MAX_JOURNAL_MEDIA_FREE;
     const [allNotebooks] = await pool.query(
-      'SELECT paginas_json FROM cadernos WHERE usuario_id = ?',
+      'SELECT paginas_json, capa_json FROM cadernos WHERE usuario_id = ?',
       [usuarioId]
     );
     let totalAttachments = 0;
     for (const row of allNotebooks) {
-      try {
-        const pages = typeof row.paginas_json === 'string' ? JSON.parse(row.paginas_json) : (row.paginas_json || []);
-        if (Array.isArray(pages)) {
-          for (const p of pages) {
-            if (p && Array.isArray(p.anexos)) totalAttachments += p.anexos.length;
+      const pages = parseJsonSafe(row.paginas_json, []);
+      if (Array.isArray(pages)) {
+        for (const p of pages) {
+          if (p && Array.isArray(p.attachments)) totalAttachments += p.attachments.length;
+          if (p && Array.isArray(p.anexos)) totalAttachments += p.anexos.length;
+        }
+      }
+      const cover = parseJsonSafe(row.capa_json, null);
+      if (cover && Array.isArray(cover.elements)) {
+        for (const el of cover.elements) {
+          if (el && el.kind === 'image' && typeof el.objectKey === 'string' && el.objectKey.startsWith('journal/')) {
+            totalAttachments += 1;
           }
         }
-      } catch {}
+      }
     }
     if (totalAttachments >= maxMedia) {
       return res.status(403).json(
@@ -486,6 +833,7 @@ async function checkFocusModeAccess(req, res) {
 module.exports = {
   listNotebooks,
   upsertNotebook,
+  updateNotebookCover,
   deleteNotebook,
   uploadJournalPhoto,
   getJournalMedia,

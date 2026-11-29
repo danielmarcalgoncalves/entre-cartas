@@ -1,0 +1,866 @@
+/* ==========================================================================
+   JOURNAL COVER EDITOR STUDIO
+   Reuses Canva-style dual sidebar CSS tokens from journal-edit-studio.css
+   while providing tailored cover tools, selection modal, creation setup,
+   and bounded book canvas geometry.
+   ========================================================================== */
+
+.writing-desk-wrap.is-edit-studio.ce-studio-wrap {
+  flex: 1 1 0;
+  width: 100%;
+  height: calc(100dvh - 48px);
+  min-height: 0 !important;
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.ce-topbar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(207, 169, 111, 0.12);
+  border: 1px solid rgba(207, 169, 111, 0.24);
+  color: #ebdcb9;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 13.5px;
+  font-weight: 600;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-theme="light"] .ce-topbar-badge {
+  background: rgba(138, 108, 66, 0.11);
+  border-color: rgba(138, 108, 66, 0.3);
+  color: #3e2e1d;
+}
+
+.ce-topbar-title-input {
+  height: 30px;
+  width: clamp(140px, 16vw, 220px);
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(207, 169, 111, 0.32);
+  background: rgba(22, 16, 12, 0.88);
+  color: #f4e8d1;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ce-topbar-title-input:focus {
+  outline: none;
+  border-color: #cfa96f;
+}
+
+[data-theme="light"] .ce-topbar-title-input {
+  background: #ffffff;
+  border-color: rgba(138, 108, 66, 0.38);
+  color: #2c1e12;
+}
+
+.ce-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ce-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ce-status-pill.is-dirty {
+  background: rgba(196, 134, 48, 0.16);
+  border: 1px solid rgba(224, 164, 72, 0.38);
+  color: #f3c677;
+}
+
+.ce-status-pill.is-saved {
+  background: rgba(72, 138, 86, 0.16);
+  border: 1px solid rgba(110, 184, 126, 0.34);
+  color: #a9e0b4;
+}
+
+[data-theme="light"] .ce-status-pill.is-dirty {
+  background: rgba(173, 91, 48, 0.14);
+  border-color: rgba(173, 91, 48, 0.34);
+  color: #8a3f18;
+}
+
+[data-theme="light"] .ce-status-pill.is-saved {
+  background: rgba(46, 112, 62, 0.12);
+  border-color: rgba(46, 112, 62, 0.3);
+  color: #215930;
+}
+
+/* Main Workspace Canvas Area — Strictly Bounded & Centered */
+.ce-canvas-area {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 24px 28px;
+  overflow: auto;
+}
+
+.ce-canvas-book-wrap {
+  position: relative;
+  flex-shrink: 0;
+  margin: auto;
+}
+
+.ce-book-backboard {
+  position: absolute;
+  inset: 2px -9px -8px 4px;
+  border-radius: 5px 12px 12px 5px;
+  background: linear-gradient(145deg, #3c1e0a 0%, #241004 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(218, 179, 112, 0.3),
+    0 22px 44px rgba(0, 0, 0, 0.56);
+  pointer-events: none;
+}
+
+.ce-book-backboard--verde {
+  background: linear-gradient(145deg, #1b3d28 0%, #0d2014 100%);
+}
+
+.ce-book-backboard--vinho {
+  background: linear-gradient(145deg, #43121c 0%, #22070d 100%);
+}
+
+.ce-book-backboard--preto {
+  background: linear-gradient(145deg, #212121 0%, #0a0a0a 100%);
+}
+
+.ce-book-pages-right {
+  position: absolute;
+  top: 7px;
+  bottom: 4px;
+  right: -5px;
+  width: 11px;
+  border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #f4ecdc 0px,
+    #f4ecdc 1.5px,
+    #d2c2a8 1.5px,
+    #d2c2a8 2.6px
+  );
+  box-shadow: inset 2px 0 4px rgba(45, 26, 10, 0.32);
+  pointer-events: none;
+}
+
+.ce-book-pages-bottom {
+  position: absolute;
+  left: 10px;
+  right: -3px;
+  bottom: -4px;
+  height: 9px;
+  border-radius: 0 0 4px 2px;
+  background: repeating-linear-gradient(
+    0deg,
+    #efe5d2 0px,
+    #efe5d2 1.5px,
+    #cbbba0 1.5px,
+    #cbbba0 2.6px
+  );
+  box-shadow: inset 0 2px 4px rgba(45, 26, 10, 0.34);
+  pointer-events: none;
+}
+
+.ce-book-ribbon {
+  position: absolute;
+  bottom: -20px;
+  left: 27%;
+  width: 14px;
+  height: 26px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  filter: drop-shadow(0 5px 6px rgba(10, 3, 1, 0.55));
+  pointer-events: none;
+}
+
+.ce-book-ribbon--marrom {
+  background: linear-gradient(180deg, #b88a32 0%, #a47824 60%, #8a6218 100%);
+}
+
+.ce-book-ribbon--verde {
+  background: linear-gradient(180deg, #7a946b 0%, #688059 60%, #526646 100%);
+}
+
+.ce-book-ribbon--vinho {
+  background: linear-gradient(180deg, #8c2232 0%, #761a29 60%, #5d121f 100%);
+}
+
+.ce-book-ribbon--preto {
+  background: linear-gradient(180deg, #444444 0%, #333333 60%, #222222 100%);
+}
+
+.ce-book-front-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px 11px 11px 5px;
+  box-shadow:
+    inset 0 1px 2px rgba(244, 210, 152, 0.24),
+    inset -3px -3px 8px rgba(12, 5, 1, 0.65),
+    2px 6px 18px rgba(8, 4, 1, 0.45);
+}
+
+.ce-canvas-helper-note {
+  margin: 22px 0 0;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  color: rgba(231, 215, 187, 0.68);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .ce-canvas-helper-note {
+  color: #6b5a44;
+}
+
+/* Toast / Save Alert */
+.ce-save-feedback {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.ce-save-feedback.is-success {
+  background: rgba(22, 54, 30, 0.94);
+  border: 1px solid rgba(122, 198, 138, 0.45);
+  color: #d9f5de;
+}
+
+.ce-save-feedback.is-error {
+  background: rgba(94, 24, 24, 0.95);
+  border: 1px solid rgba(235, 128, 128, 0.5);
+  color: #fce0e0;
+}
+
+/* Drawer-specific typography & color controls */
+.ce-text-presets-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ce-text-preset-btn {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  background: rgba(34, 26, 20, 0.84);
+  color: #f4ead6;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ce-text-preset-btn:hover {
+  border-color: rgba(207, 169, 111, 0.55);
+  background: rgba(48, 36, 27, 0.96);
+}
+
+[data-theme="light"] .ce-text-preset-btn {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.3);
+  color: #35281c;
+}
+
+[data-theme="light"] .ce-text-preset-btn:hover {
+  background: #f3ead8;
+  border-color: rgba(173, 91, 48, 0.45);
+}
+
+.ce-color-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ce-color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.ce-color-swatch.is-active {
+  transform: scale(1.12);
+  border-color: #ead0a1;
+  box-shadow: 0 0 0 2px rgba(173, 91, 48, 0.65);
+}
+
+.ce-custom-color-picker {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(207, 169, 111, 0.35);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ce-align-group {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ce-align-btn {
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  background: rgba(34, 26, 20, 0.85);
+  color: #d7c7ad;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ce-align-btn.is-active {
+  background: rgba(173, 91, 48, 0.28);
+  border-color: rgba(207, 169, 111, 0.55);
+  color: #fbf1de;
+}
+
+[data-theme="light"] .ce-align-btn {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.28);
+  color: #4d3d2c;
+}
+
+[data-theme="light"] .ce-align-btn.is-active {
+  background: rgba(173, 91, 48, 0.16);
+  border-color: rgba(173, 91, 48, 0.55);
+  color: #7c3510;
+}
+
+.ce-textarea-input {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  background: rgba(20, 15, 11, 0.72);
+  color: #f6ebd5;
+  font-family: var(--sans, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+[data-theme="light"] .ce-textarea-input {
+  background: #ffffff;
+  border-color: rgba(138, 131, 95, 0.34);
+  color: #2f2317;
+}
+
+/* Layer Stack List */
+.ce-layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ce-layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.18);
+  background: rgba(34, 26, 20, 0.72);
+  color: #e9dec8;
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ce-layer-row.is-active {
+  border-color: rgba(207, 169, 111, 0.62);
+  background: rgba(173, 91, 48, 0.22);
+}
+
+[data-theme="light"] .ce-layer-row {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.26);
+  color: #3b2d1f;
+}
+
+[data-theme="light"] .ce-layer-row.is-active {
+  background: rgba(173, 91, 48, 0.14);
+  border-color: rgba(173, 91, 48, 0.55);
+}
+
+/* Leather Theme Grid inside Cover tab & Creation Modal */
+.ce-cover-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ce-cover-color-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  background: rgba(30, 23, 18, 0.85);
+  color: #f1e6cf;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ce-cover-color-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(207, 169, 111, 0.55);
+}
+
+.ce-cover-color-card.is-selected {
+  border-color: #ead0a1;
+  background: rgba(173, 91, 48, 0.22);
+}
+
+[data-theme="light"] .ce-cover-color-card {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.28);
+  color: #35281c;
+}
+
+[data-theme="light"] .ce-cover-color-card.is-selected {
+  border-color: #ad5b30;
+  background: rgba(173, 91, 48, 0.13);
+}
+
+.ce-cover-color-swatch {
+  height: 48px;
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ce-cover-color-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+}
+
+.ce-cover-color-ribbon {
+  position: absolute;
+  bottom: 0;
+  left: 22%;
+  width: 10px;
+  height: 16px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%);
+}
+
+/* ==========================================================================
+   JOURNAL SELECTION MODAL & NEW JOURNAL COLOR PICKER MODAL
+   Centered, bounded, scrollable, keyboard-accessible.
+   ========================================================================== */
+
+.ce-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 7, 4, 0.76);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+[data-theme="light"] .ce-modal-backdrop {
+  background: rgba(34, 26, 18, 0.48);
+}
+
+.ce-modal-card {
+  max-width: 440px;
+  width: 100%;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 14px;
+  background: #211913;
+  border: 1px solid rgba(207, 169, 111, 0.34);
+  color: #f4ebd8;
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.62);
+}
+
+.ce-modal-card--wide {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+[data-theme="light"] .ce-modal-card {
+  background: #fdf8ee;
+  border-color: rgba(138, 131, 95, 0.42);
+  color: #2f2317;
+  box-shadow: 0 22px 48px rgba(42, 30, 18, 0.22);
+}
+
+.ce-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ce-modal-title {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(23px, 2.4vw, 28px);
+  font-weight: 600;
+  line-height: 1.15;
+  color: #f6e7c8;
+}
+
+[data-theme="light"] .ce-modal-title {
+  color: #2c1e12;
+}
+
+.ce-modal-desc {
+  margin: 6px 0 0;
+  font-family: var(--sans, sans-serif);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #c2b299;
+}
+
+[data-theme="light"] .ce-modal-desc {
+  color: #5c4a35;
+}
+
+/* Scrollable Responsive Grid of Real Journal Cover Thumbnails */
+.ce-journal-select-scroll {
+  max-height: min(56dvh, 460px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 2px;
+}
+
+.ce-journal-select-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 14px;
+}
+
+.ce-journal-select-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(207, 169, 111, 0.24);
+  background: rgba(31, 23, 17, 0.88);
+  color: #f3e6d0;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ce-journal-select-card:hover,
+.ce-journal-select-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: #cfa96f;
+  background: rgba(45, 33, 24, 0.96);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+  outline: none;
+}
+
+.ce-journal-select-card.is-selected {
+  border-color: #ead0a1;
+  background: rgba(173, 91, 48, 0.2);
+  box-shadow: 0 0 0 1px rgba(234, 208, 161, 0.45);
+}
+
+[data-theme="light"] .ce-journal-select-card {
+  background: #fffcf6;
+  border-color: rgba(138, 131, 95, 0.3);
+  color: #2c1e12;
+}
+
+[data-theme="light"] .ce-journal-select-card:hover,
+[data-theme="light"] .ce-journal-select-card:focus-visible {
+  border-color: #8c4824;
+  background: #f7efe0;
+  box-shadow: 0 8px 20px rgba(62, 46, 28, 0.14);
+}
+
+[data-theme="light"] .ce-journal-select-card.is-selected {
+  border-color: #8c4824;
+  background: rgba(173, 91, 48, 0.12);
+}
+
+.ce-journal-select-thumb {
+  position: relative;
+  width: 112px;
+  height: 158px;
+  flex-shrink: 0;
+  border-radius: 4px 8px 8px 4px;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 198, 138, 0.25),
+    3px 8px 18px rgba(0, 0, 0, 0.48);
+}
+
+.ce-journal-select-info {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.ce-journal-select-name {
+  width: 100%;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ce-journal-select-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--sans, sans-serif);
+  font-size: 10.5px;
+  color: #bda98c;
+}
+
+[data-theme="light"] .ce-journal-select-theme {
+  color: #6b5842;
+}
+
+.ce-journal-select-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.ce-journal-select-cta {
+  margin-top: 2px;
+  font-family: var(--sans, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cfa96f;
+}
+
+[data-theme="light"] .ce-journal-select-cta {
+  color: #8c4824;
+}
+
+/* Initial New Journal Color Selection Grid (4 options) */
+.ce-new-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ce-new-color-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(207, 169, 111, 0.24);
+  background: rgba(31, 23, 17, 0.88);
+  color: #f3e6d0;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.ce-new-color-option:hover,
+.ce-new-color-option:focus-visible {
+  transform: translateY(-2px);
+  border-color: #cfa96f;
+  background: rgba(46, 34, 24, 0.96);
+  outline: none;
+}
+
+.ce-new-color-option.is-selected {
+  border-color: #ead0a1;
+  background: rgba(173, 91, 48, 0.22);
+}
+
+[data-theme="light"] .ce-new-color-option {
+  background: #fffcf6;
+  border-color: rgba(138, 131, 95, 0.32);
+  color: #2c1e12;
+}
+
+[data-theme="light"] .ce-new-color-option:hover,
+[data-theme="light"] .ce-new-color-option:focus-visible {
+  border-color: #8c4824;
+  background: #f5ecdc;
+}
+
+.ce-new-color-book {
+  position: relative;
+  width: 46px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 3px 6px 6px 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 2px 5px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ce-new-color-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ce-new-color-copy strong {
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ce-new-color-copy small {
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  color: #bda98c;
+}
+
+[data-theme="light"] .ce-new-color-copy small {
+  color: #6b5842;
+}
+
+.ce-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(207, 169, 111, 0.16);
+}
+
+[data-theme="light"] .ce-modal-footer {
+  border-top-color: rgba(138, 131, 95, 0.24);
+}
+
+.ce-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Empty / Auth Prompt Center State */
+.ce-center-state {
+  flex: 1 1 0;
+  min-height: 70dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.ce-center-card {
+  max-width: 440px;
+  width: 100%;
+  padding: 28px;
+  border-radius: 14px;
+  background: rgba(29, 22, 17, 0.94);
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  text-align: center;
+  color: #f2e8d4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+[data-theme="light"] .ce-center-card {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.34);
+  color: #35281c;
+}
+
+@media (max-width: 768px) {
+  .ce-topbar-badge {
+    display: none;
+  }
+
+  .ce-canvas-area {
+    padding: 12px 12px 76px;
+  }
+
+  .ce-new-color-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ce-journal-select-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ce-journal-select-thumb {
+    width: 92px;
+    height: 130px;
+  }
+}

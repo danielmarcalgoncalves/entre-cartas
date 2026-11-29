@@ -180,13 +180,13 @@
 }
 
 [data-theme="light"] .journal-paper-ink-trigger {
-  background: linear-gradient(180deg, #fcfaf4 0%, #f3ebda 100%);
-  border-color: rgba(138, 131, 95, 0.38);
-  box-shadow: 0 6px 16px rgba(74, 70, 57, 0.08);
+  background: linear-gradient(180deg, #fcfaf3 0%, #f3ebda 100%);
+  border-color: rgba(110, 96, 68, 0.44);
+  box-shadow: 0 6px 16px rgba(74, 70, 57, 0.09);
 }
 
 [data-theme="light"] .journal-paper-ink-trigger:hover {
-  border-color: #8c4824;
+  border-color: #9e4b24;
 }
 
 .journal-paper-ink-left {

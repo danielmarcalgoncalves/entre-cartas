@@ -86,8 +86,8 @@ export function WritingVolumeSwitcher({
             playPaperSound();
             onCreateNewInShelf();
           }}
-          aria-label="Create new notebook in My Shelf"
-          title="Create a new notebook in My Shelf"
+          aria-label="Create new journal"
+          title="Create a new journal"
         >
           <span aria-hidden="true">+</span>
         </button>

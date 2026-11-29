@@ -433,11 +433,11 @@
 }
 
 [data-theme="light"] .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-switcher {
-  background: rgba(250, 244, 232, 0.94);
-  border-color: rgba(138, 131, 95, 0.34);
+  background: rgba(250, 244, 232, 0.96);
+  border-color: rgba(110, 96, 68, 0.44);
   box-shadow:
-    0 6px 18px rgba(74, 70, 57, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    0 6px 18px rgba(74, 70, 57, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-btn {
@@ -460,7 +460,7 @@
 }
 
 [data-theme="light"] .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-btn {
-  color: rgba(62, 58, 47, 0.72);
+  color: #564f41;
 }
 
 .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-btn:hover {
@@ -468,7 +468,7 @@
 }
 
 [data-theme="light"] .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-btn:hover {
-  color: #3e3a2f;
+  color: #2c261d;
 }
 
 .writing-desk-wrap:not(.is-mobile-journal) .journal-mode-btn.is-active {
@@ -827,8 +827,8 @@
 }
 
 [data-theme="light"] .writing-pull-card {
-  background: rgba(250, 244, 232, 0.9);
-  border-color: rgba(132, 100, 66, 0.34);
+  background: rgba(250, 244, 232, 0.94);
+  border-color: rgba(110, 92, 60, 0.44);
 }
 
 .writing-pull-card-head {
@@ -859,7 +859,7 @@
 }
 
 [data-theme="light"] .writing-pull-badge {
-  color: #7c6244;
+  color: #5d573d;
 }
 
 .writing-pull-copy {
@@ -871,7 +871,7 @@
 }
 
 [data-theme="light"] .writing-pull-copy {
-  color: #4f4030;
+  color: #3b3024;
 }
 
 .writing-pull-btn {
@@ -895,8 +895,8 @@
 
 [data-theme="light"] .writing-pull-btn {
   background: #f5ebd8;
-  border-color: rgba(132, 100, 66, 0.42);
-  color: #3e2b18;
+  border-color: rgba(110, 82, 50, 0.48);
+  color: #332414;
 }
 
 .writing-pull-btn:hover {
@@ -950,8 +950,8 @@
 
 [data-theme="light"] .writing-volume-add-btn {
   background: #f6eedb;
-  border-color: rgba(132, 100, 66, 0.42);
-  color: #6a472a;
+  border-color: rgba(110, 82, 50, 0.48);
+  color: #56381d;
 }
 
 .writing-volume-add-btn:hover {
@@ -1258,7 +1258,7 @@
 }
 
 [data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-section-value {
-  color: #6b5944;
+  color: #564837;
 }
 
 .writing-style-swatches {
@@ -1278,9 +1278,18 @@
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-color-btn {
+  border-color: rgba(92, 74, 48, 0.45);
+}
+
 .writing-style-color-btn.is-active {
   border-color: #cfa96f;
   box-shadow: 0 0 0 2px rgba(207, 169, 111, 0.42);
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-color-btn.is-active {
+  border-color: #9e4b24;
+  box-shadow: 0 0 0 2px rgba(158, 75, 36, 0.3);
 }
 
 .writing-style-font-grid {
@@ -1305,7 +1314,7 @@
 
 [data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-font-btn {
   background: #f5efe2;
-  border-color: rgba(132, 100, 66, 0.34);
+  border-color: rgba(110, 88, 56, 0.42);
   color: #2e241a;
 }
 
@@ -1346,9 +1355,9 @@
 }
 
 [data-theme="light"] .writing-wing-icon-btn {
-  background: rgba(250, 244, 232, 0.9);
-  border-color: rgba(132, 100, 66, 0.34);
-  color: #4f4030;
+  background: rgba(250, 244, 232, 0.94);
+  border-color: rgba(110, 88, 56, 0.44);
+  color: #3b3024;
 }
 
 .writing-wing-icon-btn:hover {

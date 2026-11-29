@@ -269,6 +269,17 @@ export default function MobileJournalOverlays({
                   </button>
                 )}
 
+                <button
+                  type="button"
+                  className="mobile-nav-item"
+                  onClick={() => {
+                    onCloseOverlay();
+                    onNavigate("/cover-editor");
+                  }}
+                >
+                  <span>Cover Editor</span>
+                </button>
+
                 <div className="mobile-overlay-pair-row">
                   {onPullInspiration && (
                     <button

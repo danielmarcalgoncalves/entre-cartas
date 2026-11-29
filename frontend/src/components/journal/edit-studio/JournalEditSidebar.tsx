@@ -1020,6 +1020,13 @@ export default function JournalEditSidebar({
                   View 3D
                 </button>
               </div>
+              <a
+                href="/cover-editor"
+                className="edit-secondary-btn"
+                style={{ textDecoration: "none", display: "block" }}
+              >
+                Edit Cover
+              </a>
             </div>
           ) : (
             <div className="edit-notebook-empty">

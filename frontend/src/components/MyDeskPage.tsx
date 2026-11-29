@@ -9,6 +9,12 @@ import { api } from "@/services/api";
 import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
 import AvatarPickerModal, { type DefaultAvatarItem } from "@/components/my-desk/AvatarPickerModal";
 import DailyPromptCard from "@/components/my-desk/DailyPromptCard";
+import JournalCoverSurface from "@/components/cover/JournalCoverSurface";
+import {
+  createBlankCoverDesign,
+  normalizeCoverDesign,
+  type NotebookCoverDesign,
+} from "@/lib/cover-design";
 import {
   ACTIVE_NOTEBOOK_ID_KEY,
   JOURNAL_UPDATED_EVENT,
@@ -72,9 +78,13 @@ export default function MyDeskPage() {
   const bioTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Active Notebook metadata for personalized cover display
+  const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
   const [notebookTitle, setNotebookTitle] = useState<string>("Between Letters");
   const [notebookPageCount, setNotebookPageCount] = useState<number>(0);
   const [notebookColorId, setNotebookColorId] = useState<string>("marrom");
+  const [activeCoverDesign, setActiveCoverDesign] = useState<NotebookCoverDesign>(() =>
+    createBlankCoverDesign("marrom")
+  );
 
   // Biography ("About Me") state — connected to backend profile
   const [bio, setBio] = useState<string>("");
@@ -144,8 +154,11 @@ export default function MyDeskPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!user?.id) {
+      setActiveNotebookId(null);
       setNotebookTitle("Between Letters");
       setNotebookPageCount(0);
+      setNotebookColorId("marrom");
+      setActiveCoverDesign(createBlankCoverDesign("marrom"));
       return;
     }
     const syncNotebookMeta = () => {
@@ -155,12 +168,18 @@ export default function MyDeskPage() {
         const userNbs = loadUserNotebooks(user.id);
         const target = found || (userNbs.length > 0 ? userNbs[0] : null);
         if (target) {
+          const themeId = getNotebookTheme(target.corCapa).id;
+          setActiveNotebookId(target.id);
           setNotebookTitle(target.nome?.trim() || "Between Letters");
           setNotebookPageCount(filterWrittenPages(target.paginas).length);
-          setNotebookColorId(getNotebookTheme(target.corCapa).id);
+          setNotebookColorId(themeId);
+          setActiveCoverDesign(normalizeCoverDesign(target.capa, themeId));
         } else {
+          setActiveNotebookId(null);
           setNotebookTitle("Between Letters");
           setNotebookPageCount(0);
+          setNotebookColorId("marrom");
+          setActiveCoverDesign(createBlankCoverDesign("marrom"));
         }
       } catch {
         // Keep defaults
@@ -1027,167 +1046,83 @@ export default function MyDeskPage() {
         </section>
 
         {/* ================================================================
-            ZONE 2 (CENTER): REDESIGNED HEIRLOOM ARTISAN NOTEBOOK -> /journal
-            Handcrafted editorial leather volume with gold-foil embossing,
-            spine ribs, cream paper fore-edges, brass clasp & silk ribbon
+            ZONE 2 (CENTER): HEIRLOOM LEATHER JOURNAL -> /journal & /cover-editor
+            Uses the shared JournalCoverSurface renderer matching Journal3D 1:1
             ================================================================ */}
-        <Link
-          ref={journalObjectRef}
-          href="/journal"
-          className="desk-journal-object"
-          aria-label="Open Journal — Write in your personal journal"
-          onMouseEnter={handleJournalMouseEnter}
-          onMouseLeave={handleJournalMouseLeave}
-          onFocus={handleJournalMouseEnter}
-          onBlur={handleJournalMouseLeave}
-        >
-          <div ref={journalShadowRef} className="desk-journal-shadow" aria-hidden="true" />
-          <div
-            ref={journalVisualRef}
-            className={`desk-journal-visual desk-heirloom-book desk-heirloom-book--${notebookColorId}`}
+        <div className="desk-journal-column">
+          <Link
+            ref={journalObjectRef}
+            href="/journal"
+            className="desk-journal-object"
+            aria-label={`Open Journal "${notebookTitle}" — ${notebookPageCount} written pages`}
+            onMouseEnter={handleJournalMouseEnter}
+            onMouseLeave={handleJournalMouseLeave}
+            onFocus={handleJournalMouseEnter}
+            onBlur={handleJournalMouseLeave}
           >
-            {/* 1. Back Hardcover Board & Cream Deckled Paper Edges */}
-            <span className="desk-book__backboard" aria-hidden="true" />
-            <span className="desk-book__pages-right" aria-hidden="true" />
-            <span className="desk-book__pages-bottom" aria-hidden="true" />
+            <div ref={journalShadowRef} className="desk-journal-shadow" aria-hidden="true" />
+            <div
+              ref={journalVisualRef}
+              className={`desk-journal-visual desk-heirloom-book desk-heirloom-book--${notebookColorId}`}
+            >
+              {/* 1. Back Hardcover Board & Cream Deckled Paper Edges */}
+              <span className="desk-book__backboard" aria-hidden="true" />
+              <span className="desk-book__pages-right" aria-hidden="true" />
+              <span className="desk-book__pages-bottom" aria-hidden="true" />
 
-            {/* 2. Silk Bookmark Ribbon */}
-            <span className="desk-book__silk-ribbon" aria-hidden="true" />
+              {/* 2. Silk Bookmark Ribbon */}
+              <span className="desk-book__silk-ribbon" aria-hidden="true" />
 
-            {/* 3. Main Hand-Tooled Leather Cover */}
-            <div className="desk-book__leather-cover">
-              <span className="desk-book__grain" aria-hidden="true" />
-              <span className="desk-book__sheen" aria-hidden="true" />
-              <span className="desk-book__stitch-perimeter" aria-hidden="true" />
+              {/* 3. Shared Pure-CSS Cover Surface (blank or user-customized) */}
+              <div className="desk-book__leather-cover">
+                <JournalCoverSurface
+                  coverDesign={activeCoverDesign}
+                  fallbackColorId={notebookColorId}
+                  readonly
+                />
 
-              {/* Left Bound Spine with 5 Raised Hub Ribs */}
-              <span className="desk-book__spine" aria-hidden="true">
-                <span className="desk-book__spine-rib desk-book__spine-rib--1" />
-                <span className="desk-book__spine-rib desk-book__spine-rib--2" />
-                <span className="desk-book__spine-rib desk-book__spine-rib--3" />
-                <span className="desk-book__spine-rib desk-book__spine-rib--4" />
-                <span className="desk-book__spine-rib desk-book__spine-rib--5" />
-                <span className="desk-book__spine-groove" />
-              </span>
-
-              {/* Double Embossed Gold-Foil Frame & Botanical Corner Ornaments */}
-              <div className="desk-book__gold-frame">
-                {/* Top-Left Botanical Corner SVG */}
-                <svg className="desk-book__corner desk-book__corner--tl" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <path d="M2 30V6C2 3.79 3.79 2 6 2H30" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <path d="M6 22V8C6 6.9 6.9 6 8 6H22" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.75" />
-                  <circle cx="9.5" cy="9.5" r="1.8" fill="currentColor" />
-                  <path d="M9.5 9.5C13 9.5 15 11.5 15 15C11.5 15 9.5 13 9.5 9.5Z" fill="currentColor" opacity="0.65" />
-                </svg>
-                {/* Top-Right Botanical Corner SVG */}
-                <svg className="desk-book__corner desk-book__corner--tr" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <path d="M30 30V6C30 3.79 28.21 2 26 2H2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <path d="M26 22V8C26 6.9 25.1 6 24 6H10" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.75" />
-                  <circle cx="22.5" cy="9.5" r="1.8" fill="currentColor" />
-                  <path d="M22.5 9.5C19 9.5 17 11.5 17 15C20.5 15 22.5 13 22.5 9.5Z" fill="currentColor" opacity="0.65" />
-                </svg>
-                {/* Bottom-Left Botanical Corner SVG */}
-                <svg className="desk-book__corner desk-book__corner--bl" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <path d="M2 2V26C2 28.21 3.79 30 6 30H30" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <path d="M6 10V24C6 25.1 6.9 26 8 26H22" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.75" />
-                  <circle cx="9.5" cy="22.5" r="1.8" fill="currentColor" />
-                  <path d="M9.5 22.5C13 22.5 15 20.5 15 17C11.5 17 9.5 19 9.5 22.5Z" fill="currentColor" opacity="0.65" />
-                </svg>
-                {/* Bottom-Right Botanical Corner SVG */}
-                <svg className="desk-book__corner desk-book__corner--br" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <path d="M30 2V26C30 28.21 28.21 30 26 30H2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <path d="M26 10V24C26 25.1 25.1 26 24 26H10" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.75" />
-                  <circle cx="22.5" cy="22.5" r="1.8" fill="currentColor" />
-                  <path d="M22.5 22.5C19 22.5 17 20.5 17 17C20.5 17 22.5 19 22.5 22.5Z" fill="currentColor" opacity="0.65" />
-                </svg>
-
-                {/* Central Gold-Stamped Medallion & Cartouche */}
-                <div className="desk-book__cartouche">
-                  <span className="desk-book__kicker">PERSONAL ARCHIVE · JOURNAL</span>
-
-                  <svg
-                    className="desk-book__medallion"
-                    viewBox="0 0 96 96"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="48"
-                      cy="48"
-                      r="42"
-                      stroke="currentColor"
-                      strokeWidth="1"
-                      strokeDasharray="3 3"
-                      opacity="0.72"
-                    />
-                    <circle
-                      cx="48"
-                      cy="48"
-                      r="35"
-                      stroke="currentColor"
-                      strokeWidth="1.35"
-                      opacity="0.9"
-                    />
-                    {/* Botanical Olive Wreath Left & Right */}
-                    <path
-                      d="M32 64C23 55 23 39 32 29"
-                      stroke="currentColor"
-                      strokeWidth="1.2"
-                      strokeLinecap="round"
-                      opacity="0.78"
-                    />
-                    <path
-                      d="M64 64C73 55 73 39 64 29"
-                      stroke="currentColor"
-                      strokeWidth="1.2"
-                      strokeLinecap="round"
-                      opacity="0.78"
-                    />
-                    {/* Vintage Quill Feather & Ink Nib */}
-                    <path
-                      d="M34 62C42 49 52 37 64 28C61 42 52 52 39 58"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M31 65L42 55"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="48" cy="21" r="2" fill="currentColor" />
-                    <circle cx="48" cy="75" r="2" fill="currentColor" />
-                  </svg>
-
-                  <span className="desk-book__title">{notebookTitle}</span>
-                  <span className="desk-book__divider" aria-hidden="true">
-                    <span className="desk-book__divider-line" />
-                    <span className="desk-book__divider-gem">❖</span>
-                    <span className="desk-book__divider-line" />
-                  </span>
-                  <span className="desk-book__subtitle">
-                    Personal Reflections &amp; Kept Memories
-                  </span>
-
-                  <span className="desk-book__edition-badge">
-                    {notebookPageCount > 0
-                      ? `${notebookPageCount} ${notebookPageCount === 1 ? "PAGE" : "PAGES"} WRITTEN`
-                      : "OPEN TO WRITE →"}
-                  </span>
-                </div>
+                {/* Right Fore-Edge Antique Brass Clasp */}
+                <span className="desk-book__brass-clasp" aria-hidden="true">
+                  <span className="desk-book__clasp-rivet" />
+                  <span className="desk-book__clasp-lock" />
+                  <span className="desk-book__clasp-rivet" />
+                </span>
               </div>
-
-              {/* Right Fore-Edge Antique Brass Clasp */}
-              <span className="desk-book__brass-clasp" aria-hidden="true">
-                <span className="desk-book__clasp-rivet" />
-                <span className="desk-book__clasp-lock" />
-                <span className="desk-book__clasp-rivet" />
-              </span>
             </div>
+          </Link>
+
+          <div className="desk-journal-actions">
+            <Link
+              href={
+                activeNotebookId
+                  ? `/cover-editor?id=${encodeURIComponent(activeNotebookId)}`
+                  : "/cover-editor?create=1&from=my-desk"
+              }
+              className="desk-edit-cover-btn"
+              aria-label={
+                activeNotebookId
+                  ? `Edit cover for ${notebookTitle}`
+                  : "Create your first journal"
+              }
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+              <span>{activeNotebookId ? "Edit Cover" : "Create Journal"}</span>
+            </Link>
           </div>
-        </Link>
+        </div>
 
         {/* ================================================================
             ZONE 3 (RIGHT COLUMN): TODAY'S PROMPT INTERACTIVE FLIP CARD

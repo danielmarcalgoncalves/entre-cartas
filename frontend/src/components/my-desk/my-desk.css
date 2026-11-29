@@ -792,11 +792,72 @@
    Bespoke handcrafted editorial leather volume with exact proportions,
    cream deckled page edges, spine ribs, gold-leaf filigree & silk ribbon
    ============================================================================ */
+.desk-journal-column {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  z-index: 18;
+}
+
+.desk-journal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.desk-edit-cover-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(218, 179, 112, 0.44);
+  background: rgba(24, 15, 9, 0.78);
+  color: #f3e2c2;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgba(5, 2, 0, 0.42);
+  backdrop-filter: blur(4px);
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.desk-edit-cover-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(48, 30, 18, 0.92);
+  border-color: rgba(234, 200, 138, 0.78);
+  color: #fff6e5;
+}
+
+.desk-edit-cover-btn:focus-visible {
+  outline: 2px solid #d4af72;
+  outline-offset: 3px;
+}
+
+[data-theme="light"] .desk-edit-cover-btn {
+  background: rgba(252, 247, 236, 0.94);
+  border-color: rgba(138, 108, 66, 0.46);
+  color: #3d2a18;
+  box-shadow: 0 4px 12px rgba(45, 32, 18, 0.16);
+}
+
+[data-theme="light"] .desk-edit-cover-btn:hover {
+  background: #ffffff;
+  border-color: #ad5b30;
+  color: #7c3510;
+}
+
 .desk-journal-object {
   position: relative;
   justify-self: center;
   width: clamp(265px, 24.5vw, 358px);
-  aspect-ratio: 340 / 472;
+  aspect-ratio: 420 / 594;
   z-index: 18;
   cursor: pointer;
   text-decoration: none;
@@ -935,7 +996,7 @@
   overflow: hidden;
 }
 
-/* Support for Botanical Green & Noble Wine themes per AGENTS.md Rule 4 */
+/* Support for Botanical Green, Noble Wine & Obsidian Black themes per AGENTS.md Rule 4 */
 .desk-heirloom-book--verde .desk-book__leather-cover {
   border-color: rgba(62, 104, 74, 0.82);
   background:
@@ -946,6 +1007,12 @@
       rgba(9, 24, 15, 0.65) 100%
     ),
     linear-gradient(138deg, #1f442d 0%, #163321 50%, #0d2014 100%);
+}
+.desk-heirloom-book--verde .desk-book__backboard {
+  background: linear-gradient(145deg, #1b3d28 0%, #0d2014 100%);
+}
+.desk-heirloom-book--verde .desk-book__silk-ribbon {
+  background: linear-gradient(180deg, #7a946b 0%, #688059 55%, #526646 100%);
 }
 
 .desk-heirloom-book--vinho .desk-book__leather-cover {
@@ -958,6 +1025,30 @@
       rgba(24, 5, 9, 0.65) 100%
     ),
     linear-gradient(138deg, #4d1521 0%, #3a0f18 50%, #22080d 100%);
+}
+.desk-heirloom-book--vinho .desk-book__backboard {
+  background: linear-gradient(145deg, #43121c 0%, #22070d 100%);
+}
+.desk-heirloom-book--vinho .desk-book__silk-ribbon {
+  background: linear-gradient(180deg, #8c2232 0%, #761a29 55%, #5d121f 100%);
+}
+
+.desk-heirloom-book--preto .desk-book__leather-cover {
+  border-color: rgba(54, 54, 54, 0.88);
+  background:
+    radial-gradient(
+      ellipse 82% 74% at 54% 40%,
+      rgba(54, 54, 54, 0.42) 0%,
+      rgba(24, 24, 24, 0.18) 56%,
+      rgba(8, 8, 8, 0.72) 100%
+    ),
+    linear-gradient(138deg, #272727 0%, #181818 50%, #0c0c0c 100%);
+}
+.desk-heirloom-book--preto .desk-book__backboard {
+  background: linear-gradient(145deg, #212121 0%, #0a0a0a 100%);
+}
+.desk-heirloom-book--preto .desk-book__silk-ribbon {
+  background: linear-gradient(180deg, #444444 0%, #333333 55%, #222222 100%);
 }
 
 /* Fine Organic Leather Grain & Patina */
@@ -1193,6 +1284,7 @@
   right: 0;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 3;
   width: 14px;
   height: 48px;
   border-radius: 3px 0 0 3px;

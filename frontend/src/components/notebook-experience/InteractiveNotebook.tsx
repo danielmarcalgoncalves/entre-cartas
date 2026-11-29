@@ -907,6 +907,7 @@ export function InteractiveNotebook() {
                   onHoverTilt={animateClosedHover}
                   notebookTitle={activeNotebook.nome}
                   notebookColor={activeNotebook.corCapa}
+                  coverDesign={activeNotebook.capa}
                   theme={theme}
                   totalPages={writtenPages.length}
                 />

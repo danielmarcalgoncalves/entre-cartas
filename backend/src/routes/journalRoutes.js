@@ -39,6 +39,7 @@ router.use(authMiddleware);
 router.get('/focus-mode/access', journalController.checkFocusModeAccess);
 router.get('/notebooks', journalController.listNotebooks);
 router.put('/notebooks/:clientId', journalController.upsertNotebook);
+router.put('/notebooks/:clientId/cover', journalController.updateNotebookCover);
 router.delete('/notebooks/:clientId', journalController.deleteNotebook);
 router.post('/notebooks/:clientId/media', uploadRateLimiter, handleJournalPhotoUploadMiddleware, journalController.uploadJournalPhoto);
 router.get('/media/:usuarioId/:notebookId/:filename', journalController.getJournalMedia);

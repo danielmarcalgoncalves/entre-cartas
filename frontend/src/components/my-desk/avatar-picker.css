@@ -322,6 +322,15 @@
   border-color: var(--color-pollen, #cfa96f);
 }
 
+[data-theme="light"] .avatar-option-btn {
+  border-color: rgba(110, 88, 56, 0.36);
+}
+
+[data-theme="light"] .avatar-btn-ghost {
+  border-color: rgba(110, 88, 56, 0.44);
+  color: #443f33;
+}
+
 .avatar-btn-confirm {
   padding: 9px 18px;
   border-radius: 8px;

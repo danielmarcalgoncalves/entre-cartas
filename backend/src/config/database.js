@@ -163,6 +163,11 @@ async function initDb(retries = 15, delay = 2000) {
         UNIQUE KEY uk_usuario_caderno (usuario_id, client_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    try {
+      await connection.query(
+        'ALTER TABLE cadernos ADD COLUMN capa_json LONGTEXT DEFAULT NULL AFTER paginas_json'
+      );
+    } catch (e) {}
 
     // ========================================================
     // TABELAS STRIPE (Plano Pro & Assinaturas)

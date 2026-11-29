@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BookVolumeIcon, EyeOpenIcon, QuillIcon } from "@/components/my-shelf/ShelfIcons";
+import JournalCoverSurface from "@/components/cover/JournalCoverSurface";
+import { normalizeCoverDesign } from "@/lib/cover-design";
 import {
   ACTIVE_NOTEBOOK_ID_KEY,
   ACTIVE_NOTEBOOK_PAGE_KEY,
@@ -190,7 +192,7 @@ export default function MyJournalCollection({
               ? `${notebooks.length} matching of ${effectiveTotal} volumes`
               : `${effectiveTotal} of ${limiteCadernos} volumes`}
           </span>
-          <Link href="/journal?create=1" className="cabinet-inline-btn">
+          <Link href="/cover-editor?create=1&from=my-shelf" className="cabinet-inline-btn">
             + Create a Journal
           </Link>
         </div>
@@ -225,7 +227,7 @@ export default function MyJournalCollection({
             <p style={{ marginBottom: "18px" }}>
               Create a leather-bound journal and give your thoughts a place to live.
             </p>
-            <Link href="/journal?create=1" className="cabinet-primary-btn">
+            <Link href="/cover-editor?create=1&from=my-shelf" className="cabinet-primary-btn">
               Create a Journal
             </Link>
           </div>
@@ -276,10 +278,24 @@ export default function MyJournalCollection({
                         {theme.nome.toUpperCase()} · {theme.etiqueta.toUpperCase()}
                       </span>
                     </div>
-                    <h3 className="tome-book-title">{nb.nome}</h3>
-                    <span className="cabinet-tome-open-hint">
-                      Open 3D Volume →
-                    </span>
+
+                    <div className="cabinet-tome-cover-row">
+                      <div className="cabinet-tome-cover-thumb" aria-hidden="true">
+                        <JournalCoverSurface
+                          coverDesign={normalizeCoverDesign(nb.capa, theme.id)}
+                          fallbackColorId={theme.id}
+                          readonly
+                        />
+                      </div>
+                      <div className="cabinet-tome-cover-meta">
+                        <h3 className="tome-book-title" style={{ marginTop: 0 }}>
+                          {nb.nome}
+                        </h3>
+                        <span className="cabinet-tome-open-hint">
+                          Open 3D Volume →
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="cabinet-tome-footer">
@@ -326,6 +342,17 @@ export default function MyJournalCollection({
                       >
                         <QuillIcon size={13} />
                         <span>Write ↗</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="cabinet-tome-btn"
+                        onClick={() => {
+                          playPaperSound();
+                          router.push(`/cover-editor?id=${encodeURIComponent(nb.id)}`);
+                        }}
+                        title={`Edit cover for "${nb.nome}"`}
+                      >
+                        Edit Cover
                       </button>
                       <button
                         type="button"

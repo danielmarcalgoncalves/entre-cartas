@@ -5,6 +5,10 @@ import {
   isJournalPageMeaningful,
   normalizeJournalContentForStorage,
 } from "@/lib/journal-page-layout";
+import {
+  normalizeCoverDesign,
+  type NotebookCoverDesign,
+} from "@/lib/cover-design";
 import { getAllPrompts, getPromptById } from "@/lib/prompts";
 
 export const JOURNAL_UPDATED_EVENT = "entre-cartas:journal-updated";
@@ -91,6 +95,7 @@ export interface Notebook {
   nome: string;
   corCapa: string;
   paginas: NotebookPage[];
+  capa?: NotebookCoverDesign | null;
   criadoEm?: string;
   atualizadoEm?: string;
   ownerId?: number | string;
@@ -440,6 +445,8 @@ export async function createNotebookVolume(params: {
   userId: string | number;
   isPro: boolean;
   initialPages?: NotebookPage[];
+  coverDesign?: NotebookCoverDesign | null;
+  clientId?: string;
   source?: string;
 }): Promise<Notebook> {
   const trimmedName = params.name.trim();
@@ -447,9 +454,11 @@ export async function createNotebookVolume(params: {
     throw new Error("Notebook name is required.");
   }
 
+  const targetId = params.clientId || "caderno-" + Date.now();
   const limit = params.isPro ? 10 : 3;
   const userNotebooks = loadUserNotebooks(params.userId);
-  if (userNotebooks.length >= limit) {
+  const alreadyExistsLocally = userNotebooks.some((nb) => nb.id === targetId);
+  if (!alreadyExistsLocally && userNotebooks.length >= limit) {
     const quotaErr: any = new Error(
       params.isPro
         ? `You have reached the Premium Plan limit of ${limit} journals (${userNotebooks.length}/${limit}).`
@@ -461,11 +470,19 @@ export async function createNotebookVolume(params: {
 
   const nowIso = new Date().toISOString();
   const initialPages = Array.isArray(params.initialPages) ? params.initialPages : [];
+  const normalizedCover = params.coverDesign
+    ? normalizeCoverDesign(params.coverDesign, params.coverColor)
+    : null;
+  const effectiveCoverColor = normalizedCover
+    ? normalizedCover.backgroundColorId
+    : params.coverColor;
+
   const novoCaderno: Notebook = {
-    id: "caderno-" + Date.now(),
+    id: targetId,
     nome: trimmedName,
-    corCapa: params.coverColor,
+    corCapa: effectiveCoverColor,
     paginas: initialPages,
+    ...(normalizedCover ? { capa: normalizedCover } : {}),
     criadoEm: nowIso,
     atualizadoEm: nowIso,
     ownerId: params.userId,
@@ -475,9 +492,10 @@ export async function createNotebookVolume(params: {
     nome: novoCaderno.nome,
     corCapa: novoCaderno.corCapa,
     paginas: initialPages,
+    ...(normalizedCover ? { capa: normalizedCover } : {}),
   });
 
-  const allStored = loadAllRawNotebooks();
+  const allStored = loadAllRawNotebooks().filter((nb) => nb.id !== novoCaderno.id);
   saveAllNotebooks([...allStored, novoCaderno], params.source);
   if (typeof window !== "undefined") {
     try {
@@ -535,6 +553,40 @@ export function deleteUserNotebook(
   saveAllNotebooks(remaining);
   api.journal.deleteNotebook(notebookId).catch(() => {});
   return remaining;
+}
+
+export function saveNotebookCoverLocally(
+  notebookId: string,
+  coverDesign: NotebookCoverDesign,
+  userId?: number | string | null,
+  source = "cover-editor"
+): Notebook | null {
+  if (typeof window === "undefined" || !notebookId) return null;
+  const all = loadAllRawNotebooks();
+  const nowIso = new Date().toISOString();
+  let updatedTarget: Notebook | null = null;
+
+  const nextAll = all.map((nb) => {
+    const ownerMatches =
+      userId == null || nb.ownerId == null || String(nb.ownerId) === String(userId);
+    if (nb.id === notebookId && ownerMatches) {
+      const normalizedCover = normalizeCoverDesign(coverDesign, coverDesign.backgroundColorId);
+      updatedTarget = {
+        ...nb,
+        corCapa: normalizedCover.backgroundColorId,
+        capa: normalizedCover,
+        atualizadoEm: nowIso,
+        ownerId: nb.ownerId || userId || undefined,
+      };
+      return updatedTarget;
+    }
+    return nb;
+  });
+
+  if (updatedTarget) {
+    saveAllNotebooks(nextAll, source);
+  }
+  return updatedTarget;
 }
 
 /**
@@ -625,6 +677,7 @@ export async function hydrateUserDataFromBackend(userId: number | string): Promi
     if (nbRes && Array.isArray(nbRes.notebooks)) {
       const remoteNbs: Notebook[] = nbRes.notebooks.map((nb: any) => ({
         ...nb,
+        capa: nb.capa ? normalizeCoverDesign(nb.capa, nb.corCapa) : null,
         ownerId: userId,
       }));
       saveAllNotebooks(remoteNbs, "backend-sync");

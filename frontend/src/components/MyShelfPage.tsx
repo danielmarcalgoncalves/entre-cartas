@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import MyJournalCollection from "@/components/MyJournalCollection";
@@ -35,6 +36,7 @@ function parseTimestamp(isoOrDate?: string): number {
 }
 
 export default function MyShelfPage({ showPageChrome = false }: { showPageChrome?: boolean } = {}) {
+  const router = useRouter();
   const { user, loading: authLoading, isPro } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -77,37 +79,21 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
     };
   }, [authLoading, user, carregarDadosEstante]);
 
-  // Focus Create New Notebook section when arriving via ?create=1 (never auto-creates)
+  // Redirect ?create=1 directly to the integrated Journal Cover Editor creation flow
   useEffect(() => {
     if (authLoading || !user || typeof window === "undefined") return;
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("create") === "1") {
-        setCreateOpen(true);
-        setCreatedBannerNotebook(null);
-        params.delete("create");
-        const remaining = params.toString();
-        const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ""}${window.location.hash}`;
-        window.history.replaceState(null, "", nextUrl);
-        requestAnimationFrame(() => {
-          createSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-          setTimeout(() => createInputRef.current?.focus(), 140);
-        });
+        router.replace("/cover-editor?create=1&from=my-shelf");
       }
     } catch {}
-  }, [authLoading, user]);
+  }, [authLoading, user, router]);
 
   const openCreateNotebookArea = useCallback(() => {
     playPaperSound();
-    setCreateError(null);
-    setQuotaReachedError(false);
-    setCreatedBannerNotebook(null);
-    setCreateOpen(true);
-    requestAnimationFrame(() => {
-      createSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      setTimeout(() => createInputRef.current?.focus(), 120);
-    });
-  }, []);
+    router.push("/cover-editor?create=1&from=my-shelf");
+  }, [router]);
 
   const handleCreateNotebookSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

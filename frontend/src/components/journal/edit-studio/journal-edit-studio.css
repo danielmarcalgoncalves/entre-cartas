@@ -430,6 +430,10 @@
   color: #a99980;
 }
 
+[data-theme="light"] .edit-drawer-count {
+  color: #5d503d;
+}
+
 /* Photos Section Controls */
 .edit-upload-dropzone {
   border: 1.5px dashed rgba(207, 169, 111, 0.34);

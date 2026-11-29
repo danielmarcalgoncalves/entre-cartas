@@ -169,20 +169,26 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     pathname === "/my-desk" || pathname.startsWith("/my-desk/");
   const isJournalPage =
     pathname === "/journal" || pathname.startsWith("/journal/");
+  const isCoverEditorPage =
+    pathname === "/cover-editor" || pathname.startsWith("/cover-editor/");
+  const isStudioRoute = isJournalPage || isCoverEditorPage;
   const isDiscoverPage =
     pathname === "/discover" || pathname.startsWith("/discover/");
 
   const showAuthenticatedSidebar = Boolean(user);
   const isGuestPreview = !loading && !user && !isMyDeskPage;
-  const activeJournalEditTopbar = isJournalPage && isJournalEditMode;
+  const activeJournalEditTopbar =
+    (isJournalPage && isJournalEditMode) || isCoverEditorPage;
 
   return (
     <div
       className={`site-wrap ${
         showAuthenticatedSidebar ? "site-wrap--with-sidebar" : "site-wrap--guest"
       } ${isMyDeskPage ? "site-wrap--my-desk" : ""} ${
-        isJournalPage ? "site-wrap--journal-route" : ""
-      } ${activeJournalEditTopbar ? "site-wrap--journal-edit-mode" : ""} ${
+        isStudioRoute ? "site-wrap--journal-route" : ""
+      } ${isCoverEditorPage ? "site-wrap--cover-editor" : ""} ${
+        activeJournalEditTopbar ? "site-wrap--journal-edit-mode" : ""
+      } ${
         isDiscoverPage ? "site-wrap--discover" : ""
       } ${
         showAuthenticatedSidebar && !activeJournalEditTopbar
@@ -244,7 +250,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
           </div>
         ) : null)}
 
-      {showAuthenticatedSidebar && !isJournalPage && (
+      {showAuthenticatedSidebar && !isStudioRoute && (
         <div className="mobile-auth-topbar" role="navigation" aria-label="Mobile top bar">
           <Link href="/my-desk" className="mobile-auth-topbar__brand">
             <span className="mobile-auth-topbar__seal" aria-hidden="true">✦</span>
@@ -294,7 +300,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {showAuthenticatedSidebar && isSidebarExpanded && !isJournalPage && (
+      {showAuthenticatedSidebar && isSidebarExpanded && !isStudioRoute && (
         <div
           className="mobile-sidebar-backdrop"
           onClick={() => {
@@ -440,13 +446,15 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             <div className="nav-settings-block">
               <button
                 type="button"
-                className={`nav-link nav-link--settings ${isSettingsOpen ? "active" : ""}`}
+                className={`nav-link nav-link--settings ${
+                  isSettingsOpen || isCoverEditorPage ? "active" : ""
+                }`}
                 onClick={() => {
                   setIsPinnedOpen(true);
                   setIsSettingsOpen((prev) => !prev);
                 }}
                 aria-expanded={isSettingsOpen}
-                title="Settings"
+                title="Settings & Studio Tools"
               >
                 <span className="nav-link-symbol" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -467,10 +475,36 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                 </span>
               </button>
 
-              {/* Settings Sub-options (Dark/Light Mode & Pro Club) */}
+              {/* Settings Sub-options (Journal Cover Editor, Dark/Light Mode & Pro Club) */}
               {isSettingsOpen && (
                 <div className="nav-submenu">
-                  {/* Option A: Dark / Light Mode */}
+                  {/* Option A: Journal Cover Editor */}
+                  <Link
+                    href="/cover-editor"
+                    className={`nav-submenu-item ${isCoverEditorPage ? "active" : ""}`}
+                    title="Journal Cover Editor"
+                    onClick={() => {
+                      setIsSettingsOpen(false);
+                      if (typeof window !== "undefined") {
+                        window.dispatchEvent(
+                          new CustomEvent("entre-cartas:open-cover-selector")
+                        );
+                      }
+                    }}
+                  >
+                    <span className="nav-submenu-symbol" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
+                        <path d="M12 8h4" />
+                        <path d="M10 12h6" />
+                      </svg>
+                    </span>
+                    <span className="nav-submenu-label sidebar-collapsible-content">
+                      Cover Editor
+                    </span>
+                  </Link>
+
+                  {/* Option B: Dark / Light Mode */}
                   <button
                     type="button"
                     className="nav-submenu-item"
@@ -501,7 +535,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                     </span>
                   </button>
 
-                  {/* Option B: Pro Club */}
+                  {/* Option C: Pro Club */}
                   <Link
                     href="/clube-pro"
                     className={`nav-submenu-item ${pathname === "/clube-pro" ? "active" : ""}`}

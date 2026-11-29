@@ -981,7 +981,9 @@ export default function JournalEditor() {
     }
 
     if (shouldOpenCreate && !hasInitialLoadedRef.current) {
-      setNotebookDrawerOpen(true);
+      hasInitialLoadedRef.current = true;
+      router.replace("/cover-editor?create=1&from=journal");
+      return;
     }
 
     const currentId = activeNotebookIdRef.current;
@@ -3775,8 +3777,12 @@ export default function JournalEditor() {
               className="sober-save-btn"
               onClick={() => {
                 playPaperSound();
+                if (isGuestMode) {
+                  openGuestPrompt("notebook-manage");
+                  return;
+                }
                 void guardJournalNavigation(() => {
-                  router.push("/my-shelf?create=1");
+                  router.push("/cover-editor?create=1&from=journal");
                 });
               }}
             >
@@ -4380,8 +4386,12 @@ export default function JournalEditor() {
                     }
                   }}
                   onCreateNewInShelf={() => {
+                    if (isGuestMode) {
+                      openGuestPrompt("notebook-manage");
+                      return;
+                    }
                     void guardJournalNavigation(() => {
-                      router.push("/my-shelf?create=1");
+                      router.push("/cover-editor?create=1&from=journal");
                     });
                   }}
                 />
@@ -4766,102 +4776,58 @@ export default function JournalEditor() {
                 )}
               </div>
 
-              <form onSubmit={criarNovoCaderno} className="new-notebook-form" noValidate>
-                <label className="new-notebook-label" htmlFor="new-notebook-title-input">
-                  NEW JOURNAL TITLE
-                </label>
-                <input
-                  id="new-notebook-title-input"
-                  ref={newNotebookInputRef}
-                  type="text"
-                  className={`new-notebook-input${newNotebookNameError ? " is-invalid" : ""}`}
-                  placeholder="Name of new volume (e.g., Autumn Reflections, Quiet Days)..."
-                  value={newNotebookTitle}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setNewNotebookTitle(nextVal);
-                    if (newNotebookNameError && nextVal.trim().length > 0) {
-                      setNewNotebookNameError(null);
-                    }
-                  }}
-                  aria-invalid={Boolean(newNotebookNameError)}
-                  aria-describedby={
-                    newNotebookNameError ? "new-notebook-name-error" : undefined
-                  }
-                  maxLength={50}
-                  autoFocus
-                />
-                {newNotebookNameError && (
-                  <p
-                    id="new-notebook-name-error"
-                    className="new-notebook-error"
-                    role="alert"
-                  >
-                    {newNotebookNameError}
-                  </p>
-                )}
-
-                <label
-                  className="new-notebook-label"
-                  style={{ marginTop: "14px" }}
-                >
-                  CHOOSE LEATHER COVER
-                </label>
-                <div className="notebook-color-picker-grid">
-                  {NOTEBOOK_COLOR_OPTIONS.map((opt) => {
-                    const isSelected = newNotebookCover === opt.id;
-  return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className={`notebook-color-option-card ${
-                          isSelected ? "is-selected" : ""
-                        }`}
-                        onClick={() => {
-                          setNewNotebookCover(opt.id);
-                          playPaperSound();
-                        }}
-                      >
-                        <div
-                          className="notebook-color-swatch-box"
-                          style={{
-                            background: opt.cardGradient,
-                            borderLeft: `4px solid ${opt.shelfSpine2}`,
-                          }}
-                        >
-                          <div
-                            className="swatch-ribbon"
-                            style={{ backgroundColor: opt.ribbonColor }}
-                          />
-                          {isSelected && (
-                            <span className="notebook-color-check-badge">✓</span>
-                          )}
-                        </div>
-                        <span className="notebook-color-opt-name">{opt.nome}</span>
-                        <small className="notebook-color-opt-sub">
-                          {opt.etiqueta}
-                        </small>
-                      </button>
-                    );
-                  })}
-                </div>
-
+              <div className="new-notebook-form">
                 <button
-                  type="submit"
+                  type="button"
                   className="new-notebook-btn"
-                  style={{ marginTop: "14px" }}
-                  disabled={creatingNotebook}
-                  onClick={(e) => {
+                  style={{ marginTop: "6px" }}
+                  onClick={() => {
+                    playPaperSound();
                     if (isGuestMode) {
-                      e.preventDefault();
-                      playPaperSound();
                       openGuestPrompt("notebook-manage");
+                      return;
                     }
+                    const cur = latestStateRef.current;
+                    if (
+                      !cur.activeNotebook &&
+                      (hasMeaningfulJournalText(cur.cadernoConteudo) ||
+                        hasMeaningfulJournalText(cur.cadernoTitulo))
+                    ) {
+                      try {
+                        const nowIso = new Date().toISOString();
+                        window.sessionStorage.setItem(
+                          "entre-cartas:pending-first-page-draft",
+                          JSON.stringify({
+                            id: "pag-" + Date.now(),
+                            titulo:
+                              cur.cadernoTitulo.trim() ||
+                              `Memory of ${dataFormatada || "Today"}`,
+                            conteudo: normalizeJournalContentForStorage(
+                              cur.cadernoConteudo
+                            ),
+                            dataFormatada: dataFormatada || "Today",
+                            favoritado: cur.cadernoFavoritado,
+                            criadoEm: nowIso,
+                            atualizadoEm: nowIso,
+                            tipoPapel: cur.sheetBgId,
+                            corTinta: cur.inkColorId,
+                            fonte: cur.fontFamilyId,
+                            ...(selectedPromptId !== null
+                              ? { inspirationPromptId: selectedPromptId }
+                              : {}),
+                          })
+                        );
+                      } catch {}
+                    }
+                    setNotebookDrawerOpen(false);
+                    void guardJournalNavigation(() => {
+                      router.push("/cover-editor?create=1&from=journal");
+                    });
                   }}
                 >
-                  {creatingNotebook ? "Creating Journal..." : "+ Create Journal"}
+                  + Create New Journal
                 </button>
-              </form>
+              </div>
             </motion.div>
           </div>
         )}
