@@ -2666,23 +2666,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Oculta tudo que não for o papel e os controles de foco */
 .writing-desk-wrap.is-focus-mode .desk-left-col,
 .writing-desk-wrap.is-focus-mode .notebook-tabs-container,
-.writing-desk-wrap.is-focus-mode .desk-right-col {
+.writing-desk-wrap.is-focus-mode .desk-right-col,
+.writing-desk-wrap.is-focus-mode .writing-right-wing {
   display: none !important;
 }
 
 .writing-desk-wrap.is-focus-mode .writing-desk-container {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-direction: row;
+  align-items: flex-start;
   justify-content: center;
-  max-width: 820px;
+  max-width: 1480px;
   width: 100%;
   margin: 0 auto;
-  gap: 0;
+  gap: 28px;
+}
+
+.writing-desk-wrap.is-focus-mode .writing-left-wing.is-focus-left-wing {
+  width: 260px;
+  flex: 0 0 260px;
+  position: sticky;
+  top: 24px;
+}
+
+@media (max-width: 1179px) {
+  .writing-desk-wrap.is-focus-mode .writing-desk-container {
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .writing-desk-wrap.is-focus-mode .writing-left-wing.is-focus-left-wing {
+    position: static;
+    width: 100%;
+    max-width: 620px;
+    flex: 0 0 auto;
+  }
 }
 
 .writing-desk-wrap.is-focus-mode .desk-center-col {
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2695,7 +2719,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Barra Superior de Controle do Modo Foco */
 .focus-mode-topbar {
   width: 100%;
-  max-width: 680px;
+  max-width: 980px;
   display: flex;
   justify-content: space-between;
   align-items: center;

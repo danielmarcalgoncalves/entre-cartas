@@ -15,10 +15,14 @@ import {
 } from "@/components/my-shelf/ShelfIcons";
 import {
   JOURNAL_UPDATED_EVENT,
+  NOTEBOOK_COLOR_OPTIONS,
+  createNotebookVolume,
   filterWrittenPages,
   getNotebookTheme,
   loadUserNotebooks,
+  playPaperSound,
   type Notebook,
+  type NotebookCoverColor,
 } from "@/lib/journal-storage";
 import "./my-shelf/my-shelf.css";
 
@@ -34,11 +38,22 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
   const { user, loading: authLoading, isPro } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const createSectionRef = useRef<HTMLElement>(null);
+  const createInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<ShelfSort>("recent");
 
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
+
+  // Dedicated Create New Notebook area state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newCover, setNewCover] = useState<NotebookCoverColor>("marrom");
+  const [creatingNotebook, setCreatingNotebook] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [quotaReachedError, setQuotaReachedError] = useState(false);
+  const [createdBannerNotebook, setCreatedBannerNotebook] = useState<Notebook | null>(null);
 
   const limiteCadernos = isPro ? 10 : 3;
 
@@ -61,6 +76,75 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
       window.removeEventListener("storage", carregarDadosEstante);
     };
   }, [authLoading, user, carregarDadosEstante]);
+
+  // Focus Create New Notebook section when arriving via ?create=1 (never auto-creates)
+  useEffect(() => {
+    if (authLoading || !user || typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("create") === "1") {
+        setCreateOpen(true);
+        setCreatedBannerNotebook(null);
+        params.delete("create");
+        const remaining = params.toString();
+        const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ""}${window.location.hash}`;
+        window.history.replaceState(null, "", nextUrl);
+        requestAnimationFrame(() => {
+          createSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          setTimeout(() => createInputRef.current?.focus(), 140);
+        });
+      }
+    } catch {}
+  }, [authLoading, user]);
+
+  const openCreateNotebookArea = useCallback(() => {
+    playPaperSound();
+    setCreateError(null);
+    setQuotaReachedError(false);
+    setCreatedBannerNotebook(null);
+    setCreateOpen(true);
+    requestAnimationFrame(() => {
+      createSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => createInputRef.current?.focus(), 120);
+    });
+  }, []);
+
+  const handleCreateNotebookSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || creatingNotebook) return;
+
+    const trimmed = newTitle.trim();
+    if (!trimmed) {
+      setCreateError("Notebook name is required.");
+      createInputRef.current?.focus();
+      return;
+    }
+
+    setCreatingNotebook(true);
+    setCreateError(null);
+    setQuotaReachedError(false);
+
+    try {
+      const created = await createNotebookVolume({
+        name: trimmed,
+        coverColor: newCover,
+        userId: user.id,
+        isPro,
+        source: "my-shelf",
+      });
+      playPaperSound();
+      setNewTitle("");
+      setNewCover("marrom");
+      setCreateOpen(false);
+      setCreatedBannerNotebook(created);
+      carregarDadosEstante();
+    } catch (err: any) {
+      setQuotaReachedError(Boolean(err?.isLimitReached));
+      setCreateError(err?.message || "Unable to create notebook right now.");
+    } finally {
+      setCreatingNotebook(false);
+    }
+  };
 
   // Press '/' to focus the archive search input
   useEffect(() => {
@@ -164,10 +248,16 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
             </div>
 
             <div className="cabinet-quick-actions">
-              <Link href="/journal?create=1" className="cabinet-primary-btn">
+              <button
+                type="button"
+                className="cabinet-primary-btn"
+                onClick={openCreateNotebookArea}
+                aria-expanded={createOpen}
+                aria-controls="create-notebook-panel"
+              >
                 <BookVolumeIcon size={15} />
-                <span>Create a Journal</span>
-              </Link>
+                <span>Create New Notebook</span>
+              </button>
             </div>
           </div>
 
@@ -202,6 +292,137 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
             </div>
           </div>
         </motion.header>
+
+        {/* Dedicated Create New Notebook Section */}
+        {createOpen && (
+          <section
+            ref={createSectionRef}
+            id="create-notebook-panel"
+            className="cabinet-create-panel"
+            aria-label="Create a new notebook"
+          >
+            <div className="cabinet-create-header">
+              <div>
+                <span className="cabinet-create-kicker">NEW HARDCOVER VOLUME</span>
+                <h2 className="cabinet-create-title">Create New Notebook</h2>
+                <p className="cabinet-create-subtitle">
+                  Name your volume and bind its leather cover before writing.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="cabinet-secondary-btn"
+                onClick={() => {
+                  setCreateOpen(false);
+                  setCreateError(null);
+                  setQuotaReachedError(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+
+            {createError && (
+              <div className="cabinet-create-alert" role="alert">
+                <span>{createError}</span>
+                {quotaReachedError && !isPro && (
+                  <Link href="/clube-pro" className="cabinet-upgrade-link">
+                    Upgrade to Pro Club →
+                  </Link>
+                )}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateNotebookSubmit} className="cabinet-create-form">
+              <div className="cabinet-create-field">
+                <label htmlFor="my-shelf-new-notebook-title" className="cabinet-create-label">
+                  Notebook Title
+                </label>
+                <input
+                  ref={createInputRef}
+                  id="my-shelf-new-notebook-title"
+                  type="text"
+                  className="cabinet-create-input"
+                  value={newTitle}
+                  maxLength={80}
+                  onChange={(e) => {
+                    setNewTitle(e.target.value);
+                    if (createError) setCreateError(null);
+                  }}
+                  placeholder="e.g., Autumn Letters, Quiet Observations..."
+                />
+              </div>
+
+              <div className="cabinet-create-field">
+                <span className="cabinet-create-label">Leather Cover &amp; Silk Ribbon</span>
+                <div className="cabinet-cover-picker" role="radiogroup" aria-label="Choose leather cover">
+                  {NOTEBOOK_COLOR_OPTIONS.map((opt) => {
+                    const selected = newCover === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={`cabinet-cover-option ${selected ? "is-selected" : ""}`}
+                        onClick={() => {
+                          setNewCover(opt.id);
+                          playPaperSound();
+                        }}
+                      >
+                        <span
+                          className="cabinet-cover-swatch"
+                          style={{
+                            background: opt.cardGradient,
+                            borderLeft: `4px solid ${opt.shelfSpine2}`,
+                          }}
+                        >
+                          <span
+                            className="cabinet-cover-ribbon"
+                            style={{ backgroundColor: opt.ribbonColor }}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className="cabinet-cover-copy">
+                          <strong>{opt.nome}</strong>
+                          <small>{opt.etiqueta}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="cabinet-create-footer">
+                <span className="cabinet-create-quota">
+                  Shelf capacity: {notebooks.length}/{limiteCadernos} volumes
+                </span>
+                <button
+                  type="submit"
+                  className="cabinet-primary-btn"
+                  disabled={creatingNotebook}
+                >
+                  {creatingNotebook ? "Binding Volume..." : "Bind New Notebook"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {createdBannerNotebook && (
+          <div className="cabinet-create-success" role="status" aria-live="polite">
+            <div className="cabinet-create-success-copy">
+              <strong>“{createdBannerNotebook.nome}” bound and ready.</strong>
+              <span>It is now selected as your active notebook.</span>
+            </div>
+            <Link
+              href={`/journal?notebook=${encodeURIComponent(createdBannerNotebook.id)}&mode=write`}
+              className="cabinet-primary-btn"
+            >
+              Start Writing in Journal →
+            </Link>
+          </div>
+        )}
 
         {/* Cataloguing Desk Toolbar */}
         <div className="catalog-toolbar" role="region" aria-label="Archive navigation and search">
@@ -286,9 +507,13 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
             </p>
 
             <div className="my-shelf-master-empty-state__actions">
-              <Link href="/journal?create=1" className="cabinet-primary-btn">
-                Create a Journal
-              </Link>
+              <button
+                type="button"
+                className="cabinet-primary-btn"
+                onClick={openCreateNotebookArea}
+              >
+                Create New Notebook
+              </button>
             </div>
           </motion.section>
         )}

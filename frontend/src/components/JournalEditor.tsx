@@ -23,12 +23,15 @@ import {
   ScrapbookLayer,
   type SelectedScrapbookItem,
 } from "@/components/journal/ScrapbookLayer";
-import { ScrapbookInspectorPanel } from "@/components/journal/ScrapbookInspectorPanel";
 import { StickerCatalogDrawer } from "@/components/journal/StickerCatalogDrawer";
 import { PhotoUploadModal } from "@/components/journal/PhotoUploadModal";
 import PaperInkModal from "@/components/journal/PaperInkModal";
 import MobileJournalOverlays from "@/components/journal/MobileJournalOverlays";
 import { BetweenLettersSealIcon } from "@/components/auth/AuthSessionLoadingScreen";
+import { useWritingCaretFollow } from "@/components/journal/useWritingCaretFollow";
+import { WritingInspirationSlot } from "@/components/journal/WritingInspirationSlot";
+import { WritingVolumeSwitcher } from "@/components/journal/WritingVolumeSwitcher";
+import { WritingStylePopover } from "@/components/journal/WritingStylePopover";
 import JournalEditSidebar, {
   type EditStudioTab,
   type PhotoPreviewCandidate,
@@ -65,6 +68,7 @@ import {
   PINNED_THEME_STORAGE_KEY,
   PROMPTS,
   SESSION_CLEARED_EVENT,
+  createNotebookVolume,
   filterWrittenPages,
   getFontFamilyById,
   getInkColorById,
@@ -332,8 +336,12 @@ export default function JournalEditor() {
     setGuestPromptOpen(true);
   };
 
-  // Focus Mode
+  // Focus Mode (Pro Sender Club server-verified feature)
   const [modoFoco, setModoFoco] = useState(false);
+  const [focusModeVerified, setFocusModeVerified] = useState(false);
+  const [checkingFocusAccess, setCheckingFocusAccess] = useState(false);
+  const [focusUpgradeModalOpen, setFocusUpgradeModalOpen] = useState(false);
+  const writingDeskWrapRef = useRef<HTMLElement>(null);
 
   // Notebooks and Pages
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
@@ -402,8 +410,57 @@ export default function JournalEditor() {
   const editCanvasStageRef = useRef<HTMLDivElement>(null);
   const prevSelectedScrapbookKeyRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
+  const canUseFocusMode = Boolean(user && isPro && focusModeVerified);
+  const isFocusModeActive = modoFoco && canUseFocusMode;
   const isWritingMode = desktopEditorMode === "writing";
-  const isEditStudio = !isWritingMode && !modoFoco;
+  const isEditStudio = !isWritingMode && !isFocusModeActive;
+
+  useEffect(() => {
+    if (!user || !isPro) {
+      setFocusModeVerified(false);
+      setModoFoco(false);
+    }
+  }, [user, isPro]);
+
+  const handleActivateFocusMode = useCallback(async () => {
+    if (isEditStudio || checkingFocusAccess) return;
+
+    if (isFocusModeActive) {
+      setModoFoco(false);
+      playPaperSound();
+      return;
+    }
+
+    if (isGuestMode || !user) {
+      playPaperSound();
+      setFocusUpgradeModalOpen(true);
+      return;
+    }
+
+    setCheckingFocusAccess(true);
+    try {
+      const res = await api.journal.checkFocusModeAccess();
+      if (res?.allowed) {
+        setFocusModeVerified(true);
+        setModoFoco(true);
+        playPaperSound();
+        requestAnimationFrame(() => {
+          textareaRef.current?.focus();
+        });
+      } else {
+        setFocusModeVerified(false);
+        setModoFoco(false);
+        setFocusUpgradeModalOpen(true);
+      }
+    } catch {
+      setFocusModeVerified(false);
+      setModoFoco(false);
+      playPaperSound();
+      setFocusUpgradeModalOpen(true);
+    } finally {
+      setCheckingFocusAccess(false);
+    }
+  }, [checkingFocusAccess, isEditStudio, isFocusModeActive, isGuestMode, user]);
 
   // Live Photo Preview state (isolated from permanent pages, LocalStorage, autosave, and Journal3D)
   interface PendingPhotoPreviewState {
@@ -476,13 +533,13 @@ export default function JournalEditor() {
   }, []);
   const selectedPrompt =
     selectedPromptId !== null ? getPromptById(selectedPromptId) : null;
-  const showPersistentPromptCard =
+  const hasActiveWritingPrompt =
     isWritingMode &&
-    !modoFoco &&
     !selectedScrapbookItem &&
     !photoModalOpen &&
     !stickerDrawerOpen &&
     Boolean(selectedPrompt);
+  const showPersistentPromptCard = !isFocusModeActive && hasActiveWritingPrompt;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -527,6 +584,46 @@ export default function JournalEditor() {
     const updateSheetScale = () => {
       const vw = window.innerWidth;
       const stageWidth = editCanvasStageRef.current?.clientWidth || vw;
+      const deskWidth = writingDeskWrapRef.current?.clientWidth || vw;
+
+      if (isFocusModeActive && !isMobileViewport) {
+        const sideBudget =
+          vw >= 1180 && hasActiveWritingPrompt ? 370 : vw >= 769 ? 96 : 36;
+        const availFocusWidth = Math.max(320, Math.min(vw, deskWidth) - sideBudget);
+        const maxFocusWidth = Math.min(
+          availFocusWidth,
+          Math.round(JOURNAL_PAGE_WIDTH * 1.62)
+        );
+        const focusScale = Math.max(
+          0.42,
+          Number((maxFocusWidth / JOURNAL_PAGE_WIDTH).toFixed(4))
+        );
+        setSheetScale(focusScale);
+        return;
+      }
+
+      if (isWritingMode && !isEditStudio && !isMobileViewport) {
+        let reservedSideWidth = 112;
+        if (vw >= 1200) {
+          reservedSideWidth = 564;
+        } else if (vw >= 980) {
+          reservedSideWidth = 338;
+        } else if (vw >= 769) {
+          reservedSideWidth = 120;
+        }
+        const availWritingWidth = Math.max(280, deskWidth - reservedSideWidth);
+        const cappedMaxWidth = Math.min(
+          availWritingWidth,
+          Math.round(JOURNAL_PAGE_WIDTH * 1.52)
+        );
+        const writingScale = Math.max(
+          0.42,
+          Number((cappedMaxWidth / JOURNAL_PAGE_WIDTH).toFixed(4))
+        );
+        setSheetScale(writingScale);
+        return;
+      }
+
       const availableWidth = isEditStudio
         ? Math.max(240, stageWidth - 112)
         : vw < 680
@@ -541,18 +638,26 @@ export default function JournalEditor() {
 
     updateSheetScale();
     let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined" && editCanvasStageRef.current) {
+    if (typeof ResizeObserver !== "undefined") {
       ro = new ResizeObserver(updateSheetScale);
-      ro.observe(editCanvasStageRef.current);
+      if (editCanvasStageRef.current) ro.observe(editCanvasStageRef.current);
+      if (writingDeskWrapRef.current) ro.observe(writingDeskWrapRef.current);
     }
     window.addEventListener("resize", updateSheetScale);
     return () => {
       ro?.disconnect();
       window.removeEventListener("resize", updateSheetScale);
     };
-  }, [isEditStudio, editDrawerOpen]);
+  }, [
+    isEditStudio,
+    editDrawerOpen,
+    isWritingMode,
+    isFocusModeActive,
+    isMobileViewport,
+    hasActiveWritingPrompt,
+  ]);
 
-  // Desktop scroll-following for Left and Right side elements, clamped strictly to the 580x820 sheet bottom boundary
+  // Desktop scroll-following for Edit Mode side columns (Writing Mode wings use CSS position: sticky)
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -562,7 +667,12 @@ export default function JournalEditor() {
       const sheetEl = sheetCardRef.current;
       if (!leftEl || !rightEl || !sheetEl) return;
 
-      if (isMobileViewport || modoFoco || window.innerWidth <= (isWritingMode ? 979 : 1210)) {
+      if (
+        isWritingMode ||
+        isFocusModeActive ||
+        isMobileViewport ||
+        window.innerWidth <= 1210
+      ) {
         leftEl.style.transform = "";
         rightEl.style.transform = "";
         return;
@@ -578,9 +688,7 @@ export default function JournalEditor() {
       const leftY = Math.round(Math.min(leftMax, desiredOffset));
       const rightY = Math.round(Math.min(rightMax, desiredOffset));
 
-      leftEl.style.transform = isWritingMode
-        ? `translate3d(-14px, ${leftY}px, 0)`
-        : `translate3d(0, ${leftY}px, 0)`;
+      leftEl.style.transform = `translate3d(0, ${leftY}px, 0)`;
       rightEl.style.transform = `translate3d(0, ${rightY}px, 0)`;
     };
 
@@ -599,7 +707,14 @@ export default function JournalEditor() {
       window.removeEventListener("resize", syncSideRailsWithScroll);
       resizeObserver?.disconnect();
     };
-  }, [isMobileViewport, modoFoco, isWritingMode, selectedScrapbookItem, currentPageIndex, selectedPromptId]);
+  }, [
+    isMobileViewport,
+    isFocusModeActive,
+    isWritingMode,
+    selectedScrapbookItem,
+    currentPageIndex,
+    selectedPromptId,
+  ]);
   const [mobileSheetMetrics, setMobileSheetMetrics] = useState({
     scale: 0.65,
     width: Math.round(JOURNAL_PAGE_WIDTH * 0.65),
@@ -688,10 +803,21 @@ export default function JournalEditor() {
     syncCursorVisibility,
     gestureHandlers: mobileGestureHandlers,
   } = useMobileJournalGestures({
-    enabled: isMobileViewport && !modoFoco,
+    enabled: isMobileViewport && !isFocusModeActive,
     isMediaSelected: Boolean(selectedScrapbookItem),
     textareaRef,
     titleInputRef,
+  });
+
+  const {
+    notifyUserTyping,
+    notifyCaretMove,
+  } = useWritingCaretFollow({
+    enabled: !isMobileViewport && (isWritingMode || isFocusModeActive),
+    isFocusMode: isFocusModeActive,
+    textareaRef,
+    focusContainerRef: writingDeskWrapRef,
+    sheetScale,
   });
 
   const handleMobileNavigate = useCallback(
@@ -787,16 +913,19 @@ export default function JournalEditor() {
   return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Exit Focus Mode on Escape
+  // Exit Focus Mode or Focus Upgrade Modal on Escape
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && modoFoco) {
+      if (event.key !== "Escape") return;
+      if (isFocusModeActive) {
         setModoFoco(false);
+      } else if (focusUpgradeModalOpen) {
+        setFocusUpgradeModalOpen(false);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
-  return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [modoFoco]);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isFocusModeActive, focusUpgradeModalOpen]);
 
   // Initialize notebooks from in-memory guest store (for guests) or LocalStorage (for authenticated users)
   const carregarCadernos = (event?: any) => {
@@ -2558,6 +2687,9 @@ export default function JournalEditor() {
         textareaRef.current.focus();
         const cursorEnd = finalNextContent.length;
         textareaRef.current.setSelectionRange(cursorEnd, cursorEnd);
+        if (!isMobileViewport) {
+          notifyCaretMove(true);
+        }
       }
     }, 50);
   };
@@ -2629,6 +2761,9 @@ export default function JournalEditor() {
         if (textareaRef.current) {
           textareaRef.current.focus();
           textareaRef.current.setSelectionRange(nextSelectionStart, nextSelectionEnd);
+          if (!isMobileViewport) {
+            notifyUserTyping();
+          }
         }
       });
       return;
@@ -2649,6 +2784,9 @@ export default function JournalEditor() {
     const isShortcut = e.ctrlKey || e.metaKey || e.altKey;
 
     if (isDeleteKey || isNavKey || isShortcut) {
+      if ((isDeleteKey || isNavKey) && !isMobileViewport) {
+        notifyCaretMove(true);
+      }
       return;
     }
 
@@ -2770,6 +2908,9 @@ export default function JournalEditor() {
       e.preventDefault();
       setCadernoConteudo(overflow.currentPageText);
       atualizarRascunhoCaderno(overflow.currentPageText);
+      if (!isMobileViewport) {
+        notifyUserTyping();
+      }
     }
   };
 
@@ -2798,12 +2939,16 @@ export default function JournalEditor() {
     atualizarRascunhoCaderno(overflow.currentPageText);
     if (isMobileViewport) {
       requestAnimationFrame(() => syncCursorVisibility());
+    } else {
+      notifyUserTyping();
     }
   };
 
   const handleKeyUp = () => {
     if (isMobileViewport) {
       requestAnimationFrame(() => syncCursorVisibility());
+    } else {
+      notifyCaretMove(false);
     }
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -3225,30 +3370,16 @@ export default function JournalEditor() {
             ]
           : [];
 
-        const novoCaderno: Notebook = {
-          id: "caderno-" + Date.now(),
-          nome: trimmedName,
-          corCapa: newNotebookCover,
-          paginas: initialPagesForNewNotebook,
-          criadoEm: nowIso,
-          atualizadoEm: nowIso,
-          ownerId: user?.id,
-        };
-
-        await api.journal.upsertNotebook(novoCaderno.id, {
-          nome: novoCaderno.nome,
-          corCapa: novoCaderno.corCapa,
-          paginas: initialPagesForNewNotebook,
+        const novoCaderno = await createNotebookVolume({
+          name: trimmedName,
+          coverColor: newNotebookCover,
+          userId: user!.id,
+          isPro,
+          initialPages: initialPagesForNewNotebook,
+          source: "editor",
         });
 
-        const allStored = loadAllRawNotebooks();
-        const listaFinal = [...allStored, novoCaderno];
-        saveAllNotebooks(listaFinal, "editor");
-        setNotebooks(
-          listaFinal.filter(
-            (nb) => Boolean(user?.id && nb.ownerId && String(nb.ownerId) === String(user.id))
-          )
-        );
+        setNotebooks(loadUserNotebooks(user?.id));
 
         confirmedSnapshotsRef.current[novoCaderno.id] =
           buildSnapshotFromWrittenPages(initialPagesForNewNotebook);
@@ -3496,23 +3627,28 @@ export default function JournalEditor() {
     }
   };
 
-  const renderCustomizationMenu = (isInFocus = false) => (
-    <div className={`vintage-menu-wrapper ${isInFocus ? "is-focus-mode" : ""}`}>
-      <button
-        type="button"
-        className={isInFocus ? "focus-paper-ink-btn" : "vintage-menu-btn"}
-        onClick={() => {
-          playPaperSound();
-          setCustomMenuOpen(true);
-        }}
-        aria-haspopup="dialog"
-        aria-expanded={customMenuOpen}
-        title="Customize paper, ink, and calligraphy"
-      >
-        <span>Paper &amp; Ink</span>
-      </button>
-    </div>
-  );
+  const handleSelectPaperStyle = (paperId: string, color: string) => {
+    setSheetBgId(paperId);
+    setSheetBgColor(color);
+    atualizarRascunhoCaderno(undefined, undefined, undefined, {
+      tipoPapel: paperId,
+    });
+  };
+
+  const handleSelectInkStyle = (inkId: string, color: string) => {
+    setInkColorId(inkId);
+    setInkColor(color);
+    atualizarRascunhoCaderno(undefined, undefined, undefined, {
+      corTinta: inkId,
+    });
+  };
+
+  const handleSelectFontStyle = (fontId: string) => {
+    setFontFamilyId(fontId);
+    atualizarRascunhoCaderno(undefined, undefined, undefined, {
+      fonte: fontId,
+    });
+  };
 
   const renderModeSwitcher = () => {
     const activeTabMode =
@@ -3603,7 +3739,8 @@ export default function JournalEditor() {
   return (
     <>
     <section
-      className={`writing-desk-wrap ${modoFoco ? "is-focus-mode" : ""} ${
+      ref={writingDeskWrapRef}
+      className={`writing-desk-wrap ${isFocusModeActive ? "is-focus-mode" : ""} ${
         isMobileViewport ? "is-mobile-journal" : ""
       } ${isWritingMode ? "is-desktop-writing-mode" : ""} ${
         isEditStudio ? "is-edit-studio" : ""
@@ -3614,7 +3751,7 @@ export default function JournalEditor() {
       aria-label="Personal Journal Writing Desk"
     >
       {/* Meaningful Journal Empty State Banner when no journals exist yet (Writing Mode) */}
-      {notebooks.length === 0 && !modoFoco && !isEditStudio && (
+      {notebooks.length === 0 && !isFocusModeActive && !isEditStudio && (
         <motion.div
           className="architecture-empty-banner"
           initial={{ opacity: 0, y: 10 }}
@@ -3637,9 +3774,10 @@ export default function JournalEditor() {
               type="button"
               className="sober-save-btn"
               onClick={() => {
-                setCadernoPromptNotice(null);
-                setNotebookDrawerOpen(true);
                 playPaperSound();
+                void guardJournalNavigation(() => {
+                  router.push("/my-shelf?create=1");
+                });
               }}
             >
               Create a Journal
@@ -3648,8 +3786,8 @@ export default function JournalEditor() {
         </motion.div>
       )}
 
-      {/* Top Bar for Focus Mode */}
-      {modoFoco && (
+      {/* Top Bar for Premium Focus Mode */}
+      {isFocusModeActive && (
         <div className="focus-mode-topbar">
           <button
             type="button"
@@ -3666,7 +3804,15 @@ export default function JournalEditor() {
           </button>
 
           <div className="focus-mode-menu-container">
-            {renderCustomizationMenu(true)}
+            <WritingStylePopover
+              variant="focus-topbar"
+              sheetBgId={sheetBgId}
+              inkColorId={inkColorId}
+              fontFamilyId={fontFamilyId}
+              onSelectPaper={handleSelectPaperStyle}
+              onSelectInk={handleSelectInkStyle}
+              onSelectFont={handleSelectFontStyle}
+            />
           </div>
         </div>
       )}
@@ -3817,118 +3963,42 @@ export default function JournalEditor() {
             }}
             onPullInspiration={sortearInspiracao}
           />
-        ) : (
-        <div ref={leftColRef} className="desk-left-col">
-          {/* Creative Tools Section (directly above Element Studio) */}
-          <section
-            className={`scrapbook-creative-panel ${isGuestMode ? "is-guest-view" : ""}`}
-            role="toolbar"
-            aria-label="Scrapbook creative tools"
-          >
-            <div className="scrapbook-creative-header">
-              <span className="scrapbook-inspector-eyebrow">CREATIVE TOOLS</span>
-              <span className="scrapbook-creative-count">
-                {currentPageAttachments.length} photo
-                {currentPageAttachments.length === 1 ? "" : "s"} · {currentPageStickers.length}{" "}
-                sticker{currentPageStickers.length === 1 ? "" : "s"}
-              </span>
-            </div>
-
-            <div
-              className={`scrapbook-creative-primary-grid ${
-                isGuestMode ? "has-guest-account" : ""
-              }`}
+        ) : isFocusModeActive ? (
+          hasActiveWritingPrompt && selectedPrompt ? (
+            <aside
+              className="writing-left-wing is-focus-left-wing"
+              aria-label="Active inspiration prompt"
             >
-              <button
-                type="button"
-                className={`scrapbook-creative-btn is-primary ${isGuestMode ? "is-guest-locked" : ""}`}
-                onClick={handleOpenPhotoUpload}
-                title={
-                  isGuestMode
-                    ? "Sign in to upload personal photos to your journal"
-                    : "Upload a photograph to this page"
-                }
-              >
-                <span className="scrapbook-creative-btn-main">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                    <circle cx="12" cy="13" r="4" />
-                  </svg>
-                  <span className="scrapbook-creative-btn-label">Add Photo</span>
-                </span>
-                {isGuestMode && <span className="scrapbook-creative-badge">Account</span>}
-              </button>
-
-              <button
-                type="button"
-                className="scrapbook-creative-btn"
-                onClick={() => {
-                  setPhotoModalOpen(false);
-                  setStickerDrawerOpen(true);
-                  playPaperSound();
-                }}
-                title="Open vintage sticker & pressed botanical catalog"
-              >
-                <span className="scrapbook-creative-btn-main">
-                  <span aria-hidden="true">✦</span>
-                  <span className="scrapbook-creative-btn-label">Stickers</span>
-                </span>
-              </button>
-            </div>
-
-            <div className="scrapbook-creative-history-row">
-              <button
-                type="button"
-                className="scrapbook-creative-history-btn"
-                onClick={handleUndoScrapbook}
-                disabled={scrapbookUndoStack.length === 0}
-                title="Undo last scrapbook change"
-              >
-                ↶ Undo
-              </button>
-              <button
-                type="button"
-                className="scrapbook-creative-history-btn"
-                onClick={handleRedoScrapbook}
-                disabled={scrapbookRedoStack.length === 0}
-                title="Redo scrapbook change"
-              >
-                ↷ Redo
-              </button>
-            </div>
-
-            {isGuestMode && (
-              <div className="scrapbook-creative-guest-note">
-                Guest preview (not saved)
-              </div>
-            )}
-          </section>
-
-          <ScrapbookInspectorPanel
-            selectedAttachment={selectedAttachmentObj}
-            selectedSticker={selectedStickerObj}
-            onUpdateAttachment={handleUpdateSelectedAttachment}
-            onUpdateSticker={handleUpdateSelectedSticker}
-            onShiftZIndex={handleShiftSelectedZIndex}
-            onDelete={handleDeleteSelectedScrapbookItem}
-          />
-        </div>
+              <WritingInspirationSlot
+                isFocusMode
+                activePrompt={selectedPrompt}
+                showActiveCard={true}
+                onOpenPullModal={sortearInspiracao}
+                onChangePrompt={handleOpenSavedInspiration}
+              />
+            </aside>
+          ) : null
+        ) : (
+          <aside className="writing-left-wing" aria-label="Writing inspiration">
+            <WritingInspirationSlot
+              activePrompt={selectedPrompt}
+              showActiveCard={Boolean(showPersistentPromptCard)}
+              onOpenPullModal={sortearInspiracao}
+              onChangePrompt={handleOpenSavedInspiration}
+            />
+          </aside>
         )}
 
         {/* Center Column: Canonical 580x820 Ruled Notebook Sheet (never unmounts across mode toggles) */}
         <div
           ref={editCanvasStageRef}
-          className={`desk-center-col ${isEditStudio ? "is-edit-studio-canvas" : ""}`}
+          className={`desk-center-col ${
+            isEditStudio
+              ? "is-edit-studio-canvas"
+              : isWritingMode
+              ? "is-writing-immersive"
+              : ""
+          }`}
           onPointerDown={(e) => {
             if (e.target === e.currentTarget && selectedScrapbookItem) {
               if (pendingPhotoPreviewRef.current) {
@@ -3942,13 +4012,13 @@ export default function JournalEditor() {
             }
           }}
         >
-          {!isMobileViewport && !modoFoco && !isEditStudio && (
+          {!isMobileViewport && !isFocusModeActive && !isEditStudio && (
             <div className="journal-mode-toolbar">{renderModeSwitcher()}</div>
           )}
 
           <div
             className="sheet-stage-wrapper"
-            {...(isMobileViewport && !modoFoco ? mobileGestureHandlers : {})}
+            {...(isMobileViewport && !isFocusModeActive ? mobileGestureHandlers : {})}
           >
             <button
               type="button"
@@ -3972,21 +4042,16 @@ export default function JournalEditor() {
               </svg>
             </button>
 
-            {isMobileViewport && showPersistentPromptCard && selectedPrompt && (
-              <button
-                type="button"
-                className="journal-mobile-prompt-card"
-                onClick={handleOpenSavedInspiration}
-                aria-label={`Active inspiration prompt: ${selectedPrompt.prompt}. Tap to review or pull another prompt.`}
-              >
-                <span className="journal-mobile-prompt-copy">
-                  <span className="journal-mobile-prompt-cat">
-                    {selectedPrompt.category} · #{String(selectedPrompt.id).padStart(2, "0")}
-                  </span>
-                  <span className="journal-mobile-prompt-text">“{selectedPrompt.prompt}”</span>
-                </span>
-                <span className="journal-mobile-prompt-action">Review ↻</span>
-              </button>
+            {isMobileViewport && !isFocusModeActive && !isEditStudio && hasActiveWritingPrompt && selectedPrompt && (
+              <div className="writing-mobile-inspiration-strip">
+                <WritingInspirationSlot
+                  compact
+                  activePrompt={selectedPrompt}
+                  showActiveCard={true}
+                  onOpenPullModal={sortearInspiracao}
+                  onChangePrompt={handleOpenSavedInspiration}
+                />
+              </div>
             )}
 
             <div
@@ -4004,7 +4069,7 @@ export default function JournalEditor() {
                           ? `translateY(-${mobileCursorOffsetY}px)`
                           : undefined,
                     }
-                  : sheetScale < 1
+                  : sheetScale !== 1
                   ? {
                       width: `${Math.round(JOURNAL_PAGE_WIDTH * sheetScale)}px`,
                       height: `${Math.round(JOURNAL_PAGE_HEIGHT * sheetScale)}px`,
@@ -4023,7 +4088,7 @@ export default function JournalEditor() {
                         transform: `scale(${mobileSheetMetrics.scale})`,
                         transformOrigin: "top left",
                       }
-                    : sheetScale < 1
+                    : sheetScale !== 1
                     ? {
                         width: `${JOURNAL_PAGE_WIDTH}px`,
                         height: `${JOURNAL_PAGE_HEIGHT}px`,
@@ -4160,7 +4225,7 @@ export default function JournalEditor() {
               </div>
             </div>
 
-            {isMobileViewport && !modoFoco && !isEditStudio && (
+            {isMobileViewport && !isFocusModeActive && !isEditStudio && (
               <nav
                 className="mobile-journal-bottom-nav"
                 aria-label="Journal page navigation"
@@ -4295,445 +4360,167 @@ export default function JournalEditor() {
           )}
         </div>
 
-        {/* Right Column (Writing Mode only — Edit Studio uses Left Dual Sidebar) */}
-        {!isEditStudio && (
-        <aside
-          ref={rightColRef}
-          className="desk-right-col journal-right-rail"
-          aria-label="Journal controls"
-        >
-          <div className="journal-rail-stack">
-            {/* Group 1: Journal Identity */}
-            <div className="journal-rail-group">
-              <span className="journal-rail-group-label">Current Volume</span>
-              {activeNotebook ? (
-                (() => {
-                  const theme = getNotebookTheme(activeNotebook.corCapa);
-                  const dates = getNotebookDates(activeNotebook);
-                  const handleOpenVolume = () => {
-                    if (isGuestMode) {
-                      playPaperSound();
-                      openGuestPrompt("notebook-open");
-                      return;
-                    }
-                    setCadernoPromptNotice(null);
-                    setNotebookDrawerOpen(true);
-                  };
-                  return (
-                    <div
-                      className={`journal-volume-card leather-notebook-color--${theme.id}`}
-                      style={
-                        {
-                          background: theme.cardGradient,
-                          "--volume-spine": theme.shelfSpine2,
-                        } as React.CSSProperties
-                      }
-                      onClick={handleOpenVolume}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleOpenVolume();
-                        }
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      title={
-                        isGuestMode
-                          ? "Sign in or create an account to open saved journals"
-                          : "Click to switch, rename, or create a journal"
-                      }
-                    >
-                      <div
-                        className="journal-volume-ribbon"
-                        aria-hidden="true"
-                        style={{ backgroundColor: theme.ribbonColor }}
-                      />
-                      <span className="journal-volume-kicker">ACTIVE JOURNAL</span>
-                      <span className="journal-volume-title">{activeNotebook.nome}</span>
-                      <div className="journal-volume-meta">
-                        <span>{dates.updated}</span>
-                        <span className="journal-volume-switch-cue">Switch ▾</span>
-                      </div>
-                    </div>
-                  );
-                })()
-              ) : (
-                <div
-                  className="journal-volume-card is-empty-state"
-                  onClick={() => {
-                    if (isGuestMode) {
-                      playPaperSound();
-                      openGuestPrompt("notebook-manage");
-                      return;
-                    }
-                    setCadernoPromptNotice(null);
-                    setNotebookDrawerOpen(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      if (isGuestMode) {
-                        playPaperSound();
-                        openGuestPrompt("notebook-manage");
-                        return;
-                      }
-                      setCadernoPromptNotice(null);
-                      setNotebookDrawerOpen(true);
+        {/* Right Wing (Writing Mode only — subtle sticky controls & Pro Focus Mode gate) */}
+        {!isEditStudio && !isFocusModeActive && (
+          <aside
+            ref={rightColRef}
+            className="writing-right-wing"
+            aria-label="Writing mode tools"
+          >
+            <div className="writing-right-wing-stack">
+              <div className="writing-wing-group">
+                <WritingVolumeSwitcher
+                  notebooks={notebooks}
+                  activeNotebookId={activeNotebookId}
+                  isGuestMode={isGuestMode}
+                  onSelectNotebook={(nbId) => {
+                    const target = notebooks.find((n) => n.id === nbId);
+                    if (target) {
+                      void selecionarCaderno(target);
                     }
                   }}
-                  role="button"
-                  tabIndex={0}
-                  title={
-                    isGuestMode
-                      ? "Sign in or create an account to create personal journals"
-                      : "Click to create your first journal"
-                  }
-                >
-                  <div className="journal-volume-ribbon" aria-hidden="true" />
-                  <span className="journal-volume-kicker">NEW VOLUME</span>
-                  <span className="journal-volume-title">+ Create Journal</span>
-                  <div className="journal-volume-meta">
-                    <span>No active volume</span>
-                    <span className="journal-volume-switch-cue">Begin →</span>
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="journal-secondary-tool-btn journal-view-journal-rail-btn"
-                onClick={handleViewJournal3D}
-                title="Open this journal in the 3D notebook viewer"
-              >
-                <span className="journal-secondary-tool-icon" aria-hidden="true">
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-                  </svg>
-                </span>
-                <span>View Journal</span>
-              </button>
-
-              <div className="journal-tools-pair">
-                <button
-                  type="button"
-                  className="journal-secondary-tool-btn"
-                  onClick={sortearInspiracao}
-                  title="Pull an inspiring writing prompt from the archive"
-                >
-                  <span className="journal-secondary-tool-icon" aria-hidden="true">
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M12 3v3" />
-                      <path d="M12 18v3" />
-                      <path d="m4.9 4.9 2.1 2.1" />
-                      <path d="m17 17 2.1 2.1" />
-                      <path d="M3 12h3" />
-                      <path d="M18 12h3" />
-                      <path d="m4.9 19.1 2.1-2.1" />
-                      <path d="m17 7 2.1-2.1" />
-                    </svg>
-                  </span>
-                  <span>Pull Inspiration</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`journal-secondary-tool-btn ${
-                    cadernoFavoritado ? "is-liked" : ""
-                  }`}
-                  onClick={() => {
-                    playPaperSound();
-                    setLikeModalOpen(true);
+                  onCreateNewInShelf={() => {
+                    void guardJournalNavigation(() => {
+                      router.push("/my-shelf?create=1");
+                    });
                   }}
-                  title={
-                    cadernoFavoritado
-                      ? "This page is liked — click to view or update"
-                      : "Like this journal page"
-                  }
-                >
-                  <span className="journal-secondary-tool-icon" aria-hidden="true">
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill={cadernoFavoritado ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                    </svg>
-                  </span>
-                  <span>{cadernoFavoritado ? "Liked" : "Like"}</span>
-                </button>
+                />
               </div>
-            </div>
 
-            {/* Group 2: Writing & Customization Tools */}
-            <AnimatePresence mode="wait" initial={false}>
-              {!isWritingMode ? (
-                <motion.div
-                  key="journal-rail-edit-tools"
-                  className="journal-rail-group"
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={
-                    prefersReducedMotion
-                      ? { duration: 0.01 }
-                      : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
-                  }
-                >
-                  <span className="journal-rail-group-label">Writing Tools</span>
+              <div className="writing-wing-group">
+                <span className="writing-wing-label">Style &amp; Page</span>
+                <WritingStylePopover
+                  variant="wing"
+                  sheetBgId={sheetBgId}
+                  inkColorId={inkColorId}
+                  fontFamilyId={fontFamilyId}
+                  onSelectPaper={handleSelectPaperStyle}
+                  onSelectInk={handleSelectInkStyle}
+                  onSelectFont={handleSelectFontStyle}
+                />
 
-              {!modoFoco && (
-                <button
-                  type="button"
-                  className="journal-paper-ink-trigger"
-                  onClick={() => {
-                    playPaperSound();
-                    setCustomMenuOpen(true);
-                  }}
-                  aria-haspopup="dialog"
-                  aria-expanded={customMenuOpen}
-                  title="Customize sheet paper, ink color, and typography"
-                >
-                  <span className="journal-paper-ink-left">
-                    <span className="journal-paper-ink-swatches" aria-hidden="true">
-                      <span
-                        className="journal-mini-paper-chip"
-                        style={{ backgroundColor: sheetBgColor }}
-                      />
-                      <span
-                        className="journal-mini-ink-dot"
-                        style={{ backgroundColor: inkColor }}
-                      />
-                    </span>
-                    <span className="journal-paper-ink-copy">
-                      <span className="journal-paper-ink-title">Paper &amp; Ink</span>
-                      <span className="journal-paper-ink-summary">
-                        {PAPER_OPTIONS.find((p) => p.id === sheetBgId)?.name || "Ivory"} ·{" "}
-                        {FONT_OPTIONS.find((f) => f.id === fontFamilyId)?.name || "EB Garamond"}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="journal-paper-ink-chevron" aria-hidden="true">
+                <div className="writing-wing-secondary-row">
+                  <button
+                    type="button"
+                    className="writing-wing-icon-btn"
+                    onClick={handleViewJournal3D}
+                    title="Open this journal in the 3D notebook viewer"
+                    aria-label="View Journal in 3D"
+                  >
                     <svg
-                      width="15"
-                      height="15"
+                      width="14"
+                      height="14"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      <path d="m9 18 6-6-6-6" />
+                      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
                     </svg>
-                  </span>
-                </button>
-              )}
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="journal-rail-writing-custom"
-                  className="journal-rail-group"
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={
-                    prefersReducedMotion
-                      ? { duration: 0.01 }
-                      : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }
-                  }
-                >
-                  {showPersistentPromptCard && selectedPrompt && (
-                    <div className="journal-rail-group">
-                      <span className="journal-rail-group-label">Active Inspiration</span>
-                      <button
-                        type="button"
-                        className="journal-active-prompt-card"
-                        onClick={handleOpenSavedInspiration}
-                        title="Click to review, keep, or replace this writing prompt"
-                        aria-label={`Active inspiration prompt: ${selectedPrompt.prompt}. Category: ${selectedPrompt.category}. Click to review or pull another prompt.`}
-                      >
-                        <span className="journal-active-prompt-top">
-                          <span className="journal-active-prompt-cat">{selectedPrompt.category}</span>
-                          <span className="journal-active-prompt-badge">
-                            #{String(selectedPrompt.id).padStart(2, "0")}
-                          </span>
-                        </span>
-                        <p className="journal-active-prompt-text">“{selectedPrompt.prompt}”</p>
-                        <span className="journal-active-prompt-hint">Review or pull another ↻</span>
-                      </button>
-                    </div>
-                  )}
+                    <span>View 3D</span>
+                  </button>
 
-                  <span className="journal-rail-group-label">Writing Style</span>
-                  <div className="journal-writing-custom-panel" aria-label="Writing customization">
-                    <div className="journal-writing-custom-row">
-                      <span className="journal-writing-custom-title">Paper Color</span>
-                      <div className="journal-writing-swatch-list" role="group" aria-label="Paper color">
-                        {PAPER_OPTIONS.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            className={`journal-writing-swatch-btn ${
-                              sheetBgId === p.id ? "is-selected" : ""
-                            }`}
-                            style={{ backgroundColor: p.color }}
-                            title={p.name}
-                            aria-label={`Paper color: ${p.name}`}
-                            aria-pressed={sheetBgId === p.id}
-                            onClick={() => {
-                              playPaperSound();
-                              setSheetBgId(p.id);
-                              setSheetBgColor(p.color);
-                              atualizarRascunhoCaderno(undefined, undefined, undefined, {
-                                tipoPapel: p.id,
-                              });
-                            }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="journal-writing-custom-row">
-                      <span className="journal-writing-custom-title">Text Color</span>
-                      <div className="journal-writing-swatch-list" role="group" aria-label="Text color">
-                        {INK_OPTIONS.map((ink) => (
-                          <button
-                            key={ink.id}
-                            type="button"
-                            className={`journal-writing-swatch-btn ${
-                              inkColorId === ink.id ? "is-selected" : ""
-                            }`}
-                            style={{ backgroundColor: ink.color }}
-                            title={ink.name}
-                            aria-label={`Text color: ${ink.name}`}
-                            aria-pressed={inkColorId === ink.id}
-                            onClick={() => {
-                              playPaperSound();
-                              setInkColorId(ink.id);
-                              setInkColor(ink.color);
-                              atualizarRascunhoCaderno(undefined, undefined, undefined, {
-                                corTinta: ink.id,
-                              });
-                            }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="journal-writing-custom-row">
-                      <label htmlFor="writing-mode-font-select" className="journal-writing-custom-title">
-                        Font
-                      </label>
-                      <select
-                        id="writing-mode-font-select"
-                        className="journal-writing-font-select"
-                        value={fontFamilyId}
-                        onChange={(e) => {
-                          const nextFont = e.target.value;
-                          playPaperSound();
-                          setFontFamilyId(nextFont);
-                          atualizarRascunhoCaderno(undefined, undefined, undefined, {
-                            fonte: nextFont,
-                          });
-                        }}
-                      >
-                        {FONT_OPTIONS.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Group 3: Writing Actions */}
-          <div className="journal-rail-actions">
-            <span className="journal-rail-group-label">Writing Actions</span>
-
-            <button
-              type="button"
-              className="focus-mode-trigger-btn"
-              onClick={() => {
-                setModoFoco(true);
-                playPaperSound();
-              }}
-              title="Activate Focus Mode (immersive writing canvas)"
-              aria-label="Activate Focus Mode"
-            >
-              <EyeIcon className="focus-mode-eye-icon" />
-              <span>FOCUS MODE</span>
-            </button>
-
-            <div className="desk-left-save-block">
-              <button
-                type="button"
-                className="sober-save-btn"
-                onClick={salvarPagina}
-                disabled={salvando}
-                title="Save current page in your active journal"
-              >
-                <SaveIcon className="save-btn-icon" />
-                <span>{salvando ? "SAVING..." : "SAVE JOURNAL PAGE"}</span>
-              </button>
-
-              {!isGuestMode && autosaveStatus !== "idle" && (
-                <div
-                  className={`journal-autosave-status is-${autosaveStatus}`}
-                  role={autosaveStatus === "error" ? "alert" : "status"}
-                  aria-live="polite"
-                >
-                  {autosaveStatus === "saving" && (
-                    <>
-                      <span className="journal-autosave-dot" aria-hidden="true" />
-                      <span>Saving...</span>
-                    </>
-                  )}
-                  {autosaveStatus === "saved" && <span>✓ Saved</span>}
-                  {autosaveStatus === "error" && (
-                    <>
-                      <span>Unable to save —</span>
-                      <button
-                        type="button"
-                        className="journal-autosave-retry-btn"
-                        onClick={() => void flushBackendSave()}
-                      >
-                        Retry
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    className={`writing-wing-icon-btn ${cadernoFavoritado ? "is-liked" : ""}`}
+                    onClick={() => {
+                      playPaperSound();
+                      setLikeModalOpen(true);
+                    }}
+                    title={
+                      cadernoFavoritado
+                        ? "This page is liked — click to view or update"
+                        : "Like this journal page"
+                    }
+                    aria-label={cadernoFavoritado ? "Page liked" : "Like page"}
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill={cadernoFavoritado ? "currentColor" : "none"}
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                    </svg>
+                    <span>{cadernoFavoritado ? "Liked" : "Like"}</span>
+                  </button>
                 </div>
-              )}
+              </div>
+
+              <div className="writing-wing-actions">
+                <button
+                  type="button"
+                  className="focus-mode-trigger-btn writing-wing-focus-btn"
+                  onClick={() => {
+                    void handleActivateFocusMode();
+                  }}
+                  disabled={checkingFocusAccess}
+                  title={
+                    isGuestMode || !isPro
+                      ? "Focus Mode is a Pro Sender Club benefit"
+                      : "Enter distraction-free Focus Mode"
+                  }
+                  aria-label="Activate Focus Mode"
+                >
+                  <EyeIcon className="focus-mode-eye-icon" />
+                  <span>{checkingFocusAccess ? "Checking..." : "Focus Mode"}</span>
+                  {(!user || !isPro) && (
+                    <span className="writing-pro-badge" aria-label="Pro Sender Club feature">
+                      PRO
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="sober-save-btn writing-wing-save-btn"
+                  onClick={salvarPagina}
+                  disabled={salvando}
+                  title="Save current page in your active journal"
+                >
+                  <SaveIcon className="save-btn-icon" />
+                  <span>{salvando ? "SAVING..." : "SAVE PAGE"}</span>
+                </button>
+
+                {!isGuestMode && autosaveStatus !== "idle" && (
+                  <div
+                    className={`journal-autosave-status is-${autosaveStatus}`}
+                    role={autosaveStatus === "error" ? "alert" : "status"}
+                    aria-live="polite"
+                  >
+                    {autosaveStatus === "saving" && (
+                      <>
+                        <span className="journal-autosave-dot" aria-hidden="true" />
+                        <span>Saving...</span>
+                      </>
+                    )}
+                    {autosaveStatus === "saved" && <span>✓ Saved</span>}
+                    {autosaveStatus === "error" && (
+                      <>
+                        <span>Unable to save —</span>
+                        <button
+                          type="button"
+                          className="journal-autosave-retry-btn"
+                          onClick={() => void flushBackendSave()}
+                        >
+                          Retry
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </aside>
+          </aside>
         )}
       </div>
 
@@ -5364,7 +5151,7 @@ export default function JournalEditor() {
       </AnimatePresence>
 
       {/* Mobile-First Contextual Overlays (Writing Mode <= 768px only) */}
-      {isMobileViewport && !modoFoco && !isEditStudio && (
+      {isMobileViewport && !isFocusModeActive && !isEditStudio && (
         <MobileJournalOverlays
           activeOverlay={mobileActiveOverlay}
           onCloseOverlay={closeMobileOverlay}
@@ -5484,6 +5271,66 @@ export default function JournalEditor() {
         onClose={() => setGuestPromptOpen(false)}
         variant={guestPromptVariant}
       />
+
+      {/* Pro Sender Club Upgrade Modal for Premium Focus Mode */}
+      <AnimatePresence>
+        {focusUpgradeModalOpen && (
+          <motion.div
+            className="drawer-backdrop focus-upgrade-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setFocusUpgradeModalOpen(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="focus-upgrade-title"
+              className="focus-upgrade-card"
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span className="focus-upgrade-kicker">PRO SENDER CLUB EXCLUSIVE</span>
+              <h3 id="focus-upgrade-title" className="focus-upgrade-title">
+                Distraction-Free Focus Mode
+              </h3>
+              <p className="focus-upgrade-desc">
+                {isGuestMode
+                  ? "Sign in with a Pro Sender Club membership to unlock full-screen Focus Mode, an enlarged distraction-free writing canvas, and expanded notebook quotas."
+                  : "Focus Mode immerses you in an enlarged darkroom writing canvas with your active prompt by your side. Upgrade to the Pro Sender Club to unlock Focus Mode, 10 journals, 10 correspondence folders, and 30 saved letters."}
+              </p>
+
+              <div className="focus-upgrade-actions">
+                <Link
+                  href="/clube-pro"
+                  className="focus-upgrade-primary-btn"
+                  onClick={() => setFocusUpgradeModalOpen(false)}
+                >
+                  Upgrade to Pro Club
+                </Link>
+                {isGuestMode && (
+                  <Link
+                    href="/login"
+                    className="focus-upgrade-secondary-btn"
+                    onClick={() => setFocusUpgradeModalOpen(false)}
+                  >
+                    Sign In
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  className="focus-upgrade-dismiss-btn"
+                  onClick={() => setFocusUpgradeModalOpen(false)}
+                >
+                  Continue Writing
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
 
     {/* Subtle Between Letters transition veil between Edit Mode and Writing Mode */}

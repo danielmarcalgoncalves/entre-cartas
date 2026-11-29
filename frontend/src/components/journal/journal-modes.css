@@ -5,9 +5,18 @@
 
 /* 1. Desktop Workspace Grid & Natural Vertical Scrolling */
 @media (min-width: 769px) {
+  .site-wrap.site-wrap--journal-route:not(.site-wrap--journal-edit-mode) {
+    overflow-x: clip;
+  }
+
   .site-wrap--journal-route .site-main {
     width: calc(100% - clamp(28px, 3.6vw, 68px));
     max-width: 1380px;
+  }
+
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .site-main {
+    width: calc(100% - clamp(20px, 2.8vw, 52px));
+    max-width: 1640px;
   }
 }
 
@@ -208,29 +217,128 @@
   }
 }
 
-@media (max-width: 1210px) and (min-width: 980px) {
-  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .writing-desk-container {
-    grid-template-columns: minmax(0, 580px) minmax(200px, 240px);
-    max-width: 860px;
-    gap: 24px;
+/* Immersive Writing Mode Desktop Layout (>= 1200px default; responsive rules below handle < 1200px) */
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) {
+  padding: clamp(14px, 2vh, 22px) clamp(12px, 1.8vw, 24px) 76px;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-desk-container {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, auto) minmax(200px, 228px);
+  justify-content: center;
+  align-items: start;
+  gap: clamp(18px, 2.1vw, 34px);
+  max-width: 1580px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-left-wing {
+  width: 100%;
+  max-width: 240px;
+  min-width: 0;
+  justify-self: end;
+  align-self: start;
+  position: sticky;
+  top: 76px;
+  margin-top: 46px;
+  z-index: 6;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .desk-center-col.is-writing-immersive {
+  width: fit-content;
+  max-width: none;
+  min-width: 0;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .desk-center-col.is-writing-immersive .sheet-stage-wrapper {
+  padding: 0 28px;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .desk-center-col.is-writing-immersive .sheet-nav-arrow--left {
+  left: 2px;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .desk-center-col.is-writing-immersive .sheet-nav-arrow--right {
+  right: 2px;
+}
+
+.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-right-wing {
+  width: 100%;
+  max-width: 228px;
+  min-width: 0;
+  justify-self: start;
+  align-self: start;
+  position: sticky;
+  top: 76px;
+  margin-top: 46px;
+  z-index: 8;
+}
+
+@media (max-width: 1199px) and (min-width: 980px) {
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-desk-container {
+    grid-template-columns: minmax(0, auto) minmax(196px, 224px);
+    grid-template-areas:
+      "left right"
+      "center right";
+    max-width: 1120px;
+    gap: 18px 24px;
   }
 
-  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-left-col {
-    display: none;
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-left-wing {
+    grid-area: left;
+    position: static;
+    max-width: 680px;
+    width: 100%;
+    justify-self: center;
+    margin-top: 4px;
   }
 
-  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-center-col {
-    grid-column: 1;
-    order: 1;
-    margin: 0;
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .desk-center-col.is-writing-immersive {
+    grid-area: center;
+    justify-self: center;
   }
 
-  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-right-col {
-    grid-column: 2;
-    order: 2;
-    max-width: 240px;
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-right-wing {
+    grid-area: right;
     justify-self: start;
-    margin-top: 46px !important;
+    max-width: 224px;
+    margin-top: 46px;
+  }
+}
+
+@media (max-width: 979px) and (min-width: 769px) {
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-desk-container {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    max-width: 880px;
+    gap: 18px;
+  }
+
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-left-wing {
+    order: 1;
+    position: static;
+    max-width: 620px;
+    justify-self: center;
+    margin-top: 4px;
+  }
+
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .desk-center-col.is-writing-immersive {
+    order: 2;
+    justify-self: center;
+  }
+
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-right-wing {
+    order: 3;
+    position: static;
+    max-width: 620px;
+    width: 100%;
+    justify-self: center;
+    margin-top: 4px;
   }
 }
 
@@ -530,20 +638,904 @@
   color: #3e3a2f;
 }
 
-/* 7. Smooth Transitions Between Edit Mode and Writing Mode */
+/* 7. Smooth Transitions & Immersive Writing Mode Wing Components */
 .writing-desk-wrap:not(.is-mobile-journal) .desk-left-col {
   transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .desk-left-col {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
 }
 
 .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .scrapbook-layer {
   pointer-events: none !important;
   user-select: none;
+}
+
+/* Shared Wing Tokens */
+.writing-wing-label {
+  display: block;
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(207, 169, 111, 0.8);
+}
+
+[data-theme="light"] .writing-wing-label {
+  color: #7c6244;
+}
+
+.writing-right-wing :is(button, a):focus-visible,
+.writing-left-wing :is(button, a):focus-visible {
+  outline: 2px solid var(--color-pollen, #cfa96f);
+  outline-offset: 2px;
+}
+
+.writing-right-wing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.writing-wing-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 979px) and (min-width: 769px) {
+  .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal):not(.is-focus-mode) .writing-right-wing-stack {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+}
+
+/* Static Archival Inspiration Card (My Desk aesthetic, zero hover/flip/glare motion) */
+.writing-inspiration-card {
+  width: 100%;
+  box-sizing: border-box;
+  background: linear-gradient(160deg, #f8f1e2 0%, #f1e5cd 100%);
+  border: 1px solid rgba(132, 100, 66, 0.42);
+  border-radius: 14px;
+  padding: 16px 16px 14px;
+  color: #211309;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  transition: none;
+  transform: none;
+}
+
+.writing-inspiration-card.is-focus-surface {
+  background: linear-gradient(160deg, rgba(248, 241, 226, 0.96) 0%, rgba(238, 224, 198, 0.94) 100%);
+  border-color: rgba(207, 169, 111, 0.48);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+.writing-inspiration-card.is-compact {
+  padding: 11px 13px;
+  border-radius: 12px;
+  gap: 7px;
+}
+
+.writing-inspiration-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.writing-inspiration-kicker {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8c4824;
+  line-height: 1.25;
+}
+
+.writing-inspiration-number {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7c6244;
+  flex-shrink: 0;
+}
+
+.writing-inspiration-rule {
+  position: relative;
+  height: 1px;
+  width: 100%;
+  background: rgba(132, 100, 66, 0.25);
+}
+
+.writing-inspiration-dot {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+}
+
+.writing-inspiration-quote {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(1rem, 1.15vw, 1.12rem);
+  font-weight: 600;
+  line-height: 1.44;
+  color: #211309;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.writing-inspiration-card.is-compact .writing-inspiration-quote {
+  font-size: 0.98rem;
+  line-height: 1.38;
+}
+
+.writing-inspiration-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.writing-inspiration-change-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(132, 100, 66, 0.3);
+  background: rgba(255, 252, 245, 0.56);
+  color: #6a472a;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.writing-inspiration-change-btn:hover {
+  background: rgba(255, 252, 245, 0.92);
+  color: #8c4824;
+  border-color: rgba(140, 72, 36, 0.45);
+}
+
+.writing-inspiration-change-btn:focus-visible {
+  outline: 2px solid #8c4824;
+  outline-offset: 2px;
+}
+
+/* Pull Inspiration Static Trigger Card (mutually exclusive with Active Inspiration card) */
+.writing-pull-card {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  padding: 15px 15px 14px;
+  background: rgba(28, 21, 15, 0.72);
+  border: 1px solid rgba(207, 169, 111, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="light"] .writing-pull-card {
+  background: rgba(250, 244, 232, 0.9);
+  border-color: rgba(132, 100, 66, 0.34);
+}
+
+.writing-pull-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.writing-pull-eyebrow {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: rgba(207, 169, 111, 0.88);
+}
+
+[data-theme="light"] .writing-pull-eyebrow {
+  color: #8c4824;
+}
+
+.writing-pull-badge {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(236, 225, 201, 0.62);
+}
+
+[data-theme="light"] .writing-pull-badge {
+  color: #7c6244;
+}
+
+.writing-pull-copy {
+  margin: 0;
+  font-family: var(--serif, "EB Garamond", serif);
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgba(236, 225, 201, 0.78);
+}
+
+[data-theme="light"] .writing-pull-copy {
+  color: #4f4030;
+}
+
+.writing-pull-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(207, 169, 111, 0.36);
+  background: rgba(43, 33, 24, 0.92);
+  color: #f3e4c8;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+[data-theme="light"] .writing-pull-btn {
+  background: #f5ebd8;
+  border-color: rgba(132, 100, 66, 0.42);
+  color: #3e2b18;
+}
+
+.writing-pull-btn:hover {
+  border-color: #cfa96f;
+  background: rgba(66, 48, 32, 0.96);
+  color: #fff6e6;
+}
+
+[data-theme="light"] .writing-pull-btn:hover {
+  background: #ede0c5;
+  border-color: #8c4824;
+  color: #211309;
+}
+
+.writing-pull-btn:focus-visible {
+  outline: 2px solid var(--color-pollen, #cfa96f);
+  outline-offset: 2px;
+}
+
+/* Switch-Only Current Volume Control + "+" New Notebook Link */
+.writing-volume-switcher {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.writing-volume-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.writing-volume-add-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.38);
+  background: rgba(42, 32, 23, 0.85);
+  color: #e8cfa3;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+[data-theme="light"] .writing-volume-add-btn {
+  background: #f6eedb;
+  border-color: rgba(132, 100, 66, 0.42);
+  color: #6a472a;
+}
+
+.writing-volume-add-btn:hover {
+  background: rgba(173, 91, 48, 0.25);
+  border-color: #cfa96f;
+  color: #fff7e6;
+}
+
+[data-theme="light"] .writing-volume-add-btn:hover {
+  background: #ebdcc1;
+  border-color: #8c4824;
+  color: #211309;
+}
+
+.writing-volume-add-btn:focus-visible,
+.writing-volume-trigger:focus-visible {
+  outline: 2px solid var(--color-pollen, #cfa96f);
+  outline-offset: 2px;
+}
+
+.writing-volume-select-wrap {
+  position: relative;
+}
+
+.writing-volume-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  background: rgba(28, 21, 15, 0.86);
+  color: #f3e7cf;
+  font-family: var(--sans, sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+[data-theme="light"] .writing-volume-trigger {
+  background: rgba(252, 249, 242, 0.94);
+  border-color: rgba(132, 100, 66, 0.36);
+  color: #2e241a;
+}
+
+.writing-volume-trigger:hover:not(:disabled) {
+  border-color: rgba(207, 169, 111, 0.56);
+}
+
+.writing-volume-trigger:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.writing-volume-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 234, 215, 0.45);
+  flex-shrink: 0;
+}
+
+.writing-volume-trigger-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.writing-volume-chevron {
+  flex-shrink: 0;
+  opacity: 0.75;
+  transition: transform 0.16s ease;
+}
+
+.writing-volume-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.writing-volume-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: 11px;
+  background: #211811;
+  border: 1px solid rgba(207, 169, 111, 0.34);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 36;
+}
+
+[data-theme="light"] .writing-volume-menu {
+  background: #fcfaf4;
+  border-color: rgba(132, 100, 66, 0.38);
+  box-shadow: 0 12px 26px rgba(46, 36, 26, 0.14);
+}
+
+.writing-volume-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #efe3cb;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-theme="light"] .writing-volume-option {
+  color: #2e241a;
+}
+
+.writing-volume-option:hover,
+.writing-volume-option.is-active {
+  background: rgba(207, 169, 111, 0.16);
+}
+
+[data-theme="light"] .writing-volume-option:hover,
+[data-theme="light"] .writing-volume-option.is-active {
+  background: rgba(140, 72, 36, 0.11);
+}
+
+.writing-volume-option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.writing-volume-option-name {
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.writing-volume-option-meta {
+  font-family: var(--sans, sans-serif);
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+.writing-volume-check {
+  font-size: 12px;
+  color: #cfa96f;
+  font-weight: 700;
+}
+
+[data-theme="light"] .writing-volume-check {
+  color: #8c4824;
+}
+
+/* Writing Style Compact Pen Trigger + Popover */
+.writing-style-popover-wrap {
+  position: relative;
+}
+
+.writing-style-pen-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  background: rgba(28, 21, 15, 0.86);
+  color: #f3e7cf;
+  font-family: var(--sans, sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.writing-style-popover-wrap.variant--focus-topbar .writing-style-pen-btn {
+  width: auto;
+  border-radius: 9999px;
+  padding: 7px 14px;
+  background: #2b221a;
+  border: 1.5px solid rgba(207, 169, 111, 0.4);
+  color: #f4ead7;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-pen-btn {
+  background: rgba(252, 249, 242, 0.94);
+  border-color: rgba(132, 100, 66, 0.36);
+  color: #2e241a;
+}
+
+.writing-style-pen-btn:hover,
+.writing-style-pen-btn.is-open {
+  border-color: rgba(207, 169, 111, 0.62);
+}
+
+.writing-style-pen-btn:focus-visible {
+  outline: 2px solid var(--color-pollen, #cfa96f);
+  outline-offset: 2px;
+}
+
+.writing-style-pen-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cfa96f;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-pen-icon-wrap {
+  color: #8c4824;
+}
+
+.writing-style-pen-label {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.writing-style-swatch-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.writing-style-mini-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.45);
+}
+
+.writing-style-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(296px, calc(100vw - 28px));
+  padding: 13px;
+  border-radius: 12px;
+  background: #211811;
+  border: 1px solid rgba(207, 169, 111, 0.36);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  z-index: 48;
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-popover {
+  background: #fcfaf4;
+  border-color: rgba(132, 100, 66, 0.4);
+  box-shadow: 0 14px 32px rgba(46, 36, 26, 0.16);
+}
+
+.writing-style-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.writing-style-section + .writing-style-section {
+  padding-top: 11px;
+  border-top: 1px solid rgba(207, 169, 111, 0.16);
+}
+
+.writing-style-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.writing-style-section-title {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(207, 169, 111, 0.85);
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-section-title {
+  color: #8c4824;
+}
+
+.writing-style-section-value {
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  color: rgba(236, 225, 201, 0.72);
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-section-value {
+  color: #6b5944;
+}
+
+.writing-style-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.writing-style-color-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(207, 169, 111, 0.4);
+  padding: 0;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.writing-style-color-btn.is-active {
+  border-color: #cfa96f;
+  box-shadow: 0 0 0 2px rgba(207, 169, 111, 0.42);
+}
+
+.writing-style-font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.writing-style-font-btn {
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.25);
+  background: rgba(34, 26, 19, 0.85);
+  color: #f3e7cf;
+  font-size: 13.5px;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-font-btn {
+  background: #f5efe2;
+  border-color: rgba(132, 100, 66, 0.34);
+  color: #2e241a;
+}
+
+.writing-style-font-btn.is-active {
+  border-color: #cfa96f;
+  background: rgba(173, 91, 48, 0.24);
+  color: #fff6e6;
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-font-btn.is-active {
+  border-color: #8c4824;
+  background: rgba(140, 72, 36, 0.14);
+  color: #211309;
+}
+
+/* Right Wing Compact Secondary & Action Row */
+.writing-wing-secondary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.writing-wing-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(207, 169, 111, 0.24);
+  background: rgba(28, 21, 15, 0.78);
+  color: rgba(236, 225, 201, 0.88);
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+[data-theme="light"] .writing-wing-icon-btn {
+  background: rgba(250, 244, 232, 0.9);
+  border-color: rgba(132, 100, 66, 0.34);
+  color: #4f4030;
+}
+
+.writing-wing-icon-btn:hover {
+  border-color: rgba(207, 169, 111, 0.54);
+  color: #fff5e3;
+}
+
+[data-theme="light"] .writing-wing-icon-btn:hover {
+  border-color: #8c4824;
+  color: #211309;
+}
+
+.writing-wing-icon-btn.is-liked {
+  border-color: rgba(173, 91, 48, 0.56);
+  background: rgba(173, 91, 48, 0.16);
+  color: #f3d2b8;
+}
+
+[data-theme="light"] .writing-wing-icon-btn.is-liked {
+  border-color: rgba(173, 91, 48, 0.52);
+  background: rgba(173, 91, 48, 0.12);
+  color: #8c3f19;
+}
+
+.writing-wing-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.writing-wing-focus-btn {
+  border-radius: 9px !important;
+  padding: 9px 10px !important;
+}
+
+.writing-wing-save-btn {
+  width: 100%;
+  border-radius: 9px !important;
+}
+
+.writing-pro-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(207, 169, 111, 0.22);
+  border: 1px solid rgba(207, 169, 111, 0.45);
+  color: #e9cfa0;
+  font-family: var(--sans, sans-serif);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+[data-theme="light"] .writing-pro-badge {
+  background: rgba(140, 72, 36, 0.12);
+  border-color: rgba(140, 72, 36, 0.36);
+  color: #8c4824;
+}
+
+/* Mobile Compact Inspiration Strip & Hidden Desktop Wings on <= 768px */
+.writing-mobile-inspiration-strip {
+  width: 100%;
+  margin: 0 0 10px;
+}
+
+@media (max-width: 768px) {
+  .writing-desk-wrap.is-mobile-journal .writing-left-wing,
+  .writing-desk-wrap.is-mobile-journal .writing-right-wing {
+    display: none !important;
+  }
+}
+
+/* Focus Mode Pro Upgrade Modal */
+.focus-upgrade-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10010;
+  background: rgba(12, 9, 7, 0.8);
+  backdrop-filter: blur(7px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.focus-upgrade-card {
+  width: 100%;
+  max-width: 440px;
+  border-radius: 16px;
+  padding: 26px 24px 22px;
+  background: #221912;
+  border: 1px solid rgba(207, 169, 111, 0.36);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65);
+  color: #f4ead7;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-theme="light"] .focus-upgrade-card {
+  background: #fcfaf4;
+  border-color: rgba(132, 100, 66, 0.42);
+  color: #211309;
+}
+
+.focus-upgrade-kicker {
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #cfa96f;
+}
+
+[data-theme="light"] .focus-upgrade-kicker {
+  color: #8c4824;
+}
+
+.focus-upgrade-title {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 1.65rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.focus-upgrade-desc {
+  margin: 0;
+  font-family: var(--serif, "EB Garamond", serif);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: rgba(244, 234, 215, 0.82);
+}
+
+[data-theme="light"] .focus-upgrade-desc {
+  color: #4f4030;
+}
+
+.focus-upgrade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.focus-upgrade-primary-btn,
+.focus-upgrade-secondary-btn,
+.focus-upgrade-dismiss-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 9px;
+  font-family: var(--sans, sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.focus-upgrade-primary-btn {
+  background: linear-gradient(135deg, #c9a15c 0%, #a56e35 100%);
+  color: #1c1209;
+  border: 1px solid rgba(245, 224, 179, 0.45);
+}
+
+.focus-upgrade-secondary-btn {
+  background: rgba(207, 169, 111, 0.14);
+  color: #f4ead7;
+  border: 1px solid rgba(207, 169, 111, 0.32);
+}
+
+[data-theme="light"] .focus-upgrade-secondary-btn {
+  background: #f5ebd8;
+  color: #211309;
+  border-color: rgba(132, 100, 66, 0.4);
+}
+
+.focus-upgrade-dismiss-btn {
+  background: transparent;
+  color: rgba(236, 225, 201, 0.72);
+  border: 1px solid rgba(207, 169, 111, 0.2);
+  margin-left: auto;
+}
+
+[data-theme="light"] .focus-upgrade-dismiss-btn {
+  color: #6b5944;
+  border-color: rgba(132, 100, 66, 0.28);
 }
 
 .writing-desk-wrap.is-desktop-writing-mode:not(.is-mobile-journal) .writing-sheet-card.mode-caderno,

@@ -114,6 +114,12 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}, 
 
 export const api = {
   journal: {
+    checkFocusModeAccess: (): Promise<{
+      allowed: boolean;
+      feature: string;
+      plan?: string;
+      isPro?: boolean;
+    }> => apiRequest('/journal/focus-mode/access'),
     listNotebooks: () => apiRequest('/journal/notebooks'),
     upsertNotebook: (clientId: string, dados: { nome: string; corCapa: string; paginas: any[] }) =>
       apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}`, {

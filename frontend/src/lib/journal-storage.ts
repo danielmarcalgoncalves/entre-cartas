@@ -434,6 +434,60 @@ export function saveAllNotebooks(notebooks: Notebook[], source?: string) {
   dispatchJournalUpdated(source);
 }
 
+export async function createNotebookVolume(params: {
+  name: string;
+  coverColor: NotebookCoverColor;
+  userId: string | number;
+  isPro: boolean;
+  initialPages?: NotebookPage[];
+  source?: string;
+}): Promise<Notebook> {
+  const trimmedName = params.name.trim();
+  if (!trimmedName) {
+    throw new Error("Notebook name is required.");
+  }
+
+  const limit = params.isPro ? 10 : 3;
+  const userNotebooks = loadUserNotebooks(params.userId);
+  if (userNotebooks.length >= limit) {
+    const quotaErr: any = new Error(
+      params.isPro
+        ? `You have reached the Premium Plan limit of ${limit} journals (${userNotebooks.length}/${limit}).`
+        : `You have reached the Free Plan limit of ${limit} journals (${userNotebooks.length}/${limit}). Upgrade to the Pro Sender Club to create up to 10 journals.`
+    );
+    quotaErr.isLimitReached = true;
+    throw quotaErr;
+  }
+
+  const nowIso = new Date().toISOString();
+  const initialPages = Array.isArray(params.initialPages) ? params.initialPages : [];
+  const novoCaderno: Notebook = {
+    id: "caderno-" + Date.now(),
+    nome: trimmedName,
+    corCapa: params.coverColor,
+    paginas: initialPages,
+    criadoEm: nowIso,
+    atualizadoEm: nowIso,
+    ownerId: params.userId,
+  };
+
+  await api.journal.upsertNotebook(novoCaderno.id, {
+    nome: novoCaderno.nome,
+    corCapa: novoCaderno.corCapa,
+    paginas: initialPages,
+  });
+
+  const allStored = loadAllRawNotebooks();
+  saveAllNotebooks([...allStored, novoCaderno], params.source);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, novoCaderno.id);
+    } catch {}
+  }
+
+  return novoCaderno;
+}
+
 export function renameUserNotebook(
   notebookId: string,
   newName: string,

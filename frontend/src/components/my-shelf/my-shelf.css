@@ -729,6 +729,235 @@
   max-width: 52ch;
 }
 
+/* Dedicated Create New Notebook Panel */
+.cabinet-create-panel {
+  background: var(--cabinet-wood-dark);
+  border: 1px solid rgba(207, 169, 111, 0.42);
+  border-radius: 14px;
+  padding: 22px 26px;
+  margin-bottom: 22px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="light"] .cabinet-create-panel {
+  background: var(--cabinet-wood-light);
+  border-color: rgba(138, 131, 95, 0.42);
+  box-shadow: 0 12px 30px rgba(74, 70, 57, 0.12);
+}
+
+.cabinet-create-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.cabinet-create-kicker {
+  display: block;
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cabinet-brass);
+  margin-bottom: 4px;
+}
+
+[data-theme="light"] .cabinet-create-kicker {
+  color: #8c4824;
+}
+
+.cabinet-create-title {
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 4px;
+}
+
+.cabinet-create-subtitle {
+  margin: 0;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.cabinet-create-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(164, 52, 52, 0.16);
+  border: 1px solid rgba(212, 92, 92, 0.45);
+  color: #f6c4c4;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+[data-theme="light"] .cabinet-create-alert {
+  background: #f9e6e6;
+  border-color: #c87b7b;
+  color: #7d1f1f;
+}
+
+.cabinet-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cabinet-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cabinet-create-label {
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.cabinet-create-input {
+  width: 100%;
+  max-width: 520px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.32);
+  background: rgba(16, 12, 9, 0.72);
+  color: var(--text-primary);
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: 16px;
+}
+
+[data-theme="light"] .cabinet-create-input {
+  background: #fffcf5;
+  border-color: rgba(138, 131, 95, 0.42);
+  color: #2c1e12;
+}
+
+.cabinet-cover-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.cabinet-cover-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  background: rgba(24, 18, 13, 0.75);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.cabinet-cover-option.is-selected {
+  border-color: var(--cabinet-brass);
+  background: rgba(173, 91, 48, 0.18);
+  box-shadow: 0 0 0 1px rgba(207, 169, 111, 0.35);
+}
+
+[data-theme="light"] .cabinet-cover-option {
+  background: #fcf7eb;
+  border-color: rgba(138, 131, 95, 0.32);
+}
+
+[data-theme="light"] .cabinet-cover-option.is-selected {
+  border-color: #8c4824;
+  background: rgba(140, 72, 36, 0.12);
+}
+
+.cabinet-cover-swatch {
+  position: relative;
+  width: 28px;
+  height: 36px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(218, 184, 120, 0.4);
+  overflow: hidden;
+}
+
+.cabinet-cover-ribbon {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  width: 5px;
+  height: 18px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+
+.cabinet-cover-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+}
+
+.cabinet-cover-copy small {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.cabinet-create-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid rgba(207, 169, 111, 0.16);
+}
+
+.cabinet-create-quota {
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cabinet-create-success {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: rgba(44, 66, 48, 0.24);
+  border: 1px solid rgba(154, 188, 144, 0.42);
+}
+
+[data-theme="light"] .cabinet-create-success {
+  background: #edf4ea;
+  border-color: rgba(74, 112, 68, 0.35);
+}
+
+.cabinet-create-success-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13.5px;
+}
+
+.cabinet-create-success-copy span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* --------------------------------------------------------------------------
    5. RESPONSIVE & REDUCED MOTION
    -------------------------------------------------------------------------- */

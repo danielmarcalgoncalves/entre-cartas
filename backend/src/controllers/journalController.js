@@ -439,10 +439,55 @@ async function getJournalMedia(req, res) {
   }
 }
 
+// =========================================================================
+// 6. FOCUS MODE ENTITLEMENT CHECK (GET /api/journal/focus-mode/access)
+// =========================================================================
+async function checkFocusModeAccess(req, res) {
+  try {
+    const usuarioId = req.usuarioId;
+    if (!usuarioId) {
+      return res.status(401).json({
+        allowed: false,
+        code: 'AUTH_REQUIRED',
+        feature: 'focus_mode',
+        error: 'Sign in with a Pro Sender Club account to use Focus Mode.',
+        upgradeDestination: '/clube-pro',
+      });
+    }
+
+    const entitlement = await evaluateUserEntitlement(pool, usuarioId);
+    if (!entitlement || !entitlement.isPro) {
+      return res.status(403).json({
+        allowed: false,
+        code: 'PREMIUM_REQUIRED',
+        feature: 'focus_mode',
+        error: 'Focus Mode is an exclusive benefit of the Pro Sender Club.',
+        upgradeAvailable: true,
+        upgradeDestination: '/clube-pro',
+        plan: entitlement?.plan || 'Free',
+      });
+    }
+
+    return res.json({
+      allowed: true,
+      feature: 'focus_mode',
+      plan: entitlement.plan,
+      isPro: true,
+    });
+  } catch (err) {
+    console.error('[journalController] checkFocusModeAccess error:', err.message);
+    return res.status(500).json({
+      allowed: false,
+      error: 'Unable to verify Focus Mode access right now.',
+    });
+  }
+}
+
 module.exports = {
   listNotebooks,
   upsertNotebook,
   deleteNotebook,
   uploadJournalPhoto,
   getJournalMedia,
+  checkFocusModeAccess,
 };

@@ -36,6 +36,7 @@ router.all(['/folders', '/folders/*'], (_req, res) => {
 
 router.use(authMiddleware);
 
+router.get('/focus-mode/access', journalController.checkFocusModeAccess);
 router.get('/notebooks', journalController.listNotebooks);
 router.put('/notebooks/:clientId', journalController.upsertNotebook);
 router.delete('/notebooks/:clientId', journalController.deleteNotebook);
