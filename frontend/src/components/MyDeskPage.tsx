@@ -9,7 +9,8 @@ import { api } from "@/services/api";
 import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
 import AvatarPickerModal, { type DefaultAvatarItem } from "@/components/my-desk/AvatarPickerModal";
 import DailyPromptCard from "@/components/my-desk/DailyPromptCard";
-import JournalCoverSurface from "@/components/cover/JournalCoverSurface";
+import QuickNotesPad from "@/components/my-desk/QuickNotesPad";
+import DeskJournalObject from "@/components/journal/DeskJournalObject";
 import {
   createBlankCoverDesign,
   normalizeCoverDesign,
@@ -72,8 +73,7 @@ export default function MyDeskPage() {
   const polaroidWrapperRef = useRef<HTMLDivElement>(null);
   const polaroidShadowRef = useRef<HTMLDivElement>(null);
   const journalObjectRef = useRef<HTMLAnchorElement>(null);
-  const journalVisualRef = useRef<HTMLDivElement>(null);
-  const journalShadowRef = useRef<HTMLDivElement>(null);
+  const [isJournalFocused, setIsJournalFocused] = useState(false);
   const dailyPromptColRef = useRef<HTMLElement>(null);
   const bioTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -253,17 +253,6 @@ export default function MyDeskPage() {
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const ctx = gsap.context(() => {
-      if (journalVisualRef.current) {
-        gsap.set(journalVisualRef.current, { rotation: -1.8, transformOrigin: "50% 50%" });
-      }
-      if (journalShadowRef.current) {
-        gsap.set(journalShadowRef.current, {
-          rotation: -1.8,
-          x: 8,
-          y: 14,
-          transformOrigin: "50% 50%",
-        });
-      }
       if (polaroidWrapperRef.current) {
         gsap.set(polaroidWrapperRef.current, {
           rotation: -2.4,
@@ -309,62 +298,6 @@ export default function MyDeskPage() {
 
     return () => ctx.revert();
   }, [loading]);
-
-  // ==========================================================================
-  // GSAP Physical Hover Handlers: Central Heirloom Leather Notebook
-  // ==========================================================================
-  const handleJournalMouseEnter = () => {
-    if (!journalVisualRef.current || !journalShadowRef.current) return;
-    gsap.killTweensOf([journalVisualRef.current, journalShadowRef.current]);
-
-    gsap.to(journalVisualRef.current, {
-      y: -14,
-      scale: 1.032,
-      rotation: -0.4,
-      rotationY: -6,
-      rotationX: 3.5,
-      transformPerspective: 1100,
-      duration: 0.38,
-      ease: "power2.out",
-    });
-
-    gsap.to(journalShadowRef.current, {
-      x: 16,
-      y: 26,
-      scale: 1.06,
-      rotation: -0.4,
-      opacity: 0.9,
-      filter: "blur(22px)",
-      duration: 0.38,
-      ease: "power2.out",
-    });
-  };
-
-  const handleJournalMouseLeave = () => {
-    if (!journalVisualRef.current || !journalShadowRef.current) return;
-    gsap.killTweensOf([journalVisualRef.current, journalShadowRef.current]);
-
-    gsap.to(journalVisualRef.current, {
-      y: 0,
-      scale: 1,
-      rotation: -1.8,
-      rotationY: 0,
-      rotationX: 0,
-      duration: 0.44,
-      ease: "power2.out",
-    });
-
-    gsap.to(journalShadowRef.current, {
-      x: 8,
-      y: 14,
-      scale: 1,
-      rotation: -1.8,
-      opacity: 0.82,
-      filter: "blur(16px)",
-      duration: 0.44,
-      ease: "power2.out",
-    });
-  };
 
   // ==========================================================================
   // GSAP Physical Hover Handlers: Polaroid Portrait
@@ -1047,7 +980,7 @@ export default function MyDeskPage() {
 
         {/* ================================================================
             ZONE 2 (CENTER): HEIRLOOM LEATHER JOURNAL -> /journal & /cover-editor
-            Uses the shared JournalCoverSurface renderer matching Journal3D 1:1
+            Uses the shared DeskJournalObject & JournalCoverSurface renderer matching Journal3D 1:1
             ================================================================ */}
         <div className="desk-journal-column">
           <Link
@@ -1055,40 +988,18 @@ export default function MyDeskPage() {
             href="/journal"
             className="desk-journal-object"
             aria-label={`Open Journal "${notebookTitle}" — ${notebookPageCount} written pages`}
-            onMouseEnter={handleJournalMouseEnter}
-            onMouseLeave={handleJournalMouseLeave}
-            onFocus={handleJournalMouseEnter}
-            onBlur={handleJournalMouseLeave}
+            onFocus={() => setIsJournalFocused(true)}
+            onBlur={() => setIsJournalFocused(false)}
           >
-            <div ref={journalShadowRef} className="desk-journal-shadow" aria-hidden="true" />
-            <div
-              ref={journalVisualRef}
-              className={`desk-journal-visual desk-heirloom-book desk-heirloom-book--${notebookColorId}`}
-            >
-              {/* 1. Back Hardcover Board & Cream Deckled Paper Edges */}
-              <span className="desk-book__backboard" aria-hidden="true" />
-              <span className="desk-book__pages-right" aria-hidden="true" />
-              <span className="desk-book__pages-bottom" aria-hidden="true" />
-
-              {/* 2. Silk Bookmark Ribbon */}
-              <span className="desk-book__silk-ribbon" aria-hidden="true" />
-
-              {/* 3. Shared Pure-CSS Cover Surface (blank or user-customized) */}
-              <div className="desk-book__leather-cover">
-                <JournalCoverSurface
-                  coverDesign={activeCoverDesign}
-                  fallbackColorId={notebookColorId}
-                  readonly
-                />
-
-                {/* Right Fore-Edge Antique Brass Clasp */}
-                <span className="desk-book__brass-clasp" aria-hidden="true">
-                  <span className="desk-book__clasp-rivet" />
-                  <span className="desk-book__clasp-lock" />
-                  <span className="desk-book__clasp-rivet" />
-                </span>
-              </div>
-            </div>
+            <DeskJournalObject
+              coverDesign={activeCoverDesign}
+              coverColorId={notebookColorId}
+              restRotationDeg={-1.8}
+              parentRotationDeg={0}
+              variant="desk"
+              animateShadowBlur
+              isExternalHover={isJournalFocused}
+            />
           </Link>
 
           <div className="desk-journal-actions">
@@ -1138,6 +1049,11 @@ export default function MyDeskPage() {
         </section>
 
       </div>
+
+      {/* ====================================================================
+          FLOATING QUICK NOTES NOTEPAD (BOTTOM-LEFT DESK EDGE)
+          ==================================================================== */}
+      <QuickNotesPad userId={user?.id ?? null} />
 
       {/* ====================================================================
           VINTAGE FEEDBACK TOAST

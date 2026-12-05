@@ -9,6 +9,10 @@ import {
   normalizeCoverDesign,
   type NotebookCoverDesign,
 } from "@/lib/cover-design";
+import {
+  removeJournalFromStoredCollectionLayout,
+  type JournalCollectionLayout,
+} from "@/lib/collection-layout";
 import { getAllPrompts, getPromptById } from "@/lib/prompts";
 
 export const JOURNAL_UPDATED_EVENT = "entre-cartas:journal-updated";
@@ -95,7 +99,9 @@ export interface Notebook {
   nome: string;
   corCapa: string;
   paginas: NotebookPage[];
+  pageCount?: number;
   capa?: NotebookCoverDesign | null;
+  collectionLayout?: JournalCollectionLayout | null;
   criadoEm?: string;
   atualizadoEm?: string;
   ownerId?: number | string;
@@ -542,6 +548,7 @@ export function deleteUserNotebook(
   const all = loadAllRawNotebooks();
   const matchesOwner = (nb: Notebook) =>
     userId == null || nb.ownerId == null || String(nb.ownerId) === String(userId);
+  const removedTarget = all.find((nb) => nb.id === notebookId && matchesOwner(nb));
   const remaining = all.filter((nb) => !(nb.id === notebookId && matchesOwner(nb)));
   try {
     const activeId = window.localStorage.getItem(ACTIVE_NOTEBOOK_ID_KEY);
@@ -550,9 +557,108 @@ export function deleteUserNotebook(
       window.localStorage.removeItem(ACTIVE_NOTEBOOK_PAGE_KEY);
     }
   } catch {}
+  const effectiveUserId = userId ?? removedTarget?.ownerId;
+  if (effectiveUserId != null) {
+    removeJournalFromStoredCollectionLayout(effectiveUserId, notebookId);
+  }
   saveAllNotebooks(remaining);
   api.journal.deleteNotebook(notebookId).catch(() => {});
   return remaining;
+}
+
+export async function renameUserNotebookAsync(
+  notebookId: string,
+  newName: string,
+  userId?: number | string | null
+): Promise<Notebook[]> {
+  const trimmed = newName.trim().slice(0, 120);
+  if (!trimmed) {
+    throw new Error("Notebook name is required.");
+  }
+
+  const res: any = await api.journal.renameNotebookTitle(notebookId, trimmed);
+  const resolvedName = String(res?.nome || trimmed);
+  const nowIso = res?.atualizadoEm || new Date().toISOString();
+
+  const all = loadAllRawNotebooks();
+  const matchesOwner = (nb: Notebook) =>
+    userId == null || nb.ownerId == null || String(nb.ownerId) === String(userId);
+  const updated = all.map((nb) =>
+    nb.id === notebookId && matchesOwner(nb)
+      ? { ...nb, nome: resolvedName, atualizadoEm: nowIso }
+      : nb
+  );
+  saveAllNotebooks(updated, "shelf-rename");
+  return updated;
+}
+
+export async function deleteUserNotebookAsync(
+  notebookId: string,
+  userId?: number | string | null
+): Promise<Notebook[]> {
+  await api.journal.deleteNotebook(notebookId);
+  const all = loadAllRawNotebooks();
+  const matchesOwner = (nb: Notebook) =>
+    userId == null || nb.ownerId == null || String(nb.ownerId) === String(userId);
+  const removedTarget = all.find((nb) => nb.id === notebookId && matchesOwner(nb));
+  const remaining = all.filter((nb) => !(nb.id === notebookId && matchesOwner(nb)));
+  try {
+    const activeId = window.localStorage.getItem(ACTIVE_NOTEBOOK_ID_KEY);
+    if (activeId === notebookId) {
+      window.localStorage.removeItem(ACTIVE_NOTEBOOK_ID_KEY);
+      window.localStorage.removeItem(ACTIVE_NOTEBOOK_PAGE_KEY);
+    }
+  } catch {}
+  const effectiveUserId = userId ?? removedTarget?.ownerId;
+  if (effectiveUserId != null) {
+    removeJournalFromStoredCollectionLayout(effectiveUserId, notebookId);
+  }
+  saveAllNotebooks(remaining, "shelf-delete");
+  return remaining;
+}
+
+export function mergeShelfSummariesIntoLocalNotebooks(
+  summaries: any[],
+  userId: number | string
+): Notebook[] {
+  if (typeof window === "undefined" || !userId || !Array.isArray(summaries)) {
+    return loadUserNotebooks(userId);
+  }
+  const all = loadAllRawNotebooks();
+  const existingUserMap = new Map<string, Notebook>();
+  const otherUsers: Notebook[] = [];
+
+  for (const nb of all) {
+    if (nb.ownerId != null && String(nb.ownerId) === String(userId)) {
+      existingUserMap.set(nb.id, nb);
+    } else {
+      otherUsers.push(nb);
+    }
+  }
+
+  const mergedUserNotebooks: Notebook[] = summaries.map((sum: any) => {
+    const prev = existingUserMap.get(sum.id);
+    return {
+      id: sum.id,
+      nome: sum.nome,
+      corCapa: sum.corCapa || prev?.corCapa || "marrom",
+      paginas: Array.isArray(prev?.paginas) ? prev.paginas : [],
+      pageCount:
+        typeof sum.pageCount === "number"
+          ? sum.pageCount
+          : Array.isArray(prev?.paginas)
+          ? prev.paginas.length
+          : 0,
+      capa: sum.capa ? normalizeCoverDesign(sum.capa, sum.corCapa) : null,
+      collectionLayout: sum.collectionLayout ?? prev?.collectionLayout ?? null,
+      criadoEm: sum.criadoEm || prev?.criadoEm,
+      atualizadoEm: sum.atualizadoEm || prev?.atualizadoEm,
+      ownerId: userId,
+    };
+  });
+
+  saveAllNotebooks([...otherUsers, ...mergedUserNotebooks], "shelf-sync");
+  return mergedUserNotebooks;
 }
 
 export function saveNotebookCoverLocally(
@@ -678,6 +784,7 @@ export async function hydrateUserDataFromBackend(userId: number | string): Promi
       const remoteNbs: Notebook[] = nbRes.notebooks.map((nb: any) => ({
         ...nb,
         capa: nb.capa ? normalizeCoverDesign(nb.capa, nb.corCapa) : null,
+        collectionLayout: nb.collectionLayout ?? null,
         ownerId: userId,
       }));
       saveAllNotebooks(remoteNbs, "backend-sync");

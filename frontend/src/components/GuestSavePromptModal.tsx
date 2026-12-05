@@ -33,10 +33,10 @@ const PROMPT_COPY: Record<
     secondaryLabel: "Continue exploring",
   },
   shelf: {
-    kicker: "PERSONAL ARCHIVE · ACCOUNT REQUIRED",
+    kicker: "PERSONAL COLLECTION · ACCOUNT REQUIRED",
     heading: "Your memories need a home.",
     description:
-      "Create an account to keep your journals organized in your personal shelf, and access them whenever you return.",
+      "Create an account to keep your journals organized in your personal collection, and access them whenever you return.",
     primaryLabel: "Create account",
     secondaryLabel: "Go back",
   },

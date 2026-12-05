@@ -14,6 +14,8 @@ const listsRoutes = require('./src/routes/listsRoutes');
 const profileRoutes = require('./src/routes/profileRoutes');
 const stripeRoutes = require('./src/routes/stripeRoutes');
 const journalRoutes = require('./src/routes/journalRoutes');
+const stickerRoutes = require('./src/routes/stickerRoutes');
+const quickNotesRoutes = require('./src/routes/quickNotesRoutes');
 
 let cookieParser;
 try {
@@ -79,6 +81,8 @@ app.use('/api/comments', commentsRoutes);
 app.use('/api/lists', listsRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/journal', journalRoutes);
+app.use('/api/stickers', stickerRoutes);
+app.use('/api/quick-notes', quickNotesRoutes);
 
 // Rotas administrativas protegidas (acesso exclusivo para danielpgmarcal@gmail.com)
 const adminController = require('./src/controllers/adminController');

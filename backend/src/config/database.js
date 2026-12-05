@@ -168,6 +168,25 @@ async function initDb(retries = 15, delay = 2000) {
         'ALTER TABLE cadernos ADD COLUMN capa_json LONGTEXT DEFAULT NULL AFTER paginas_json'
       );
     } catch (e) {}
+    try {
+      await connection.query(
+        'ALTER TABLE cadernos ADD COLUMN collection_layout_json TEXT DEFAULT NULL AFTER capa_json'
+      );
+    } catch (e) {}
+
+    // 6. Personal Quick Notes (one persistent single-page notepad per authenticated user)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS user_quick_notes (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        usuario_id INT NOT NULL,
+        content LONGTEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_user_quick_notes_usuario (usuario_id),
+        CONSTRAINT fk_user_quick_notes_usuario
+          FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
 
     // ========================================================
     // TABELAS STRIPE (Plano Pro & Assinaturas)

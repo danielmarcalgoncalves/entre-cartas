@@ -192,6 +192,14 @@ const uploadRateLimiter = createRateLimiter({
   message: 'Too many image uploads in a short period. Please wait a few minutes and try again.'
 });
 
+// 9. Quick Notes autosave & clear rate limiter
+const quickNotesRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  bucket: 'quick-notes:write',
+  message: 'Too many quick note saves in a short period. Please wait a moment and try again.'
+});
+
 function sanitizeComment(req, res, next) {
   let { texto } = req.body;
 
@@ -357,6 +365,7 @@ module.exports = {
   forgotPasswordLimiter,
   resetValidateLimiter,
   uploadRateLimiter,
+  quickNotesRateLimiter,
   sanitizeComment,
   validateRegistrationInput,
   securityHeaders,

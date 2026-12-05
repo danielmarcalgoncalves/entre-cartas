@@ -854,7 +854,7 @@ export function JournalColophonPage({
               className="nb-colophon-btn"
               onClick={onBackToShelf}
             >
-              <span>Back to My Shelf ↗</span>
+              <span>Back to My Collection ↗</span>
             </button>
           )}
         </div>

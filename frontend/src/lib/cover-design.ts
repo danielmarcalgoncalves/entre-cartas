@@ -177,6 +177,7 @@ export function isSafeCoverImageUrl(value?: string): boolean {
   const trimmed = value.trim();
   if (!trimmed || isDisallowedCoverImageUri(trimmed)) return false;
   if (trimmed.startsWith("/api/journal/media/")) return true;
+  if (trimmed.startsWith("/api/stickers/")) return true;
   if (trimmed.startsWith("/images/")) return true;
   if (trimmed.startsWith("blob:")) return true;
   if (trimmed.startsWith("https://")) return true;

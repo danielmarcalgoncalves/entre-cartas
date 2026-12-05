@@ -1,0 +1,270 @@
+/* ============================================================================
+   SHARED HEIRLOOM LEATHER JOURNAL OBJECT
+   Extracted from My Desk so My Desk and My Collection render the identical
+   physical leather notebook, deckled paper edges, silk bookmark ribbon,
+   brass clasp, and cast shadow without duplicating rendering logic.
+   ============================================================================ */
+
+.desk-journal-object-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: 1100px;
+}
+
+/* Physical cast shadow resting strictly underneath/behind the notebook on the wood */
+.desk-journal-shadow {
+  position: absolute;
+  inset: 4% 2% -4% 4%;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(5, 2, 0, 0.78) 0%,
+    rgba(5, 2, 0, 0.56) 65%,
+    rgba(5, 2, 0, 0) 100%
+  );
+  filter: blur(16px);
+  border-radius: 12px;
+  z-index: 0;
+  pointer-events: none;
+  transform: translate(8px, 14px);
+  will-change: transform, filter, opacity;
+}
+
+/* Lightweight GPU-only shadow treatment when many journals sit in My Collection */
+.desk-journal-object-stage.is-collection-mode .desk-journal-shadow {
+  filter: blur(12px);
+  will-change: auto;
+}
+
+.desk-journal-object-stage.is-collection-mode.is-book-hovered .desk-journal-shadow,
+.desk-journal-object-stage.is-collection-mode.is-focused .desk-journal-shadow {
+  will-change: transform, opacity;
+}
+
+.desk-journal-object-stage.is-collection-mode.is-focused .desk-journal-shadow {
+  filter: blur(22px);
+}
+
+.desk-journal-visual {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  transform-style: flat;
+  will-change: transform;
+}
+
+.desk-journal-object-stage.is-collection-mode .desk-journal-visual {
+  will-change: auto;
+}
+
+.desk-journal-object-stage.is-collection-mode.is-book-hovered .desk-journal-visual,
+.desk-journal-object-stage.is-collection-mode.is-focused .desk-journal-visual {
+  will-change: transform;
+}
+
+/* 1. Back Hardcover Board & Cream Deckled Paper Stack Fore-Edges */
+.desk-book__backboard {
+  position: absolute;
+  inset: 2px -8px -7px 3px;
+  z-index: 1;
+  border-radius: 4px 11px 11px 4px;
+  background: linear-gradient(145deg, #3c1e0a 0%, #281205 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(218, 179, 112, 0.38),
+    0 6px 16px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.desk-book__pages-right {
+  position: absolute;
+  top: 7px;
+  bottom: 4px;
+  right: -5px;
+  width: 11px;
+  z-index: 1;
+  border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #f4ecdc 0px,
+    #f4ecdc 1.5px,
+    #d2c2a8 1.5px,
+    #d2c2a8 2.6px
+  );
+  box-shadow:
+    inset 2px 0 4px rgba(45, 26, 10, 0.35),
+    1px 0 2px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.desk-book__pages-bottom {
+  position: absolute;
+  left: 10px;
+  right: -3px;
+  bottom: -4px;
+  height: 9px;
+  z-index: 1;
+  border-radius: 0 0 4px 2px;
+  background: repeating-linear-gradient(
+    0deg,
+    #efe5d2 0px,
+    #efe5d2 1.5px,
+    #cbbba0 1.5px,
+    #cbbba0 2.6px
+  );
+  box-shadow: inset 0 2px 4px rgba(45, 26, 10, 0.38);
+  pointer-events: none;
+}
+
+/* 2. Silk Bookmark Ribbon Tail */
+.desk-book__silk-ribbon {
+  position: absolute;
+  bottom: -22px;
+  left: 28%;
+  width: 16px;
+  height: 28px;
+  background: linear-gradient(180deg, #7c1f28 0%, #9e2b36 55%, #68171f 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  filter: drop-shadow(0 5px 6px rgba(10, 3, 1, 0.65));
+  z-index: 1;
+  transition: transform 0.35s ease;
+  pointer-events: none;
+}
+
+.desk-journal-object:hover .desk-book__silk-ribbon,
+.desk-journal-object-stage.is-book-hovered .desk-book__silk-ribbon {
+  transform: translateY(3px) rotate(-3deg);
+}
+
+/* 3. Main Hand-Tooled Leather Cover */
+.desk-book__leather-cover {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px 10px 10px 4px;
+  border: 1px solid rgba(116, 70, 32, 0.88);
+  background:
+    radial-gradient(
+      ellipse 82% 74% at 54% 40%,
+      rgba(108, 60, 24, 0.46) 0%,
+      rgba(66, 34, 11, 0.18) 56%,
+      rgba(28, 13, 4, 0.62) 100%
+    ),
+    linear-gradient(138deg, #542c10 0%, #42220b 48%, #2b1405 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(244, 210, 152, 0.28),
+    inset -3px -3px 8px rgba(16, 7, 2, 0.72),
+    2px 4px 12px rgba(14, 6, 1, 0.55);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Support for Botanical Green, Noble Wine & Obsidian Black themes */
+.desk-heirloom-book--verde .desk-book__leather-cover {
+  border-color: rgba(62, 104, 74, 0.82);
+  background:
+    radial-gradient(
+      ellipse 82% 74% at 54% 40%,
+      rgba(42, 86, 56, 0.44) 0%,
+      rgba(22, 51, 33, 0.2) 56%,
+      rgba(9, 24, 15, 0.65) 100%
+    ),
+    linear-gradient(138deg, #1f442d 0%, #163321 50%, #0d2014 100%);
+}
+.desk-heirloom-book--verde .desk-book__backboard {
+  background: linear-gradient(145deg, #1b3d28 0%, #0d2014 100%);
+}
+.desk-heirloom-book--verde .desk-book__silk-ribbon {
+  background: linear-gradient(180deg, #7a946b 0%, #688059 55%, #526646 100%);
+}
+
+.desk-heirloom-book--vinho .desk-book__leather-cover {
+  border-color: rgba(118, 46, 58, 0.85);
+  background:
+    radial-gradient(
+      ellipse 82% 74% at 54% 40%,
+      rgba(92, 28, 40, 0.45) 0%,
+      rgba(58, 15, 24, 0.2) 56%,
+      rgba(24, 5, 9, 0.65) 100%
+    ),
+    linear-gradient(138deg, #4d1521 0%, #3a0f18 50%, #22080d 100%);
+}
+.desk-heirloom-book--vinho .desk-book__backboard {
+  background: linear-gradient(145deg, #43121c 0%, #22070d 100%);
+}
+.desk-heirloom-book--vinho .desk-book__silk-ribbon {
+  background: linear-gradient(180deg, #8c2232 0%, #761a29 55%, #5d121f 100%);
+}
+
+.desk-heirloom-book--preto .desk-book__leather-cover {
+  border-color: rgba(54, 54, 54, 0.88);
+  background:
+    radial-gradient(
+      ellipse 82% 74% at 54% 40%,
+      rgba(54, 54, 54, 0.42) 0%,
+      rgba(24, 24, 24, 0.18) 56%,
+      rgba(8, 8, 8, 0.72) 100%
+    ),
+    linear-gradient(138deg, #272727 0%, #181818 50%, #0c0c0c 100%);
+}
+.desk-heirloom-book--preto .desk-book__backboard {
+  background: linear-gradient(145deg, #212121 0%, #0a0a0a 100%);
+}
+.desk-heirloom-book--preto .desk-book__silk-ribbon {
+  background: linear-gradient(180deg, #444444 0%, #333333 55%, #222222 100%);
+}
+
+/* Right Fore-Edge Antique Brass Clasp */
+.desk-book__brass-clasp {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 14px;
+  height: 48px;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(
+    180deg,
+    #9e7332 0%,
+    #e2bd78 32%,
+    #b68940 52%,
+    #dfba74 74%,
+    #78531e 100%
+  );
+  border: 1px solid rgba(58, 34, 8, 0.85);
+  border-right: none;
+  box-shadow:
+    -2px 2px 6px rgba(10, 4, 0, 0.65),
+    inset 1px 1px 1px rgba(255, 240, 205, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.desk-book__clasp-rivet {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #4e300d;
+  box-shadow: 0 1px 0 rgba(255, 232, 185, 0.5);
+}
+
+.desk-book__clasp-lock {
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(62, 36, 10, 0.72);
+  border: 1px solid rgba(250, 224, 174, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-book__silk-ribbon {
+    transition: none;
+  }
+}

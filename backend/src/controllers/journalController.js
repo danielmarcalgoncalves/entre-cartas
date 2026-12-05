@@ -15,6 +15,7 @@ const {
   uploadJournalMedia,
   getJournalMediaStream,
   deleteJournalMedia,
+  listUserJournalMedia,
 } = require('../services/minioClient');
 
 const MAX_CONCURRENT_JOURNAL_UPLOADS = 4;
@@ -53,6 +54,7 @@ function isSafeCoverImageUrlForUser(url, usuarioId) {
   if (trimmed.startsWith('/api/journal/media/')) {
     return trimmed.startsWith(`/api/journal/media/${Number(usuarioId)}/`);
   }
+  if (trimmed.startsWith('/api/stickers/')) return true;
   if (trimmed.startsWith('/images/')) return true;
   if (trimmed.startsWith('https://')) return true;
   return false;
@@ -66,6 +68,79 @@ function parseJsonSafe(raw, fallback) {
   } catch {
     return fallback;
   }
+}
+
+const MAX_PORTRAIT_ROTATION_DEG = 16;
+
+function isFiniteNumber(val) {
+  return typeof val === 'number' && Number.isFinite(val);
+}
+
+function hashSeedToUnit(seed) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return ((hash >>> 0) % 10000) / 10000;
+}
+
+function normalizePortraitRotation(rawRotation, clientId = '') {
+  const bounded = clampNumber(rawRotation, -180, 180, 0);
+  if (Math.abs(bounded) <= MAX_PORTRAIT_ROTATION_DEG) {
+    return Math.round(bounded * 100) / 100;
+  }
+  const sign = bounded >= 0 ? 1 : -1;
+  const unit = hashSeedToUnit(`${String(clientId || '')}:${Math.round(bounded)}`);
+  return Math.round(sign * (5.5 + unit * 10) * 100) / 100;
+}
+
+function validateAndNormalizeCollectionLayout(rawLayout, clientId = '') {
+  if (rawLayout === null) {
+    return { ok: true, value: null };
+  }
+  if (!rawLayout || typeof rawLayout !== 'object' || Array.isArray(rawLayout)) {
+    return { ok: false, status: 400, error: 'Collection layout must be a JSON object.' };
+  }
+
+  if (
+    !isFiniteNumber(rawLayout.x) ||
+    !isFiniteNumber(rawLayout.y) ||
+    !isFiniteNumber(rawLayout.rotation) ||
+    !isFiniteNumber(rawLayout.scale) ||
+    !isFiniteNumber(rawLayout.zIndex)
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Collection layout coordinates (x, y, rotation, scale, zIndex) must be finite numbers.',
+    };
+  }
+
+  const resolvedId =
+    typeof rawLayout.journalId === 'string' && rawLayout.journalId.trim()
+      ? rawLayout.journalId.trim().slice(0, 120)
+      : String(clientId || '').trim().slice(0, 120);
+
+  const x = Math.round(clampNumber(rawLayout.x, 0.04, 0.96, 0.5) * 10000) / 10000;
+  const y = Math.round(clampNumber(rawLayout.y, 0.04, 25, 0.5) * 10000) / 10000;
+  const rotation = normalizePortraitRotation(rawLayout.rotation, resolvedId);
+  const scale = Math.round(clampNumber(rawLayout.scale, 0.85, 1.15, 1) * 1000) / 1000;
+  const zIndex = Math.round(clampNumber(rawLayout.zIndex, 1, 500, 1));
+  const orientation = 'vertical';
+
+  return {
+    ok: true,
+    value: {
+      ...(resolvedId ? { journalId: resolvedId } : {}),
+      x,
+      y,
+      rotation,
+      orientation,
+      scale,
+      zIndex,
+    },
+  };
 }
 
 function extractCoverObjectKeys(capa, usuarioId) {
@@ -147,6 +222,7 @@ function validateAndNormalizeCoverPayload(rawCapa, fallbackCorCapa, usuarioId) {
       if (
         objectKey &&
         !objectKey.startsWith('curated:') &&
+        !objectKey.startsWith('sticker:') &&
         !objectKey.startsWith(userMediaPrefix)
       ) {
         return {
@@ -319,8 +395,57 @@ async function cleanupUnusedJournalMedia(usuarioId, candidateKeys) {
 async function listNotebooks(req, res) {
   try {
     const usuarioId = req.usuarioId;
+    const isShelfView = String(req.query?.view || '').toLowerCase() === 'shelf';
+
+    if (isShelfView) {
+      const [rows] = await pool.query(
+        `SELECT id, client_id, nome, cor_capa, capa_json, collection_layout_json,
+                JSON_LENGTH(IF(JSON_VALID(paginas_json), paginas_json, '[]')) AS page_count,
+                criado_em, atualizado_em
+         FROM cadernos
+         WHERE usuario_id = ?
+         ORDER BY criado_em ASC`,
+        [usuarioId]
+      );
+
+      const notebooks = rows.map((r) => {
+        const parsedCoverRaw = parseJsonSafe(r.capa_json, null);
+        let capa = null;
+        if (parsedCoverRaw) {
+          const checked = validateAndNormalizeCoverPayload(parsedCoverRaw, r.cor_capa || 'marrom', usuarioId);
+          if (checked.ok) {
+            capa = checked.value;
+          }
+        }
+
+        const parsedLayoutRaw = parseJsonSafe(r.collection_layout_json, null);
+        let collectionLayout = null;
+        if (parsedLayoutRaw) {
+          const checkedLayout = validateAndNormalizeCollectionLayout(parsedLayoutRaw, r.client_id);
+          if (checkedLayout.ok) {
+            collectionLayout = checkedLayout.value;
+          }
+        }
+
+        return {
+          id: r.client_id,
+          remote_db_id: r.id,
+          nome: r.nome,
+          corCapa: r.cor_capa || 'marrom',
+          capa,
+          collectionLayout,
+          pageCount: Math.max(0, Number(r.page_count) || 0),
+          criadoEm: r.criado_em ? new Date(r.criado_em).toISOString() : undefined,
+          atualizadoEm: r.atualizado_em ? new Date(r.atualizado_em).toISOString() : undefined,
+          ownerId: usuarioId,
+        };
+      });
+
+      return res.json({ notebooks });
+    }
+
     const [rows] = await pool.query(
-      `SELECT id, client_id, nome, cor_capa, paginas_json, capa_json, criado_em, atualizado_em
+      `SELECT id, client_id, nome, cor_capa, paginas_json, capa_json, collection_layout_json, criado_em, atualizado_em
        FROM cadernos
        WHERE usuario_id = ?
        ORDER BY criado_em ASC`,
@@ -341,6 +466,15 @@ async function listNotebooks(req, res) {
         }
       }
 
+      const parsedLayoutRaw = parseJsonSafe(r.collection_layout_json, null);
+      let collectionLayout = null;
+      if (parsedLayoutRaw) {
+        const checkedLayout = validateAndNormalizeCollectionLayout(parsedLayoutRaw, r.client_id);
+        if (checkedLayout.ok) {
+          collectionLayout = checkedLayout.value;
+        }
+      }
+
       return {
         id: r.client_id,
         remote_db_id: r.id,
@@ -348,6 +482,8 @@ async function listNotebooks(req, res) {
         corCapa: r.cor_capa || 'marrom',
         paginas,
         capa,
+        collectionLayout,
+        pageCount: paginas.length,
         criadoEm: r.criado_em ? new Date(r.criado_em).toISOString() : undefined,
         atualizadoEm: r.atualizado_em ? new Date(r.atualizado_em).toISOString() : undefined,
         ownerId: usuarioId,
@@ -592,6 +728,48 @@ async function updateNotebookCover(req, res) {
 }
 
 // =========================================================================
+// 2c. RENAME NOTEBOOK TITLE ONLY (PUT /api/journal/notebooks/:clientId/title)
+// =========================================================================
+async function renameNotebookTitle(req, res) {
+  try {
+    const usuarioId = req.usuarioId;
+    if (!usuarioId) {
+      return res.status(401).json({ error: 'Authentication required to rename a journal.' });
+    }
+    const clientId = String(req.params.clientId || '').trim().slice(0, 120);
+    if (!clientId) {
+      return res.status(400).json({ error: 'Journal identifier is required.' });
+    }
+    const rawName = String(req.body?.nome || '').trim().slice(0, 120);
+    if (!rawName) {
+      return res.status(400).json({ error: 'Notebook name is required.' });
+    }
+
+    const [result] = await pool.query(
+      `UPDATE cadernos
+       SET nome = ?
+       WHERE usuario_id = ? AND client_id = ?`,
+      [rawName, usuarioId, clientId]
+    );
+
+    if (!result || result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Journal not found for this account.' });
+    }
+
+    sendLog('CADERNO_RENOMEADO', req, { usuario_id: usuarioId, client_id: clientId });
+    return res.json({
+      message: 'Journal renamed.',
+      id: clientId,
+      nome: rawName,
+      atualizadoEm: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('[journalController] renameNotebookTitle error:', err.message);
+    return res.status(500).json({ error: 'Failed to rename journal.' });
+  }
+}
+
+// =========================================================================
 // 3. DELETE USER NOTEBOOK (DELETE /api/journal/notebooks/:clientId)
 // =========================================================================
 async function deleteNotebook(req, res) {
@@ -787,6 +965,23 @@ async function getJournalMedia(req, res) {
 }
 
 // =========================================================================
+// 5b. LIST USER'S OWN UPLOADED MEDIA (GET /api/journal/media)
+// =========================================================================
+async function listJournalMedia(req, res) {
+  const usuarioId = Number(req.usuarioId);
+  if (!usuarioId) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  try {
+    const items = await listUserJournalMedia(usuarioId);
+    return res.json({ items });
+  } catch (err) {
+    console.warn('[journalController] listJournalMedia warning:', err.message);
+    return res.json({ items: [] });
+  }
+}
+
+// =========================================================================
 // 6. FOCUS MODE ENTITLEMENT CHECK (GET /api/journal/focus-mode/access)
 // =========================================================================
 async function checkFocusModeAccess(req, res) {
@@ -830,12 +1025,98 @@ async function checkFocusModeAccess(req, res) {
   }
 }
 
+// =========================================================================
+// 7. SAVE COLLECTION TABLE LAYOUTS (PUT /api/journal/collection-layout)
+// =========================================================================
+async function saveCollectionLayouts(req, res) {
+  try {
+    const usuarioId = req.usuarioId;
+    if (!usuarioId) {
+      return res.status(401).json({ error: 'Authentication required to save collection layout.' });
+    }
+
+    const layouts = req.body?.layouts;
+    if (!layouts || typeof layouts !== 'object' || Array.isArray(layouts)) {
+      return res.status(400).json({ error: 'A layouts map object is required.' });
+    }
+
+    const entries = Object.entries(layouts);
+    if (entries.length === 0 || entries.length > 50) {
+      return res.status(400).json({ error: 'Layouts must contain between 1 and 50 journal entries.' });
+    }
+
+    const normalizedUpdates = [];
+    for (const [rawClientId, rawLayout] of entries) {
+      const clientId = String(rawClientId || '').trim().slice(0, 120);
+      if (!clientId) {
+        return res.status(400).json({ error: 'Invalid journal identifier in layout map.' });
+      }
+      const check = validateAndNormalizeCollectionLayout(rawLayout, clientId);
+      if (!check.ok) {
+        return res.status(check.status || 400).json({ error: check.error });
+      }
+      normalizedUpdates.push({
+        clientId,
+        jsonValue: check.value ? JSON.stringify(check.value) : null,
+      });
+    }
+
+    let updatedCount = 0;
+    if (typeof pool.getConnection === 'function') {
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        for (const item of normalizedUpdates) {
+          const [result] = await conn.query(
+            `UPDATE cadernos
+             SET collection_layout_json = ?
+             WHERE usuario_id = ? AND client_id = ?`,
+            [item.jsonValue, usuarioId, item.clientId]
+          );
+          if (result && result.affectedRows > 0) {
+            updatedCount += result.affectedRows;
+          }
+        }
+        await conn.commit();
+      } catch (txErr) {
+        await conn.rollback();
+        throw txErr;
+      } finally {
+        conn.release();
+      }
+    } else {
+      for (const item of normalizedUpdates) {
+        const [result] = await pool.query(
+          `UPDATE cadernos
+           SET collection_layout_json = ?
+           WHERE usuario_id = ? AND client_id = ?`,
+          [item.jsonValue, usuarioId, item.clientId]
+        );
+        if (result && result.affectedRows > 0) {
+          updatedCount += result.affectedRows;
+        }
+      }
+    }
+
+    return res.json({
+      message: 'Collection layout saved.',
+      updatedCount,
+    });
+  } catch (err) {
+    console.error('[journalController] saveCollectionLayouts error:', err.message);
+    return res.status(500).json({ error: 'Failed to save collection layout.' });
+  }
+}
+
 module.exports = {
   listNotebooks,
   upsertNotebook,
   updateNotebookCover,
+  renameNotebookTitle,
   deleteNotebook,
   uploadJournalPhoto,
   getJournalMedia,
+  listJournalMedia,
   checkFocusModeAccess,
+  saveCollectionLayouts,
 };

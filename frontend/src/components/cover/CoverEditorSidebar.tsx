@@ -1,11 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import {
-  CURATED_VINTAGE_ARCHIVE,
-  searchVintageArchive,
-  type CuratedArchivePhoto,
-} from "@/lib/curated-vintage-archive";
+import type { UserUploadedPhoto } from "@/lib/user-uploaded-photos";
 import {
   ATTACHMENT_FILTER_OPTIONS,
   NOTEBOOK_COLOR_OPTIONS,
@@ -22,8 +18,15 @@ import {
   type CoverImageElement,
   type CoverTextElement,
 } from "@/lib/cover-design";
+import {
+  STICKER_CATALOG,
+  STICKER_CATEGORIES,
+  getStickerById,
+  renderStickerGraphic,
+  type StickerDefinition,
+} from "@/lib/scrapbook-stickers";
 
-export type CoverSidebarTabId = "photos" | "text" | "element" | "cover";
+export type CoverSidebarTabId = "photos" | "stickers" | "text" | "element" | "cover";
 
 export interface CoverEditorSidebarProps {
   activeTab: CoverSidebarTabId;
@@ -31,6 +34,7 @@ export interface CoverEditorSidebarProps {
   isMobileViewport: boolean;
   uploadingPhoto: boolean;
   uploadError: string | null;
+  userPhotos: UserUploadedPhoto[];
   backgroundColorId: NotebookCoverColor;
   elements: CoverElement[];
   selectedElement: CoverElement | null;
@@ -38,7 +42,8 @@ export interface CoverEditorSidebarProps {
   onCloseDrawer: () => void;
   onToggleDrawer: () => void;
   onUploadPhotoFile: (file: File) => void;
-  onInsertArchivePhoto: (photo: CuratedArchivePhoto) => void;
+  onSelectUserPhoto: (photo: UserUploadedPhoto) => void;
+  onInsertSticker: (sticker: StickerDefinition) => void;
   onAddTextElement: (preset?: Partial<CoverTextElement>) => void;
   onSelectElement: (id: string | null) => void;
   onRequestEditText: (id: string) => void;
@@ -61,12 +66,23 @@ const RAIL_ITEMS: ReadonlyArray<{
     id: "photos",
     label: "Photos",
     title: "Cover Photographs",
-    subtitle: "Upload a photo from your device or choose from the archival gallery.",
+    subtitle: "Upload images from your device and choose which ones to place on your cover.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2.2" />
         <circle cx="8.5" cy="9.5" r="1.5" />
         <path d="m21 15-4.5-4.5L7 20" />
+      </svg>
+    ),
+  },
+  {
+    id: "stickers",
+    label: "Stickers",
+    title: "Stickers",
+    subtitle: "Transparent ephemera, wax seals, and alphabet cutouts.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3 14.4 8.2 20 9l-4 4 .9 5.6L12 16l-4.9 2.6.9-5.6-4-4 5.6-.8L12 3z" />
       </svg>
     ),
   },
@@ -130,6 +146,7 @@ export default function CoverEditorSidebar({
   isMobileViewport,
   uploadingPhoto,
   uploadError,
+  userPhotos,
   backgroundColorId,
   elements,
   selectedElement,
@@ -137,7 +154,8 @@ export default function CoverEditorSidebar({
   onCloseDrawer,
   onToggleDrawer,
   onUploadPhotoFile,
-  onInsertArchivePhoto,
+  onSelectUserPhoto,
+  onInsertSticker,
   onAddTextElement,
   onSelectElement,
   onRequestEditText,
@@ -149,14 +167,14 @@ export default function CoverEditorSidebar({
   onChangeBackgroundColor,
 }: CoverEditorSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [archiveQuery, setArchiveQuery] = useState("");
   const [dragActive, setDragActive] = useState(false);
-  const [brokenArchiveIds, setBrokenArchiveIds] = useState<Record<string, boolean>>({});
+  const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
+  const [stickerFilter, setStickerFilter] = useState<string>("all");
 
-  const filteredArchive = useMemo(
-    () => (archiveQuery.trim() ? searchVintageArchive(archiveQuery) : CURATED_VINTAGE_ARCHIVE),
-    [archiveQuery]
-  );
+  const filteredStickers = useMemo(() => {
+    if (stickerFilter === "all") return STICKER_CATALOG;
+    return STICKER_CATALOG.filter((stk) => stk.category === stickerFilter);
+  }, [stickerFilter]);
 
   const activeTabMeta = RAIL_ITEMS.find((t) => t.id === activeTab) || RAIL_ITEMS[0];
   const sortedLayers = useMemo(
@@ -165,100 +183,80 @@ export default function CoverEditorSidebar({
   );
 
   const renderPhotosDrawer = () => (
-    <div className="edit-drawer-section">
-      <div
-        className={`edit-upload-dropzone ${dragActive ? "is-dragging" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) onUploadPhotoFile(file);
-        }}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onUploadPhotoFile(file);
-            e.target.value = "";
+    <div className="edit-drawer-section edit-drawer-section--photos">
+      <div className="edit-photos-upload-col">
+        <div
+          className={`edit-upload-dropzone ${dragActive ? "is-dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
           }}
-        />
-        <button
-          type="button"
-          className="edit-upload-trigger"
-          disabled={uploadingPhoto}
-          onClick={() => fileInputRef.current?.click()}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file) onUploadPhotoFile(file);
+          }}
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onUploadPhotoFile(file);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="edit-upload-trigger"
+            disabled={uploadingPhoto}
+            onClick={() => fileInputRef.current?.click()}
           >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          <span className="edit-upload-title">
-            {uploadingPhoto ? "Uploading photo..." : "Upload from device"}
-          </span>
-          <span className="edit-upload-hint">
-            Drag &amp; drop JPEG, PNG, or WebP up to 5 MB
-          </span>
-        </button>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span className="edit-upload-title">
+              {uploadingPhoto ? "Uploading photo..." : "Upload from device"}
+            </span>
+            <span className="edit-upload-hint">
+              Drag &amp; drop JPEG, PNG, or WebP up to 5 MB
+            </span>
+          </button>
+        </div>
+
+        {uploadError && (
+          <div className="edit-drawer-error" role="alert">
+            {uploadError}
+          </div>
+        )}
       </div>
 
-      {uploadError && (
-        <div className="edit-drawer-error" role="alert">
-          {uploadError}
-        </div>
-      )}
-
-      <div className="edit-drawer-block">
+      <div className="edit-drawer-block edit-photos-library-col">
         <div className="edit-drawer-block-head">
-          <span className="edit-drawer-block-label">Curated Vintage Archive</span>
-          <span className="edit-drawer-count">{filteredArchive.length}</span>
+          <span className="edit-drawer-block-label">Your Uploaded Photos</span>
+          <span className="edit-drawer-count">{userPhotos.length}</span>
         </div>
 
-        <div className="edit-search-box">
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            placeholder="Search flowers, parchment, keepsakes..."
-            aria-label="Search archival cover photos"
-            value={archiveQuery}
-            onChange={(e) => setArchiveQuery(e.target.value)}
-          />
-        </div>
-
-        {filteredArchive.length > 0 ? (
+        {userPhotos.length > 0 ? (
           <div className="edit-photo-grid">
-            {filteredArchive.map((photo) => {
-              const broken = Boolean(brokenArchiveIds[photo.id]);
+            {userPhotos.map((photo) => {
+              const broken = Boolean(brokenPhotoIds[photo.id]);
               return (
                 <button
                   key={photo.id}
@@ -266,9 +264,9 @@ export default function CoverEditorSidebar({
                   className="edit-photo-thumb-card"
                   onClick={() => {
                     playPaperSound();
-                    onInsertArchivePhoto(photo);
+                    onSelectUserPhoto(photo);
                   }}
-                  title={`Place "${photo.title}" on cover`}
+                  title={`Place "${photo.label}" on cover`}
                 >
                   <span className="edit-photo-thumb-media">
                     {broken ? (
@@ -276,11 +274,11 @@ export default function CoverEditorSidebar({
                     ) : (
                       <img
                         src={photo.url}
-                        alt={photo.title}
+                        alt={photo.label}
                         loading="lazy"
                         decoding="async"
                         onError={() =>
-                          setBrokenArchiveIds((prev) => ({
+                          setBrokenPhotoIds((prev) => ({
                             ...prev,
                             [photo.id]: true,
                           }))
@@ -288,35 +286,90 @@ export default function CoverEditorSidebar({
                       />
                     )}
                   </span>
-                  <span className="edit-photo-thumb-title">{photo.title}</span>
+                  <span className="edit-photo-thumb-title">{photo.label}</span>
                 </button>
               );
             })}
           </div>
         ) : (
-          <p className="edit-drawer-muted">
-            No archive photographs matched &ldquo;{archiveQuery}&rdquo;.
-          </p>
+          <div className="edit-photos-empty">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2.2" />
+              <circle cx="8.5" cy="9.5" r="1.5" />
+              <path d="m21 15-4.5-4.5L7 20" />
+            </svg>
+            <strong className="edit-photos-empty-title">No uploaded photos yet</strong>
+            <p className="edit-drawer-muted">
+              Upload your own JPEG, PNG, or WebP images from your device, then select any photo here to add it to your journal cover.
+            </p>
+          </div>
         )}
+      </div>
+    </div>
+  );
+
+  const renderStickersDrawer = () => (
+    <div className="edit-drawer-section">
+      <div className="edit-filter-pills" role="tablist" aria-label="Sticker categories">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={stickerFilter === "all"}
+          className={`edit-chip-btn ${stickerFilter === "all" ? "is-active" : ""}`}
+          onClick={() => setStickerFilter("all")}
+        >
+          All
+        </button>
+        {STICKER_CATEGORIES.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            role="tab"
+            aria-selected={stickerFilter === cat.id}
+            className={`edit-chip-btn ${stickerFilter === cat.id ? "is-active" : ""}`}
+            onClick={() => setStickerFilter(cat.id)}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="edit-sticker-grid">
+        {filteredStickers.map((stk) => (
+          <button
+            key={stk.id}
+            type="button"
+            className="edit-sticker-card"
+            onClick={() => {
+              onInsertSticker(stk);
+              if (isMobileViewport) onCloseDrawer();
+            }}
+            title={`Place ${stk.name} on cover`}
+          >
+            <span className="edit-sticker-svg">{renderStickerGraphic(stk.id)}</span>
+            <span className="edit-sticker-name">{stk.name}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
 
   const renderTextDrawer = () => (
     <div className="edit-drawer-section">
-      <button
-        type="button"
-        className="edit-primary-btn"
-        onClick={() => {
-          playPaperSound();
-          onAddTextElement();
-        }}
-      >
-        + Add Text Box
-      </button>
-
       <div className="edit-drawer-block">
-        <span className="edit-drawer-block-label">Typography Starters</span>
+        <div className="edit-drawer-block-head">
+          <span className="edit-drawer-block-label">Typography Starters</span>
+          <button
+            type="button"
+            className="edit-primary-btn"
+            onClick={() => {
+              playPaperSound();
+              onAddTextElement();
+            }}
+          >
+            + Add Text Box
+          </button>
+        </div>
         <div className="ce-text-presets-grid">
           <button
             type="button"
@@ -417,7 +470,7 @@ export default function CoverEditorSidebar({
   );
 
   const renderElementDrawer = () => (
-    <div className="edit-drawer-section">
+    <div className={`edit-drawer-section ${selectedElement ? "edit-drawer-section--columns" : ""}`}>
       {!selectedElement ? (
         <div className="edit-element-empty">
           <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -432,6 +485,11 @@ export default function CoverEditorSidebar({
       ) : selectedElement.kind === "image" ? (
         (() => {
           const img = selectedElement as CoverImageElement;
+          const isSticker =
+            typeof img.objectKey === "string" && img.objectKey.startsWith("sticker:");
+          const stickerMeta = isSticker
+            ? getStickerById(img.objectKey.slice("sticker:".length))
+            : undefined;
           const activeFrameId =
             img.style === "polaroid"
               ? "polaroid"
@@ -447,93 +505,101 @@ export default function CoverEditorSidebar({
           return (
             <>
               <div className="edit-element-summary">
-                <div className="edit-element-thumb">
-                  <img src={img.url} alt={img.caption || "Cover image"} />
+                <div className={`edit-element-thumb ${isSticker ? "is-sticker" : ""}`}>
+                  <img
+                    src={img.url}
+                    alt={stickerMeta?.name || img.caption || "Cover image"}
+                  />
                 </div>
                 <div className="edit-element-info">
                   <span className="edit-element-name">
-                    {img.caption || "Cover Photograph"}
+                    {stickerMeta?.name || img.caption || (isSticker ? "Sticker" : "Cover Photograph")}
                   </span>
                   <span className="edit-element-dims">
+                    {isSticker ? "Sticker · " : ""}
                     {Math.round(img.width)} × {Math.round(img.height)} px
                   </span>
                 </div>
               </div>
 
-              <div className="edit-drawer-block">
-                <span className="edit-drawer-block-label">Frame</span>
-                <div className="edit-frame-grid" role="radiogroup" aria-label="Cover image frame">
-                  {COVER_FRAME_PRESETS.map((preset) => {
-                    const isActive = activeFrameId === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={isActive}
-                        className={`edit-frame-option ${isActive ? "is-active" : ""}`}
-                        onClick={() => {
-                          playPaperSound();
-                          onUpdateElement(
-                            img.id,
-                            {
-                              style: preset.style,
-                              borderlessContour:
-                                preset.style === "plain"
-                                  ? preset.borderlessContour || "none"
-                                  : undefined,
-                            },
-                            true
-                          );
-                        }}
-                      >
-                        <span className={`edit-frame-preview is-${preset.id}`} aria-hidden="true" />
-                        <span>{preset.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              {!isSticker && (
+                <>
+                  <div className="edit-drawer-block">
+                    <span className="edit-drawer-block-label">Frame</span>
+                    <div className="edit-frame-grid" role="radiogroup" aria-label="Cover image frame">
+                      {COVER_FRAME_PRESETS.map((preset) => {
+                        const isActive = activeFrameId === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isActive}
+                            className={`edit-frame-option ${isActive ? "is-active" : ""}`}
+                            onClick={() => {
+                              playPaperSound();
+                              onUpdateElement(
+                                img.id,
+                                {
+                                  style: preset.style,
+                                  borderlessContour:
+                                    preset.style === "plain"
+                                      ? preset.borderlessContour || "none"
+                                      : undefined,
+                                },
+                                true
+                              );
+                            }}
+                          >
+                            <span className={`edit-frame-preview is-${preset.id}`} aria-hidden="true" />
+                            <span>{preset.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                <label className="edit-field-stack">
-                  <span className="edit-field-caption">Caption (Polaroid)</span>
-                  <input
-                    type="text"
-                    className="edit-drawer-input"
-                    value={img.caption || ""}
-                    maxLength={80}
-                    placeholder="Optional short caption..."
-                    onChange={(e) => onUpdateElement(img.id, { caption: e.target.value }, true)}
-                  />
-                </label>
-              </div>
+                    <label className="edit-field-stack">
+                      <span className="edit-field-caption">Caption (Polaroid)</span>
+                      <input
+                        type="text"
+                        className="edit-drawer-input"
+                        value={img.caption || ""}
+                        maxLength={80}
+                        placeholder="Optional short caption..."
+                        onChange={(e) => onUpdateElement(img.id, { caption: e.target.value }, true)}
+                      />
+                    </label>
+                  </div>
 
-              <div className="edit-drawer-block">
-                <span className="edit-drawer-block-label">Filter</span>
-                <div className="edit-filter-pills" role="radiogroup" aria-label="Cover photo filter">
-                  {ATTACHMENT_FILTER_OPTIONS.map((f) => {
-                    const isSel = activeFilterId === f.id;
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSel}
-                        className={`edit-chip-btn ${isSel ? "is-active" : ""}`}
-                        onClick={() => {
-                          playPaperSound();
-                          onUpdateElement(
-                            img.id,
-                            { filter: f.id as JournalAttachmentFilter },
-                            true
-                          );
-                        }}
-                      >
-                        {f.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                  <div className="edit-drawer-block">
+                    <span className="edit-drawer-block-label">Filter</span>
+                    <div className="edit-filter-pills" role="radiogroup" aria-label="Cover photo filter">
+                      {ATTACHMENT_FILTER_OPTIONS.map((f) => {
+                        const isSel = activeFilterId === f.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSel}
+                            className={`edit-chip-btn ${isSel ? "is-active" : ""}`}
+                            onClick={() => {
+                              playPaperSound();
+                              onUpdateElement(
+                                img.id,
+                                { filter: f.id as JournalAttachmentFilter },
+                                true
+                              );
+                            }}
+                          >
+                            {f.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="edit-drawer-block">
                 <span className="edit-drawer-block-label">Adjustments</span>
@@ -939,18 +1005,7 @@ export default function CoverEditorSidebar({
   );
 
   return (
-    <div
-      className={`edit-dual-sidebar ${drawerOpen ? "is-drawer-open" : "is-drawer-collapsed"}`}
-      aria-label="Journal Cover design studio tools"
-    >
-      {drawerOpen && isMobileViewport && (
-        <div
-          className="edit-drawer-backdrop"
-          onClick={onCloseDrawer}
-          aria-hidden="true"
-        />
-      )}
-
+    <>
       <nav className="edit-icon-rail" aria-label="Cover tool categories">
         <div className="edit-icon-rail-list">
           {RAIL_ITEMS.map((item) => {
@@ -986,12 +1041,12 @@ export default function CoverEditorSidebar({
           className="edit-rail-collapse-btn"
           onClick={onToggleDrawer}
           aria-expanded={drawerOpen}
-          title={drawerOpen ? "Collapse Drawer" : "Expand Drawer"}
-          aria-label={drawerOpen ? "Collapse Drawer" : "Expand Drawer"}
+          title={drawerOpen ? "Hide Panel" : "Show Panel"}
+          aria-label={drawerOpen ? "Hide Panel" : "Show Panel"}
         >
           <svg
-            width="18"
-            height="18"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1007,10 +1062,18 @@ export default function CoverEditorSidebar({
             <path d="m15 18-6-6 6-6" />
           </svg>
           <span className="edit-rail-label">
-            {drawerOpen ? "Collapse" : "Expand"}
+            {drawerOpen ? "Hide Panel" : "Show Panel"}
           </span>
         </button>
       </nav>
+
+      {isMobileViewport && drawerOpen && (
+        <div
+          className="edit-drawer-backdrop"
+          onClick={onCloseDrawer}
+          aria-hidden="true"
+        />
+      )}
 
       <aside
         className={`edit-content-drawer ${drawerOpen ? "is-open" : "is-collapsed"}`}
@@ -1027,8 +1090,8 @@ export default function CoverEditorSidebar({
               type="button"
               className="edit-drawer-close-btn"
               onClick={onCloseDrawer}
-              aria-label="Close drawer"
-              title="Collapse drawer"
+              aria-label="Close panel"
+              title="Close panel"
             >
               <svg
                 width="13"
@@ -1049,12 +1112,13 @@ export default function CoverEditorSidebar({
 
           <div className="edit-drawer-scroll">
             {activeTab === "photos" && renderPhotosDrawer()}
+            {activeTab === "stickers" && renderStickersDrawer()}
             {activeTab === "text" && renderTextDrawer()}
             {activeTab === "element" && renderElementDrawer()}
             {activeTab === "cover" && renderCoverColorDrawer()}
           </div>
         </div>
       </aside>
-    </div>
+    </>
   );
 }

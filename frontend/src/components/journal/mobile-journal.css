@@ -6,11 +6,11 @@
 @media (max-width: 768px) {
   /* 1. Completely remove every persistent application bar, header, sidebar,
         guest topbar, top-note banner, footer, and sidebar layout gutter */
-  .site-wrap--journal-route .site-header,
-  .site-wrap--journal-route .site-header--vertical,
-  .site-wrap--journal-route .top-note,
-  .site-wrap--journal-route .guest-preview-topbar,
-  .site-wrap--journal-route .site-footer,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .site-header,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .site-header--vertical,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .top-note,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .guest-preview-topbar,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .site-footer,
   body.mobile-journal-active .site-header,
   body.mobile-journal-active .site-header--vertical,
   body.mobile-journal-active .top-note,
@@ -25,15 +25,15 @@
     pointer-events: none !important;
   }
 
-  .site-wrap.site-wrap--journal-route,
-  .site-wrap--with-sidebar.site-wrap--journal-route,
-  .site-wrap--guest.site-wrap--journal-route,
+  .site-wrap.site-wrap--journal-route:not(.site-wrap--journal-edit-mode),
+  .site-wrap--with-sidebar.site-wrap--journal-route:not(.site-wrap--journal-edit-mode),
+  .site-wrap--guest.site-wrap--journal-route:not(.site-wrap--journal-edit-mode),
   body.mobile-journal-active .site-wrap,
   body.mobile-journal-active .site-wrap--with-sidebar,
   body.mobile-journal-active .site-wrap--guest,
-  .site-wrap--journal-route .site-main,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .site-main,
   body.mobile-journal-active .site-main,
-  .site-wrap--journal-route .home-journal-experience,
+  .site-wrap--journal-route:not(.site-wrap--journal-edit-mode) .home-journal-experience,
   body.mobile-journal-active .home-journal-experience {
     padding: 0 !important;
     padding-left: 0 !important;

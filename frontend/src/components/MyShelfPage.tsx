@@ -1,196 +1,233 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
-import MyJournalCollection from "@/components/MyJournalCollection";
+import { api } from "@/services/api";
 import { GuestAccountPromptCard } from "@/components/GuestSavePromptModal";
+import CollectionTableEnvironment from "@/components/my-shelf/CollectionTableEnvironment";
+import "@/components/my-shelf/collection-table.css";
 import {
-  BookVolumeIcon,
-  CloseIcon,
-  QuillIcon,
-  SearchIcon,
-  SortArrowsIcon,
-} from "@/components/my-shelf/ShelfIcons";
-import {
+  ACTIVE_NOTEBOOK_ID_KEY,
+  ACTIVE_NOTEBOOK_PAGE_KEY,
   JOURNAL_UPDATED_EVENT,
-  NOTEBOOK_COLOR_OPTIONS,
-  createNotebookVolume,
+  SESSION_CLEARED_EVENT,
+  deleteUserNotebookAsync,
   filterWrittenPages,
-  getNotebookTheme,
   loadUserNotebooks,
+  mergeShelfSummariesIntoLocalNotebooks,
   playPaperSound,
+  renameUserNotebookAsync,
   type Notebook,
-  type NotebookCoverColor,
 } from "@/lib/journal-storage";
-import "./my-shelf/my-shelf.css";
+import {
+  mapNotebookToCollectionItem,
+  type CollectionJournalItem,
+  type JournalCollectionLayout,
+} from "@/lib/collection-layout";
 
-type ShelfSort = "recent" | "oldest" | "title";
+const COLLECTION_SYNC_TTL_MS = 30_000;
+const lastCollectionSyncByUser = new Map<string, number>();
 
-function parseTimestamp(isoOrDate?: string): number {
-  if (!isoOrDate) return 0;
-  const parsed = Date.parse(isoOrDate);
-  return Number.isNaN(parsed) ? 0 : parsed;
+function dedupeNotebooksById(list: Notebook[]): Notebook[] {
+  const seen = new Set<string>();
+  const unique: Notebook[] = [];
+  for (const nb of list) {
+    if (!nb?.id || seen.has(nb.id)) continue;
+    seen.add(nb.id);
+    unique.push(nb);
+  }
+  return unique;
 }
 
-export default function MyShelfPage({ showPageChrome = false }: { showPageChrome?: boolean } = {}) {
+export default function MyShelfPage({
+  showPageChrome: _showPageChrome = false,
+}: { showPageChrome?: boolean } = {}) {
   const router = useRouter();
   const { user, loading: authLoading, isPro } = useAuth();
-  const prefersReducedMotion = useReducedMotion();
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const createSectionRef = useRef<HTMLElement>(null);
-  const createInputRef = useRef<HTMLInputElement>(null);
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<ShelfSort>("recent");
-
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
-
-  // Dedicated Create New Notebook area state
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newCover, setNewCover] = useState<NotebookCoverColor>("marrom");
-  const [creatingNotebook, setCreatingNotebook] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [quotaReachedError, setQuotaReachedError] = useState(false);
-  const [createdBannerNotebook, setCreatedBannerNotebook] = useState<Notebook | null>(null);
+  const [syncReady, setSyncReady] = useState(false);
 
   const limiteCadernos = isPro ? 10 : 3;
 
-  const carregarDadosEstante = useCallback(() => {
-    if (authLoading || !user) return;
-    const userNbs = loadUserNotebooks(user?.id).map((n) => ({
-      ...n,
-      paginas: filterWrittenPages(n.paginas),
-    }));
-    setNotebooks(userNbs);
-  }, [user, authLoading]);
+  // Immediate hydration from local cache + live updates from storage events
+  const refreshFromLocal = useCallback(() => {
+    if (authLoading || !user?.id) return;
+    setNotebooks(dedupeNotebooksById(loadUserNotebooks(user.id)));
+  }, [authLoading, user?.id]);
+
+  // Lightweight collection metadata sync from backend (?view=shelf excludes page body blobs)
+  const syncCollectionSummariesFromBackend = useCallback(
+    async (force = false) => {
+      if (!user?.id) return;
+      const uidKey = String(user.id);
+      const lastSynced = lastCollectionSyncByUser.get(uidKey) || 0;
+      if (!force && Date.now() - lastSynced < COLLECTION_SYNC_TTL_MS) {
+        setSyncReady(true);
+        return;
+      }
+
+      try {
+        const res: any = await api.journal.listShelfNotebooks().catch(() => null);
+        if (res && Array.isArray(res.notebooks)) {
+          const merged = mergeShelfSummariesIntoLocalNotebooks(
+            res.notebooks,
+            user.id
+          );
+          setNotebooks(dedupeNotebooksById(merged));
+          lastCollectionSyncByUser.set(uidKey, Date.now());
+        }
+      } finally {
+        setSyncReady(true);
+      }
+    },
+    [user?.id]
+  );
 
   useEffect(() => {
-    if (authLoading || !user) return;
-    carregarDadosEstante();
-    window.addEventListener(JOURNAL_UPDATED_EVENT, carregarDadosEstante);
-    window.addEventListener("storage", carregarDadosEstante);
-    return () => {
-      window.removeEventListener(JOURNAL_UPDATED_EVENT, carregarDadosEstante);
-      window.removeEventListener("storage", carregarDadosEstante);
+    const clearSyncCache = () => {
+      lastCollectionSyncByUser.clear();
     };
-  }, [authLoading, user, carregarDadosEstante]);
+    window.addEventListener(SESSION_CLEARED_EVENT, clearSyncCache);
+    return () => {
+      window.removeEventListener(SESSION_CLEARED_EVENT, clearSyncCache);
+    };
+  }, []);
 
-  // Redirect ?create=1 directly to the integrated Journal Cover Editor creation flow
   useEffect(() => {
-    if (authLoading || !user || typeof window === "undefined") return;
+    if (authLoading) return;
+    if (!user?.id) {
+      setNotebooks([]);
+      setSyncReady(true);
+      return;
+    }
+    refreshFromLocal();
+    void syncCollectionSummariesFromBackend(false);
+
+    const onUpdated = (evt: Event) => {
+      const source = (evt as CustomEvent<{ source?: string }>)?.detail?.source;
+      if (source === "shelf-sync") return;
+      lastCollectionSyncByUser.delete(String(user.id));
+      refreshFromLocal();
+    };
+    window.addEventListener(JOURNAL_UPDATED_EVENT, onUpdated);
+    window.addEventListener("storage", refreshFromLocal);
+    return () => {
+      window.removeEventListener(JOURNAL_UPDATED_EVENT, onUpdated);
+      window.removeEventListener("storage", refreshFromLocal);
+    };
+  }, [authLoading, user?.id, refreshFromLocal, syncCollectionSummariesFromBackend]);
+
+  // Redirect ?create=1 directly into the Cover Editor creation workflow
+  useEffect(() => {
+    if (authLoading || !user?.id || typeof window === "undefined") return;
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("create") === "1") {
-        router.replace("/cover-editor?create=1&from=my-shelf");
+        router.replace("/cover-editor?create=1&from=my-collection");
       }
     } catch {}
-  }, [authLoading, user, router]);
+  }, [authLoading, user?.id, router]);
 
-  const openCreateNotebookArea = useCallback(() => {
-    playPaperSound();
-    router.push("/cover-editor?create=1&from=my-shelf");
-  }, [router]);
+  const collectionItems = useMemo(
+    () => notebooks.map((nb) => mapNotebookToCollectionItem(nb)),
+    [notebooks]
+  );
 
-  const handleCreateNotebookSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || creatingNotebook) return;
+  const handlePersistLayouts = useCallback(
+    (addedLayouts: Record<string, JournalCollectionLayout>) => {
+      if (!user?.id || Object.keys(addedLayouts).length === 0) return;
+      api.journal.saveCollectionLayouts(addedLayouts).catch(() => {});
+    },
+    [user?.id]
+  );
 
-    const trimmed = newTitle.trim();
-    if (!trimmed) {
-      setCreateError("Notebook name is required.");
-      createInputRef.current?.focus();
-      return;
-    }
-
-    setCreatingNotebook(true);
-    setCreateError(null);
-    setQuotaReachedError(false);
-
-    try {
-      const created = await createNotebookVolume({
-        name: trimmed,
-        coverColor: newCover,
-        userId: user.id,
-        isPro,
-        source: "my-shelf",
-      });
+  const handleEditCover = useCallback(
+    (journal: CollectionJournalItem) => {
       playPaperSound();
-      setNewTitle("");
-      setNewCover("marrom");
-      setCreateOpen(false);
-      setCreatedBannerNotebook(created);
-      carregarDadosEstante();
-    } catch (err: any) {
-      setQuotaReachedError(Boolean(err?.isLimitReached));
-      setCreateError(err?.message || "Unable to create notebook right now.");
-    } finally {
-      setCreatingNotebook(false);
-    }
-  };
+      try {
+        window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, journal.id);
+      } catch {}
+      router.push(
+        `/cover-editor?id=${encodeURIComponent(journal.id)}&from=my-collection`
+      );
+    },
+    [router]
+  );
 
-  // Press '/' to focus the archive search input
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
-        return;
-      }
-      e.preventDefault();
-      searchInputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  const handleWrite = useCallback(
+    (journal: CollectionJournalItem) => {
+      playPaperSound();
+      const fullNb = notebooks.find((n) => n.id === journal.id);
+      const writtenCount = fullNb
+        ? filterWrittenPages(fullNb.paginas).length
+        : journal.pageCount;
+      const targetPage = writtenCount > 0 ? writtenCount - 1 : 0;
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+      try {
+        window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, journal.id);
+        window.localStorage.setItem(ACTIVE_NOTEBOOK_PAGE_KEY, String(targetPage));
+      } catch {}
 
-  const filteredNotebooks = useMemo(() => {
-    const list = normalizedQuery
-      ? notebooks.filter((nb) => {
-          const theme = getNotebookTheme(nb.corCapa);
-          const matchesMeta =
-            nb.nome.toLowerCase().includes(normalizedQuery) ||
-            theme.nome.toLowerCase().includes(normalizedQuery) ||
-            theme.etiqueta.toLowerCase().includes(normalizedQuery);
-          if (matchesMeta) return true;
-          return (nb.paginas || []).some(
-            (p) =>
-              (p.titulo || "").toLowerCase().includes(normalizedQuery) ||
-              (p.conteudo || "").toLowerCase().includes(normalizedQuery)
-          );
-        })
-      : [...notebooks];
+      router.push(
+        `/journal?notebook=${encodeURIComponent(journal.id)}&page=${targetPage}&mode=write`
+      );
+    },
+    [notebooks, router]
+  );
 
-    list.sort((a, b) => {
-      if (sortBy === "title") {
-        return a.nome.localeCompare(b.nome);
-      }
-      const timeA = parseTimestamp(a.atualizadoEm || a.criadoEm);
-      const timeB = parseTimestamp(b.atualizadoEm || b.criadoEm);
-      return sortBy === "oldest" ? timeA - timeB : timeB - timeA;
-    });
+  const handleView3D = useCallback(
+    (journal: CollectionJournalItem) => {
+      playPaperSound();
+      try {
+        window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, journal.id);
+      } catch {}
+      router.push(`/notebook?id=${encodeURIComponent(journal.id)}`);
+    },
+    [router]
+  );
 
-    return list;
-  }, [notebooks, normalizedQuery, sortBy]);
+  const handleRenameJournal = useCallback(
+    async (journal: CollectionJournalItem, nextName: string) => {
+      if (!user?.id) return;
+      await renameUserNotebookAsync(journal.id, nextName, user.id);
+      setNotebooks(dedupeNotebooksById(loadUserNotebooks(user.id)));
+    },
+    [user?.id]
+  );
 
-  if (authLoading) {
+  const handleDeleteJournal = useCallback(
+    async (journal: CollectionJournalItem) => {
+      if (!user?.id) return;
+      await deleteUserNotebookAsync(journal.id, user.id);
+      setNotebooks(dedupeNotebooksById(loadUserNotebooks(user.id)));
+    },
+    [user?.id]
+  );
+
+  if (authLoading || (!syncReady && user && notebooks.length === 0)) {
     return (
-      <div className="guest-shelf-gate-wrap">
+      <div
+        className="mc-env"
+        style={{
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "32px",
+        }}
+      >
+        <div className="mc-desk-wood-bg" aria-hidden="true" />
+        <div className="mc-desk-ambient-lighting" aria-hidden="true" />
         <span
           style={{
+            position: "relative",
+            zIndex: 2,
             fontFamily: "var(--serif, Georgia, serif)",
-            fontSize: "16px",
+            fontSize: "17px",
             fontStyle: "italic",
-            color: "var(--text-secondary, #b8a995)",
+            color: "#d4bea0",
           }}
         >
-          Opening archive…
+          Arranging your collection…
         </span>
       </div>
     );
@@ -198,351 +235,35 @@ export default function MyShelfPage({ showPageChrome = false }: { showPageChrome
 
   if (!user) {
     return (
-      <div className="guest-shelf-gate-wrap">
-        <GuestAccountPromptCard variant="shelf" />
+      <div
+        className="mc-env"
+        style={{
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "36px 20px",
+        }}
+      >
+        <div className="mc-desk-wood-bg" aria-hidden="true" />
+        <div className="mc-desk-ambient-lighting" aria-hidden="true" />
+        <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: "560px" }}>
+          <GuestAccountPromptCard variant="shelf" />
+        </div>
       </div>
     );
   }
 
-  const isShelfCompletelyEmpty = notebooks.length === 0;
-  const hasActiveSearch = normalizedQuery.length > 0;
-  const isSearchEmpty =
-    !isShelfCompletelyEmpty &&
-    hasActiveSearch &&
-    filteredNotebooks.length === 0;
-
-  const journalPct = Math.min(100, Math.round((notebooks.length / limiteCadernos) * 100));
-
   return (
-    <>
-      <div className="study-cabinet-shell" id="my-shelf-archive">
-        {/* Collector's Study Cabinet Masthead */}
-        <motion.header
-          className="cabinet-masthead"
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <div className="cabinet-masthead-top">
-            <div className="cabinet-title-block">
-              <h1 id="my-shelf-page-title" className="cabinet-title">
-                My <em>Shelf.</em>
-              </h1>
-              <p className="cabinet-subtitle">
-                Every leather-bound journal volume you have created rests here—catalogued, preserved, and ready to reopen whenever memory calls.
-              </p>
-            </div>
-
-            <div className="cabinet-quick-actions">
-              <button
-                type="button"
-                className="cabinet-primary-btn"
-                onClick={openCreateNotebookArea}
-                aria-expanded={createOpen}
-                aria-controls="create-notebook-panel"
-              >
-                <BookVolumeIcon size={15} />
-                <span>Create New Notebook</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Collector's Ledger Strip */}
-          <div className="cabinet-ledger-strip" aria-label="Archive capacity and membership">
-            <div className="cabinet-ledger-meters">
-              <div className="cabinet-meter">
-                <div className="cabinet-meter-head">
-                  <span className="cabinet-meter-label">Journals</span>
-                  <span className="cabinet-meter-value">
-                    {notebooks.length}/{limiteCadernos}
-                  </span>
-                </div>
-                <div className="cabinet-meter-track" aria-hidden="true">
-                  <div
-                    className={`cabinet-meter-fill ${notebooks.length >= limiteCadernos ? "is-full" : ""}`}
-                    style={{ width: `${journalPct}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="cabinet-plan-cluster">
-              <span className={`cabinet-plan-badge ${isPro ? "is-pro" : ""}`}>
-                {isPro ? "Pro Sender" : "Standard Plan"}
-              </span>
-              {!isPro && (
-                <Link href="/clube-pro" className="cabinet-upgrade-link">
-                  Upgrade to Pro Club ↗
-                </Link>
-              )}
-            </div>
-          </div>
-        </motion.header>
-
-        {/* Dedicated Create New Notebook Section */}
-        {createOpen && (
-          <section
-            ref={createSectionRef}
-            id="create-notebook-panel"
-            className="cabinet-create-panel"
-            aria-label="Create a new notebook"
-          >
-            <div className="cabinet-create-header">
-              <div>
-                <span className="cabinet-create-kicker">NEW HARDCOVER VOLUME</span>
-                <h2 className="cabinet-create-title">Create New Notebook</h2>
-                <p className="cabinet-create-subtitle">
-                  Name your volume and bind its leather cover before writing.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="cabinet-secondary-btn"
-                onClick={() => {
-                  setCreateOpen(false);
-                  setCreateError(null);
-                  setQuotaReachedError(false);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-
-            {createError && (
-              <div className="cabinet-create-alert" role="alert">
-                <span>{createError}</span>
-                {quotaReachedError && !isPro && (
-                  <Link href="/clube-pro" className="cabinet-upgrade-link">
-                    Upgrade to Pro Club →
-                  </Link>
-                )}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateNotebookSubmit} className="cabinet-create-form">
-              <div className="cabinet-create-field">
-                <label htmlFor="my-shelf-new-notebook-title" className="cabinet-create-label">
-                  Notebook Title
-                </label>
-                <input
-                  ref={createInputRef}
-                  id="my-shelf-new-notebook-title"
-                  type="text"
-                  className="cabinet-create-input"
-                  value={newTitle}
-                  maxLength={80}
-                  onChange={(e) => {
-                    setNewTitle(e.target.value);
-                    if (createError) setCreateError(null);
-                  }}
-                  placeholder="e.g., Autumn Letters, Quiet Observations..."
-                />
-              </div>
-
-              <div className="cabinet-create-field">
-                <span className="cabinet-create-label">Leather Cover &amp; Silk Ribbon</span>
-                <div className="cabinet-cover-picker" role="radiogroup" aria-label="Choose leather cover">
-                  {NOTEBOOK_COLOR_OPTIONS.map((opt) => {
-                    const selected = newCover === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        className={`cabinet-cover-option ${selected ? "is-selected" : ""}`}
-                        onClick={() => {
-                          setNewCover(opt.id);
-                          playPaperSound();
-                        }}
-                      >
-                        <span
-                          className="cabinet-cover-swatch"
-                          style={{
-                            background: opt.cardGradient,
-                            borderLeft: `4px solid ${opt.shelfSpine2}`,
-                          }}
-                        >
-                          <span
-                            className="cabinet-cover-ribbon"
-                            style={{ backgroundColor: opt.ribbonColor }}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="cabinet-cover-copy">
-                          <strong>{opt.nome}</strong>
-                          <small>{opt.etiqueta}</small>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="cabinet-create-footer">
-                <span className="cabinet-create-quota">
-                  Shelf capacity: {notebooks.length}/{limiteCadernos} volumes
-                </span>
-                <button
-                  type="submit"
-                  className="cabinet-primary-btn"
-                  disabled={creatingNotebook}
-                >
-                  {creatingNotebook ? "Binding Volume..." : "Bind New Notebook"}
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
-
-        {createdBannerNotebook && (
-          <div className="cabinet-create-success" role="status" aria-live="polite">
-            <div className="cabinet-create-success-copy">
-              <strong>“{createdBannerNotebook.nome}” bound and ready.</strong>
-              <span>It is now selected as your active notebook.</span>
-            </div>
-            <Link
-              href={`/journal?notebook=${encodeURIComponent(createdBannerNotebook.id)}&mode=write`}
-              className="cabinet-primary-btn"
-            >
-              Start Writing in Journal →
-            </Link>
-          </div>
-        )}
-
-        {/* Cataloguing Desk Toolbar */}
-        <div className="catalog-toolbar" role="region" aria-label="Archive navigation and search">
-          <div className="catalog-tabs" aria-label="Archive section">
-            <span className="catalog-tab-btn is-active" style={{ cursor: "default" }}>
-              <span className="catalog-tab-pill" aria-hidden="true" />
-              <span className="catalog-tab-label">My Journals</span>
-              <span className="catalog-tab-count">{filteredNotebooks.length}</span>
-            </span>
-          </div>
-
-          <div className="catalog-controls">
-            <div className="catalog-search-box">
-              <span className="catalog-search-icon">
-                <SearchIcon size={15} />
-              </span>
-              <input
-                ref={searchInputRef}
-                type="search"
-                className="catalog-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search journals, titles, or pages…"
-                aria-label="Search journals"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  className="catalog-search-clear"
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Clear search"
-                  title="Clear search"
-                >
-                  <CloseIcon size={12} />
-                </button>
-              ) : (
-                <span className="catalog-search-kbd" aria-hidden="true">
-                  /
-                </span>
-              )}
-            </div>
-
-            <div className="catalog-sort-wrap">
-              <span className="catalog-sort-icon">
-                <SortArrowsIcon size={14} />
-              </span>
-              <select
-                className="catalog-sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as ShelfSort)}
-                aria-label="Sort archive items"
-              >
-                <option value="recent">Recently Updated</option>
-                <option value="oldest">Oldest First</option>
-                <option value="title">Title (A–Z)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Overall My Shelf Empty State */}
-        {isShelfCompletelyEmpty && (
-          <motion.section
-            className="cabinet-empty-state"
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            aria-label="Empty shelf invitation"
-          >
-            <div className="my-shelf-master-empty-state__art" aria-hidden="true">
-              <div className="mini-leather-emblem">
-                <span className="mini-leather-emblem__ribbon" />
-                <span className="mini-leather-emblem__glyph">
-                  <QuillIcon size={18} />
-                </span>
-              </div>
-            </div>
-
-            <h2 className="cabinet-empty-title">Your shelf is waiting for memories.</h2>
-            <p className="cabinet-empty-desc">
-              Begin a leather-bound journal—every volume and page you write will be catalogued here.
-            </p>
-
-            <div className="my-shelf-master-empty-state__actions">
-              <button
-                type="button"
-                className="cabinet-primary-btn"
-                onClick={openCreateNotebookArea}
-              >
-                Create New Notebook
-              </button>
-            </div>
-          </motion.section>
-        )}
-
-        {/* Search No-Match State */}
-        {isSearchEmpty && (
-          <section className="cabinet-empty-state" aria-live="polite">
-            <h2 className="cabinet-empty-title">No journals match “{searchQuery.trim()}”</h2>
-            <p className="cabinet-empty-desc">
-              Try a different journal title or phrase—or clear the search to browse your full collection.
-            </p>
-            <button
-              type="button"
-              className="cabinet-secondary-btn"
-              onClick={() => setSearchQuery("")}
-            >
-              Clear Search
-            </button>
-          </section>
-        )}
-
-        {/* MY JOURNAL Collection */}
-        {!isSearchEmpty && (
-          <MyJournalCollection
-            notebooks={filteredNotebooks}
-            totalCount={notebooks.length}
-            limiteCadernos={limiteCadernos}
-            searchQuery={searchQuery}
-            onClearSearch={() => setSearchQuery("")}
-            onRefresh={carregarDadosEstante}
-          />
-        )}
-      </div>
-
-      {showPageChrome && (
-        <section className="closing-note" aria-label="A note for the collector">
-          <span className="closing-note__ornament" aria-hidden="true">❧</span>
-          <p>What is written with care never truly fades.</p>
-          <span className="closing-note__sign">
-            — Between Letters <span aria-hidden="true">✦</span>
-          </span>
-        </section>
-      )}
-    </>
+    <CollectionTableEnvironment
+      userId={user.id}
+      items={collectionItems}
+      quotaLimit={limiteCadernos}
+      isPro={isPro}
+      onPersistLayouts={handlePersistLayouts}
+      onEditCover={handleEditCover}
+      onWrite={handleWrite}
+      onView3D={handleView3D}
+      onRenameJournal={handleRenameJournal}
+      onDeleteJournal={handleDeleteJournal}
+    />
   );
 }

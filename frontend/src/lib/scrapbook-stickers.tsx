@@ -1,16 +1,9 @@
 "use client";
 
 import React from "react";
+import stikersBlManifest from "@/lib/stikers-bl-manifest.json";
 
-export type StickerCategoryId =
-  | "stamps"
-  | "flowers"
-  | "botanicals"
-  | "washi"
-  | "labels"
-  | "celestial"
-  | "notes"
-  | "marks";
+export type StickerCategoryId = "ephemera" | "alphabet";
 
 export interface StickerCategory {
   id: StickerCategoryId;
@@ -20,69 +13,91 @@ export interface StickerCategory {
 export interface StickerDefinition {
   id: string;
   name: string;
-  category: StickerCategoryId;
+  category: StickerCategoryId | string;
   defaultWidth: number;
   defaultHeight: number;
+  url?: string;
+  filename?: string;
+  width?: number;
+  height?: number;
 }
 
-export const STICKER_CATEGORIES: StickerCategory[] = [
-  { id: "stamps", label: "Postage Stamps" },
-  { id: "flowers", label: "Pressed Flowers" },
-  { id: "botanicals", label: "Botanicals" },
-  { id: "washi", label: "Washi Tape" },
-  { id: "labels", label: "Vintage Labels" },
-  { id: "celestial", label: "Celestial" },
-  { id: "notes", label: "Handwritten Notes" },
-  { id: "marks", label: "Marks & Seals" },
+export const STICKER_CATEGORIES: StickerCategory[] =
+  stikersBlManifest.categories as StickerCategory[];
+
+export const STICKER_CATALOG: StickerDefinition[] =
+  stikersBlManifest.stickers as StickerDefinition[];
+
+/**
+ * Legacy SVG sticker definitions preserved solely for backward compatibility
+ * so previously saved Journal pages continue rendering their existing stickers.
+ * These entries are intentionally excluded from STICKER_CATALOG.
+ */
+const LEGACY_STICKER_CATALOG: StickerDefinition[] = [
+  { id: "stamp-airmail-rose", name: "Crimson Air Mail", category: "legacy", defaultWidth: 82, defaultHeight: 96 },
+  { id: "stamp-botanical-olive", name: "Botanical Post", category: "legacy", defaultWidth: 82, defaultHeight: 96 },
+  { id: "stamp-midnight-moon", name: "Nocturne Express", category: "legacy", defaultWidth: 82, defaultHeight: 96 },
+  { id: "flower-chamomile", name: "Pressed Chamomile", category: "legacy", defaultWidth: 84, defaultHeight: 112 },
+  { id: "flower-lavender", name: "Dried Lavender", category: "legacy", defaultWidth: 74, defaultHeight: 118 },
+  { id: "flower-wild-rose", name: "Pressed Wild Rose", category: "legacy", defaultWidth: 88, defaultHeight: 98 },
+  { id: "botanical-fern", name: "Archival Fern", category: "legacy", defaultWidth: 80, defaultHeight: 116 },
+  { id: "botanical-olive-branch", name: "Olive Sprig", category: "legacy", defaultWidth: 96, defaultHeight: 84 },
+  { id: "botanical-acorn", name: "Oak & Acorn", category: "legacy", defaultWidth: 84, defaultHeight: 92 },
+  { id: "washi-linen-kraft", name: "Kraft Linen Strip", category: "legacy", defaultWidth: 136, defaultHeight: 34 },
+  { id: "washi-botanical-sage", name: "Sage Botanical Tape", category: "legacy", defaultWidth: 136, defaultHeight: 34 },
+  { id: "washi-stripe-burgundy", name: "Burgundy Pinstripe", category: "legacy", defaultWidth: 136, defaultHeight: 34 },
+  { id: "label-specimen-no", name: "Specimen Tag", category: "legacy", defaultWidth: 124, defaultHeight: 62 },
+  { id: "label-library-card", name: "Library Slip", category: "legacy", defaultWidth: 128, defaultHeight: 68 },
+  { id: "label-parchment-frame", name: "Gilded Label", category: "legacy", defaultWidth: 128, defaultHeight: 64 },
+  { id: "celestial-crescent", name: "Crescent & Stars", category: "legacy", defaultWidth: 86, defaultHeight: 86 },
+  { id: "celestial-sunburst", name: "Brass Sunburst", category: "legacy", defaultWidth: 88, defaultHeight: 88 },
+  { id: "celestial-constellation", name: "Star Compass", category: "legacy", defaultWidth: 90, defaultHeight: 90 },
+  { id: "note-remember", name: "Remember This", category: "legacy", defaultWidth: 124, defaultHeight: 74 },
+  { id: "note-quiet-hour", name: "Quiet Hour", category: "legacy", defaultWidth: 124, defaultHeight: 74 },
+  { id: "note-keep-safe", name: "Keep Safe", category: "legacy", defaultWidth: 124, defaultHeight: 74 },
+  { id: "mark-wax-seal", name: "Crimson Wax Seal", category: "legacy", defaultWidth: 74, defaultHeight: 74 },
+  { id: "mark-postmark-circle", name: "Circular Postmark", category: "legacy", defaultWidth: 94, defaultHeight: 94 },
+  { id: "mark-fountain-nib", name: "Fountain Nib", category: "legacy", defaultWidth: 78, defaultHeight: 88 },
 ];
 
-export const STICKER_CATALOG: StickerDefinition[] = [
-  // Postage Stamps
-  { id: "stamp-airmail-rose", name: "Crimson Air Mail", category: "stamps", defaultWidth: 82, defaultHeight: 96 },
-  { id: "stamp-botanical-olive", name: "Botanical Post", category: "stamps", defaultWidth: 82, defaultHeight: 96 },
-  { id: "stamp-midnight-moon", name: "Nocturne Express", category: "stamps", defaultWidth: 82, defaultHeight: 96 },
-
-  // Pressed Flowers
-  { id: "flower-chamomile", name: "Pressed Chamomile", category: "flowers", defaultWidth: 84, defaultHeight: 112 },
-  { id: "flower-lavender", name: "Dried Lavender", category: "flowers", defaultWidth: 74, defaultHeight: 118 },
-  { id: "flower-wild-rose", name: "Pressed Wild Rose", category: "flowers", defaultWidth: 88, defaultHeight: 98 },
-
-  // Botanical Illustrations
-  { id: "botanical-fern", name: "Archival Fern", category: "botanicals", defaultWidth: 80, defaultHeight: 116 },
-  { id: "botanical-olive-branch", name: "Olive Sprig", category: "botanicals", defaultWidth: 96, defaultHeight: 84 },
-  { id: "botanical-acorn", name: "Oak & Acorn", category: "botanicals", defaultWidth: 84, defaultHeight: 92 },
-
-  // Washi Tape
-  { id: "washi-linen-kraft", name: "Kraft Linen Strip", category: "washi", defaultWidth: 136, defaultHeight: 34 },
-  { id: "washi-botanical-sage", name: "Sage Botanical Tape", category: "washi", defaultWidth: 136, defaultHeight: 34 },
-  { id: "washi-stripe-burgundy", name: "Burgundy Pinstripe", category: "washi", defaultWidth: 136, defaultHeight: 34 },
-
-  // Vintage Labels
-  { id: "label-specimen-no", name: "Specimen Tag", category: "labels", defaultWidth: 124, defaultHeight: 62 },
-  { id: "label-library-card", name: "Library Slip", category: "labels", defaultWidth: 128, defaultHeight: 68 },
-  { id: "label-parchment-frame", name: "Gilded Label", category: "labels", defaultWidth: 128, defaultHeight: 64 },
-
-  // Stars & Celestial
-  { id: "celestial-crescent", name: "Crescent & Stars", category: "celestial", defaultWidth: 86, defaultHeight: 86 },
-  { id: "celestial-sunburst", name: "Brass Sunburst", category: "celestial", defaultWidth: 88, defaultHeight: 88 },
-  { id: "celestial-constellation", name: "Star Compass", category: "celestial", defaultWidth: 90, defaultHeight: 90 },
-
-  // Handwritten Notes
-  { id: "note-remember", name: "Remember This", category: "notes", defaultWidth: 124, defaultHeight: 74 },
-  { id: "note-quiet-hour", name: "Quiet Hour", category: "notes", defaultWidth: 124, defaultHeight: 74 },
-  { id: "note-keep-safe", name: "Keep Safe", category: "notes", defaultWidth: 124, defaultHeight: 74 },
-
-  // Decorative Marks & Stamps
-  { id: "mark-wax-seal", name: "Crimson Wax Seal", category: "marks", defaultWidth: 74, defaultHeight: 74 },
-  { id: "mark-postmark-circle", name: "Circular Postmark", category: "marks", defaultWidth: 94, defaultHeight: 94 },
-  { id: "mark-fountain-nib", name: "Fountain Nib", category: "marks", defaultWidth: 78, defaultHeight: 88 },
-];
+const STICKER_MAP = new Map<string, StickerDefinition>(
+  STICKER_CATALOG.map((s) => [s.id, s])
+);
+const LEGACY_STICKER_MAP = new Map<string, StickerDefinition>(
+  LEGACY_STICKER_CATALOG.map((s) => [s.id, s])
+);
 
 export function getStickerById(stickerId: string): StickerDefinition | undefined {
-  return STICKER_CATALOG.find((s) => s.id === stickerId);
+  return STICKER_MAP.get(stickerId) ?? LEGACY_STICKER_MAP.get(stickerId);
 }
 
 export function renderStickerGraphic(stickerId: string): React.ReactNode {
+  const asset = STICKER_MAP.get(stickerId);
+  if (asset && asset.url) {
+    return (
+      <img
+        src={asset.url}
+        alt={asset.name}
+        draggable={false}
+        loading="lazy"
+        decoding="async"
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          display: "block",
+          background: "transparent",
+          border: "none",
+          outline: "none",
+          boxShadow: "none",
+          filter: "none",
+          pointerEvents: "none",
+          userSelect: "none",
+        }}
+      />
+    );
+  }
+
   switch (stickerId) {
     case "stamp-airmail-rose":
       return (

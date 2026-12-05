@@ -1,0 +1,400 @@
+{
+  "sourceDirectory": "StikersBL",
+  "categories": [
+    {
+      "id": "ephemera",
+      "label": "Ephemera"
+    },
+    {
+      "id": "alphabet",
+      "label": "Alphabet"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "bl-sticker-papel-datas",
+      "name": "Air Mail Slip",
+      "category": "ephemera",
+      "filename": "PAPEL DATAS.png",
+      "width": 1376,
+      "height": 768,
+      "defaultWidth": 168,
+      "defaultHeight": 94,
+      "url": "/api/stickers/bl-sticker-papel-datas"
+    },
+    {
+      "id": "bl-sticker-coracao",
+      "name": "Crayon Heart",
+      "category": "ephemera",
+      "filename": "coracao.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-coracao"
+    },
+    {
+      "id": "bl-sticker-beijo",
+      "name": "Crimson Kiss",
+      "category": "ephemera",
+      "filename": "BEIJO.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-beijo"
+    },
+    {
+      "id": "bl-sticker-flor",
+      "name": "Dried Rose",
+      "category": "ephemera",
+      "filename": "flor.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-flor"
+    },
+    {
+      "id": "bl-sticker-x-bandaid",
+      "name": "Heart Bandage",
+      "category": "ephemera",
+      "filename": "X bandaid.png",
+      "width": 1376,
+      "height": 768,
+      "defaultWidth": 168,
+      "defaultHeight": 94,
+      "url": "/api/stickers/bl-sticker-x-bandaid"
+    },
+    {
+      "id": "bl-sticker-carimbo",
+      "name": "Heart Wax Seal",
+      "category": "ephemera",
+      "filename": "carimbo.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-carimbo"
+    },
+    {
+      "id": "bl-sticker-carimbo-flor",
+      "name": "Rose Wax Seal",
+      "category": "ephemera",
+      "filename": "carimbo flor.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-carimbo-flor"
+    },
+    {
+      "id": "bl-sticker-pin",
+      "name": "Ruby Pushpin",
+      "category": "ephemera",
+      "filename": "pin.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-pin"
+    },
+    {
+      "id": "bl-sticker-seta",
+      "name": "Stitched Arrow",
+      "category": "ephemera",
+      "filename": "seta.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 112,
+      "defaultHeight": 112,
+      "url": "/api/stickers/bl-sticker-seta"
+    },
+    {
+      "id": "bl-sticker-letter-a",
+      "name": "Letter A",
+      "category": "alphabet",
+      "filename": "a.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-a"
+    },
+    {
+      "id": "bl-sticker-letter-b",
+      "name": "Letter B",
+      "category": "alphabet",
+      "filename": "b.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-b"
+    },
+    {
+      "id": "bl-sticker-letter-c",
+      "name": "Letter C",
+      "category": "alphabet",
+      "filename": "c.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-c"
+    },
+    {
+      "id": "bl-sticker-letter-d",
+      "name": "Letter D",
+      "category": "alphabet",
+      "filename": "d.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-d"
+    },
+    {
+      "id": "bl-sticker-letter-e",
+      "name": "Letter E",
+      "category": "alphabet",
+      "filename": "e.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-e"
+    },
+    {
+      "id": "bl-sticker-letter-f",
+      "name": "Letter F",
+      "category": "alphabet",
+      "filename": "f.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-f"
+    },
+    {
+      "id": "bl-sticker-letter-g",
+      "name": "Letter G",
+      "category": "alphabet",
+      "filename": "g.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-g"
+    },
+    {
+      "id": "bl-sticker-letter-h",
+      "name": "Letter H",
+      "category": "alphabet",
+      "filename": "h.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-h"
+    },
+    {
+      "id": "bl-sticker-letter-i",
+      "name": "Letter I",
+      "category": "alphabet",
+      "filename": "i.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-i"
+    },
+    {
+      "id": "bl-sticker-letter-j",
+      "name": "Letter J",
+      "category": "alphabet",
+      "filename": "j.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-j"
+    },
+    {
+      "id": "bl-sticker-letter-k",
+      "name": "Letter K",
+      "category": "alphabet",
+      "filename": "k.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-k"
+    },
+    {
+      "id": "bl-sticker-letter-l",
+      "name": "Letter L",
+      "category": "alphabet",
+      "filename": "l.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-l"
+    },
+    {
+      "id": "bl-sticker-letter-m",
+      "name": "Letter M",
+      "category": "alphabet",
+      "filename": "m.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-m"
+    },
+    {
+      "id": "bl-sticker-letter-n",
+      "name": "Letter N",
+      "category": "alphabet",
+      "filename": "n.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-n"
+    },
+    {
+      "id": "bl-sticker-letter-o",
+      "name": "Letter O",
+      "category": "alphabet",
+      "filename": "O.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-o"
+    },
+    {
+      "id": "bl-sticker-letter-p",
+      "name": "Letter P",
+      "category": "alphabet",
+      "filename": "P.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-p"
+    },
+    {
+      "id": "bl-sticker-letter-q",
+      "name": "Letter Q",
+      "category": "alphabet",
+      "filename": "Q.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-q"
+    },
+    {
+      "id": "bl-sticker-letter-r",
+      "name": "Letter R",
+      "category": "alphabet",
+      "filename": "R.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-r"
+    },
+    {
+      "id": "bl-sticker-letter-s",
+      "name": "Letter S",
+      "category": "alphabet",
+      "filename": "S.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-s"
+    },
+    {
+      "id": "bl-sticker-letter-t",
+      "name": "Letter T",
+      "category": "alphabet",
+      "filename": "t.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-t"
+    },
+    {
+      "id": "bl-sticker-letter-u",
+      "name": "Letter U",
+      "category": "alphabet",
+      "filename": "U.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-u"
+    },
+    {
+      "id": "bl-sticker-letter-v",
+      "name": "Letter V",
+      "category": "alphabet",
+      "filename": "V.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-v"
+    },
+    {
+      "id": "bl-sticker-letter-w",
+      "name": "Letter W",
+      "category": "alphabet",
+      "filename": "W.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-w"
+    },
+    {
+      "id": "bl-sticker-letter-x",
+      "name": "Letter X",
+      "category": "alphabet",
+      "filename": "X.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-x"
+    },
+    {
+      "id": "bl-sticker-letter-y",
+      "name": "Letter Y",
+      "category": "alphabet",
+      "filename": "Y.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-y"
+    },
+    {
+      "id": "bl-sticker-letter-z",
+      "name": "Letter Z",
+      "category": "alphabet",
+      "filename": "Z.png",
+      "width": 1024,
+      "height": 1024,
+      "defaultWidth": 96,
+      "defaultHeight": 96,
+      "url": "/api/stickers/bl-sticker-letter-z"
+    }
+  ]
+}

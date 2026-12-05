@@ -37,11 +37,14 @@ router.all(['/folders', '/folders/*'], (_req, res) => {
 router.use(authMiddleware);
 
 router.get('/focus-mode/access', journalController.checkFocusModeAccess);
+router.put('/collection-layout', journalController.saveCollectionLayouts);
 router.get('/notebooks', journalController.listNotebooks);
 router.put('/notebooks/:clientId', journalController.upsertNotebook);
 router.put('/notebooks/:clientId/cover', journalController.updateNotebookCover);
+router.put('/notebooks/:clientId/title', journalController.renameNotebookTitle);
 router.delete('/notebooks/:clientId', journalController.deleteNotebook);
 router.post('/notebooks/:clientId/media', uploadRateLimiter, handleJournalPhotoUploadMiddleware, journalController.uploadJournalPhoto);
+router.get('/media', journalController.listJournalMedia);
 router.get('/media/:usuarioId/:notebookId/:filename', journalController.getJournalMedia);
 
 module.exports = router;

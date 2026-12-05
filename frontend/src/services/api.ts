@@ -121,6 +121,12 @@ export const api = {
       isPro?: boolean;
     }> => apiRequest('/journal/focus-mode/access'),
     listNotebooks: () => apiRequest('/journal/notebooks'),
+    listShelfNotebooks: () => apiRequest('/journal/notebooks?view=shelf'),
+    saveCollectionLayouts: (layouts: Record<string, any>) =>
+      apiRequest('/journal/collection-layout', {
+        method: 'PUT',
+        body: JSON.stringify({ layouts }),
+      }),
     upsertNotebook: (clientId: string, dados: { nome: string; corCapa: string; paginas: any[]; capa?: any }) =>
       apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}`, {
         method: 'PUT',
@@ -131,10 +137,24 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({ capa }),
       }),
+    renameNotebookTitle: (clientId: string, nome: string) =>
+      apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}/title`, {
+        method: 'PUT',
+        body: JSON.stringify({ nome }),
+      }),
     deleteNotebook: (clientId: string) =>
       apiRequest(`/journal/notebooks/${encodeURIComponent(clientId)}`, {
         method: 'DELETE',
       }),
+    listMedia: (): Promise<{
+      items: Array<{
+        objectKey: string;
+        url: string;
+        fileName?: string;
+        size?: number;
+        lastModified?: string;
+      }>;
+    }> => apiRequest('/journal/media'),
     uploadMedia: async (
       clientId: string,
       file: File
@@ -256,6 +276,20 @@ export const api = {
       apiRequest('/profile/avatar/default', {
         method: 'PUT',
         body: JSON.stringify({ avatarId }),
+      }),
+  },
+
+  quickNotes: {
+    get: (): Promise<{ content: string; createdAt: string | null; updatedAt: string | null }> =>
+      apiRequest('/quick-notes'),
+    save: (content: string): Promise<{ content: string; createdAt: string | null; updatedAt: string | null }> =>
+      apiRequest('/quick-notes', {
+        method: 'PUT',
+        body: JSON.stringify({ content }),
+      }),
+    clear: (): Promise<{ content: string; createdAt: string | null; updatedAt: string | null }> =>
+      apiRequest('/quick-notes', {
+        method: 'DELETE',
       }),
   },
 

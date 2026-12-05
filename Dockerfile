@@ -11,6 +11,7 @@ COPY frontend/package*.json ./
 RUN npm install --legacy-peer-deps
 
 COPY frontend/ ./
+COPY StikersBL /app/StikersBL
 ENV NODE_OPTIONS="--max-old-space-size=2048"
 RUN npm run build
 
@@ -27,6 +28,7 @@ RUN npm ci --omit=dev
 COPY backend/ ./
 COPY --from=frontend-builder /app/frontend/out ./public
 COPY avatar-base /app/avatar-base
+COPY StikersBL /app/StikersBL
 
 RUN chown -R node:node /app
 USER node

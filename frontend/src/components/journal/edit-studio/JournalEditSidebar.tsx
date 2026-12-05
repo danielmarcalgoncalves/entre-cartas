@@ -28,10 +28,7 @@ import {
   renderStickerGraphic,
   type StickerDefinition,
 } from "@/lib/scrapbook-stickers";
-import {
-  searchVintageArchive,
-  type CuratedArchivePhoto,
-} from "@/lib/curated-vintage-archive";
+import type { UserUploadedPhoto } from "@/lib/user-uploaded-photos";
 import type { JournalPrompt } from "@/lib/prompts";
 
 export type EditStudioTab = "photos" | "stickers" | "element" | "paper" | "journal";
@@ -50,6 +47,9 @@ export interface JournalEditSidebarProps {
   isMobileViewport: boolean;
   activeNotebook: Notebook | null;
   activeNotebookId: string;
+  userPhotos: UserUploadedPhoto[];
+  uploadingPhoto: boolean;
+  photoUploadError: string | null;
   pages: NotebookPage[];
   currentPageIndex: number;
   canAdvancePage: boolean;
@@ -68,7 +68,8 @@ export interface JournalEditSidebarProps {
   onToggleDrawer: () => void;
   onCloseDrawer: () => void;
   onGuestUploadLocked: () => void;
-  onStartPhotoPreview: (candidate: PhotoPreviewCandidate) => void;
+  onUploadDevicePhoto: (file: File) => void;
+  onSelectUserPhoto: (photo: UserUploadedPhoto) => void;
   onCommitPhotoPreview: () => void;
   onCancelPhotoPreview: () => void;
   onInsertSticker: (sticker: StickerDefinition) => void;
@@ -164,7 +165,7 @@ const RAIL_ITEMS: Array<{
     id: "photos",
     label: "Photos",
     title: "Photos & Memories",
-    subtitle: "Upload from device or browse the curated vintage archive.",
+    subtitle: "Upload images from your device and choose which ones to place on your page.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2.2" />
@@ -176,8 +177,8 @@ const RAIL_ITEMS: Array<{
   {
     id: "stickers",
     label: "Stickers",
-    title: "Stickers & Seals",
-    subtitle: "Archival stamps, ribbons, botanicals, and ephemera.",
+    title: "Stickers",
+    subtitle: "Transparent ephemera, wax seals, and alphabet cutouts.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 3 14.4 8.2 20 9l-4 4 .9 5.6L12 16l-4.9 2.6.9-5.6-4-4 5.6-.8L12 3z" />
@@ -236,6 +237,9 @@ export default function JournalEditSidebar({
   isMobileViewport,
   activeNotebook,
   activeNotebookId,
+  userPhotos,
+  uploadingPhoto,
+  photoUploadError,
   pages,
   currentPageIndex,
   canAdvancePage,
@@ -244,7 +248,7 @@ export default function JournalEditSidebar({
   isPendingPhotoPreview,
   committingPhotoPreview,
   pendingPhotoError,
-  nextZIndex,
+  nextZIndex: _nextZIndex,
   sheetBgId,
   inkColorId,
   fontFamilyId,
@@ -254,7 +258,8 @@ export default function JournalEditSidebar({
   onToggleDrawer,
   onCloseDrawer,
   onGuestUploadLocked,
-  onStartPhotoPreview,
+  onUploadDevicePhoto,
+  onSelectUserPhoto,
   onCommitPhotoPreview,
   onCancelPhotoPreview,
   onInsertSticker,
@@ -276,18 +281,12 @@ export default function JournalEditSidebar({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Photos drawer state
-  const [archiveQuery, setArchiveQuery] = useState("");
   const [dragActive, setDragActive] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [brokenArchiveIds, setBrokenArchiveIds] = useState<Record<string, boolean>>({});
+  const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
 
   // Stickers drawer filter state ("all" + canonical categories)
   const [stickerFilter, setStickerFilter] = useState<string>("all");
-
-  const filteredArchivePhotos = useMemo(
-    () => searchVintageArchive(archiveQuery),
-    [archiveQuery]
-  );
 
   const filteredStickers = useMemo(() => {
     if (stickerFilter === "all") return STICKER_CATALOG;
@@ -329,62 +328,10 @@ export default function JournalEditSidebar({
       return;
     }
 
-    const objUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const ratio = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
-      const w = Math.min(196, Math.max(110, img.naturalWidth));
-      const h = Math.min(250, Math.max(90, Math.round(w / ratio)));
-      playPaperSound();
-      const attachment: JournalAttachment = {
-        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        objectKey: `pending-upload:${file.name}`,
-        url: objUrl,
-        width: w,
-        height: h + 24,
-        x: Math.round((JOURNAL_PAGE_WIDTH - w) / 2),
-        y: 120,
-        rotation: -2,
-        zIndex: nextZIndex,
-        style: "polaroid",
-        filter: "none",
-        caption: "",
-      };
-      onStartPhotoPreview({
-        attachment,
-        pendingFile: file,
-        objectUrlToRevoke: objUrl,
-        sourceLabel: file.name,
-      });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objUrl);
-      setUploadError("Could not read this image file.");
-    };
-    img.src = objUrl;
+    onUploadDevicePhoto(file);
   };
 
-  const handleSelectArchivePhoto = (photo: CuratedArchivePhoto) => {
-    playPaperSound();
-    const attachment: JournalAttachment = {
-      id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      objectKey: `curated:${photo.id}`,
-      url: photo.url,
-      width: photo.width,
-      height: photo.height + 24,
-      x: Math.max(24, Math.round((JOURNAL_PAGE_WIDTH - photo.width) / 2)),
-      y: 130,
-      rotation: -2,
-      zIndex: nextZIndex,
-      style: "polaroid",
-      filter: "none",
-      caption: photo.title,
-    };
-    onStartPhotoPreview({
-      attachment,
-      sourceLabel: photo.title,
-    });
-  };
+  const combinedUploadError = uploadError || photoUploadError;
 
   const activeFramePresetId = selectedAttachment
     ? selectedAttachment.style === "polaroid"
@@ -419,93 +366,90 @@ export default function JournalEditSidebar({
     : undefined;
 
   const renderPhotosSection = () => (
-    <div className="edit-drawer-section">
-      {/* Device Upload Dropzone */}
-      <div
-        className={`edit-upload-dropzone ${dragActive ? "is-dragging" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          handleSelectDeviceFile(e.dataTransfer.files?.[0]);
-        }}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            handleSelectDeviceFile(e.target.files?.[0]);
-            e.target.value = "";
+    <div className="edit-drawer-section edit-drawer-section--photos">
+      <div className="edit-photos-upload-col">
+        {/* Device Upload Dropzone */}
+        <div
+          className={`edit-upload-dropzone ${dragActive ? "is-dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
           }}
-        />
-        <button
-          type="button"
-          className="edit-upload-trigger"
-          onClick={() => {
-            if (isGuestMode) {
-              onGuestUploadLocked();
-              return;
-            }
-            fileInputRef.current?.click();
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            handleSelectDeviceFile(e.dataTransfer.files?.[0]);
           }}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          <span className="edit-upload-title">
-            {isGuestMode ? "Sign in to upload personal photos" : "Upload from device"}
-          </span>
-          <span className="edit-upload-hint">
-            Drag &amp; drop JPEG, PNG, or WebP (previews live on page)
-          </span>
-        </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(e) => {
+              handleSelectDeviceFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="edit-upload-trigger"
+            disabled={uploadingPhoto}
+            onClick={() => {
+              if (isGuestMode) {
+                onGuestUploadLocked();
+                return;
+              }
+              fileInputRef.current?.click();
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span className="edit-upload-title">
+              {uploadingPhoto
+                ? "Uploading photo..."
+                : isGuestMode
+                ? "Sign in to upload personal photos"
+                : "Upload from device"}
+            </span>
+            <span className="edit-upload-hint">
+              Drag &amp; drop JPEG, PNG, or WebP up to 5 MB
+            </span>
+          </button>
+        </div>
+
+        {combinedUploadError && (
+          <div className="edit-drawer-error" role="alert">
+            {combinedUploadError}
+          </div>
+        )}
       </div>
 
-      {uploadError && (
-        <div className="edit-drawer-error" role="alert">
-          {uploadError}
-        </div>
-      )}
-
-      {/* Search Vintage Archive */}
-      <div className="edit-drawer-block">
+      {/* User's Own Uploaded Photos */}
+      <div className="edit-drawer-block edit-photos-library-col">
         <div className="edit-drawer-block-head">
-          <span className="edit-drawer-block-label">Curated Vintage Archive</span>
-          <span className="edit-drawer-count">{filteredArchivePhotos.length}</span>
-        </div>
-        <div className="edit-search-box">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            value={archiveQuery}
-            onChange={(e) => setArchiveQuery(e.target.value)}
-            placeholder="Search vintage archive..."
-            aria-label="Search curated vintage archive"
-          />
+          <span className="edit-drawer-block-label">Your Uploaded Photos</span>
+          <span className="edit-drawer-count">{userPhotos.length}</span>
         </div>
 
-        {filteredArchivePhotos.length > 0 ? (
+        {userPhotos.length > 0 ? (
           <div className="edit-photo-grid">
-            {filteredArchivePhotos.map((photo) => {
-              const broken = Boolean(brokenArchiveIds[photo.id]);
+            {userPhotos.map((photo) => {
+              const broken = Boolean(brokenPhotoIds[photo.id]);
               return (
                 <button
                   key={photo.id}
                   type="button"
                   className="edit-photo-thumb-card"
-                  onClick={() => handleSelectArchivePhoto(photo)}
-                  title={`Preview "${photo.title}" on journal page`}
+                  onClick={() => {
+                    playPaperSound();
+                    onSelectUserPhoto(photo);
+                  }}
+                  title={`Preview "${photo.label}" on journal page`}
                 >
                   <span className="edit-photo-thumb-media">
                     {broken ? (
@@ -513,21 +457,31 @@ export default function JournalEditSidebar({
                     ) : (
                       <img
                         src={photo.url}
-                        alt={photo.title}
+                        alt={photo.label}
                         loading="lazy"
                         onError={() =>
-                          setBrokenArchiveIds((prev) => ({ ...prev, [photo.id]: true }))
+                          setBrokenPhotoIds((prev) => ({ ...prev, [photo.id]: true }))
                         }
                       />
                     )}
                   </span>
-                  <span className="edit-photo-thumb-title">{photo.title}</span>
+                  <span className="edit-photo-thumb-title">{photo.label}</span>
                 </button>
               );
             })}
           </div>
         ) : (
-          <p className="edit-drawer-muted">No archive photographs matched &ldquo;{archiveQuery}&rdquo;.</p>
+          <div className="edit-photos-empty">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2.2" />
+              <circle cx="8.5" cy="9.5" r="1.5" />
+              <path d="m21 15-4.5-4.5L7 20" />
+            </svg>
+            <strong className="edit-photos-empty-title">No uploaded photos yet</strong>
+            <p className="edit-drawer-muted">
+              Upload your own JPEG, PNG, or WebP images from your device, then select any photo here to preview and add it to your journal page.
+            </p>
+          </div>
         )}
       </div>
     </div>
@@ -596,7 +550,7 @@ export default function JournalEditSidebar({
     if (selectedAttachment) {
       const activeFilterId = selectedAttachment.filter || "none";
       return (
-        <div className="edit-drawer-section">
+        <div className="edit-drawer-section edit-drawer-section--columns">
           {isPendingPhotoPreview && (
             <div className="edit-preview-confirm-bar" role="region" aria-label="Temporary photo preview actions">
               <div className="edit-preview-confirm-head">
@@ -791,7 +745,7 @@ export default function JournalEditSidebar({
     }
 
     return (
-      <div className="edit-drawer-section">
+      <div className="edit-drawer-section edit-drawer-section--columns">
         <div className="edit-element-summary">
           <div className="edit-element-thumb is-sticker">
             {renderStickerGraphic(selectedSticker!.stickerId)}
@@ -876,7 +830,7 @@ export default function JournalEditSidebar({
   };
 
   const renderPaperSection = () => (
-    <div className="edit-drawer-section">
+    <div className="edit-drawer-section edit-drawer-section--columns">
       {/* Block A — Paper */}
       <div className="edit-drawer-block">
         <span className="edit-drawer-block-label">Paper</span>
@@ -987,7 +941,7 @@ export default function JournalEditSidebar({
     const dates = activeNotebook ? getNotebookDates(activeNotebook) : null;
 
     return (
-      <div className="edit-drawer-section">
+      <div className="edit-drawer-section edit-drawer-section--columns">
         {/* Block A — Active Notebook */}
         <div className="edit-drawer-block">
           <span className="edit-drawer-block-label">Active Notebook</span>
@@ -1020,13 +974,6 @@ export default function JournalEditSidebar({
                   View 3D
                 </button>
               </div>
-              <a
-                href="/cover-editor"
-                className="edit-secondary-btn"
-                style={{ textDecoration: "none", display: "block" }}
-              >
-                Edit Cover
-              </a>
             </div>
           ) : (
             <div className="edit-notebook-empty">
@@ -1124,20 +1071,8 @@ export default function JournalEditSidebar({
   };
 
   return (
-    <div
-      className={`edit-dual-sidebar ${drawerOpen ? "is-drawer-open" : "is-drawer-collapsed"}`}
-      aria-label="Edit Mode tools"
-    >
-      {/* Mobile backdrop when bottom sheet drawer is expanded (omitted when live previewing so canvas remains interactive) */}
-      {isMobileViewport && drawerOpen && !isPendingPhotoPreview && (
-        <div
-          className="edit-drawer-backdrop"
-          onClick={onCloseDrawer}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Column 1: Fixed Icon Rail (68px desktop, bottom bar mobile) */}
+    <>
+      {/* Top Editing Tool Selector Bar */}
       <nav className="edit-icon-rail" aria-label="Editing categories">
         <div className="edit-icon-rail-list">
           {RAIL_ITEMS.map((item) => {
@@ -1170,12 +1105,12 @@ export default function JournalEditSidebar({
           className="edit-rail-collapse-btn"
           onClick={onToggleDrawer}
           aria-expanded={drawerOpen}
-          title={drawerOpen ? "Collapse Drawer" : "Expand Drawer"}
-          aria-label={drawerOpen ? "Collapse Drawer" : "Expand Drawer"}
+          title={drawerOpen ? "Collapse Panel" : "Expand Panel"}
+          aria-label={drawerOpen ? "Collapse Panel" : "Expand Panel"}
         >
           <svg
-            width="18"
-            height="18"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1191,12 +1126,21 @@ export default function JournalEditSidebar({
             <path d="m15 18-6-6 6-6" />
           </svg>
           <span className="edit-rail-label">
-            {drawerOpen ? "Collapse" : "Expand"}
+            {drawerOpen ? "Hide Panel" : "Show Panel"}
           </span>
         </button>
       </nav>
 
-      {/* Column 2: Expandable Content Drawer (300px desktop) */}
+      {/* Mobile backdrop for left slide-over panel */}
+      {isMobileViewport && drawerOpen && !isPendingPhotoPreview && (
+        <div
+          className="edit-drawer-backdrop"
+          onClick={onCloseDrawer}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left-Side Content Viewer Panel */}
       <aside
         className={`edit-content-drawer ${drawerOpen ? "is-open" : "is-collapsed"} ${
           isMobileViewport && isPendingPhotoPreview ? "is-preview-compact" : ""
@@ -1214,8 +1158,8 @@ export default function JournalEditSidebar({
               type="button"
               className="edit-drawer-close-btn"
               onClick={onCloseDrawer}
-              aria-label="Close drawer"
-              title="Collapse drawer"
+              aria-label="Close panel"
+              title="Close panel"
             >
               ✕
             </button>
@@ -1230,6 +1174,6 @@ export default function JournalEditSidebar({
           </div>
         </div>
       </aside>
-    </div>
+    </>
   );
 }

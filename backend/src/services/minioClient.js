@@ -141,6 +141,61 @@ async function deleteJournalMedia(objectKey) {
   }
 }
 
+async function listUserJournalMedia(usuarioId) {
+  const uid = Number(usuarioId);
+  if (!Number.isFinite(uid) || uid <= 0) {
+    return [];
+  }
+
+  const exists = await minioClient.bucketExists(JOURNAL_BUCKET);
+  if (!exists) {
+    return [];
+  }
+
+  const prefix = `journal/${uid}/`;
+  const allowedExt = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
+  const items = await new Promise((resolve, reject) => {
+    const collected = [];
+    const stream = minioClient.listObjectsV2(JOURNAL_BUCKET, prefix, true);
+
+    stream.on('data', (obj) => {
+      const key = typeof obj?.name === 'string' ? obj.name : '';
+      if (!key.startsWith(prefix)) return;
+      const parts = key.split('/');
+      if (parts.length !== 4) return;
+      const notebookSegment = parts[2];
+      const fileName = parts[3];
+      if (!notebookSegment || !fileName) return;
+      const lower = fileName.toLowerCase();
+      const dotIdx = lower.lastIndexOf('.');
+      const ext = dotIdx >= 0 ? lower.slice(dotIdx) : '';
+      if (!allowedExt.has(ext)) return;
+
+      collected.push({
+        objectKey: key,
+        url: `/api/journal/media/${uid}/${encodeURIComponent(notebookSegment)}/${encodeURIComponent(fileName)}`,
+        fileName,
+        size: Number(obj.size) || 0,
+        lastModified: obj.lastModified
+          ? new Date(obj.lastModified).toISOString()
+          : undefined,
+      });
+    });
+
+    stream.on('error', (err) => reject(err));
+    stream.on('end', () => resolve(collected));
+  });
+
+  items.sort((a, b) => {
+    const ta = a.lastModified ? Date.parse(a.lastModified) : 0;
+    const tb = b.lastModified ? Date.parse(b.lastModified) : 0;
+    return tb - ta;
+  });
+
+  return items;
+}
+
 module.exports = {
   minioClient,
   ensureBucket,
@@ -151,6 +206,7 @@ module.exports = {
   uploadJournalMedia,
   getJournalMediaStream,
   deleteJournalMedia,
+  listUserJournalMedia,
   BUCKET,
   JOURNAL_BUCKET,
   PUBLIC_URL

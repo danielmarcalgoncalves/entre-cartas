@@ -699,9 +699,9 @@ export function InteractiveNotebook() {
           type="button"
           className="nb-topbar-back-btn"
           onClick={navigateToShelf}
-          title="Return to My Shelf archive"
+          title="Return to My Collection"
         >
-          <span>← Back to My Shelf</span>
+          <span>← Back to My Collection</span>
         </button>
 
         <span className="nb-topbar-meta-title">

@@ -89,9 +89,9 @@ export function NotebookControls({
               type="button"
               className="nb-controls__close-link"
               onClick={handleReturn}
-              title="Return to My Shelf archive"
+              title="Return to My Collection"
             >
-              ← Back to My Shelf
+              ← Back to My Collection
             </button>
           </div>
         ) : (
@@ -100,9 +100,9 @@ export function NotebookControls({
               type="button"
               className="nb-controls__close-link"
               onClick={handleReturn}
-              title="Return to My Shelf archive"
+              title="Return to My Collection"
             >
-              ← Back to My Shelf
+              ← Back to My Collection
             </button>
             <span className="nb-controls__dot" aria-hidden="true">·</span>
             <span>

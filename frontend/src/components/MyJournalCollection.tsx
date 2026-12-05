@@ -648,7 +648,7 @@ export default function MyJournalCollection({
                 <div className="delete-modal-danger-box">
                   <strong>PERMANENT DELETION WARNING:</strong>
                   <p>
-                    This journal and all its memories will be permanently deleted from your shelf. This action cannot be undone.
+                    This journal and all its memories will be permanently deleted from your collection. This action cannot be undone.
                   </p>
                 </div>
 

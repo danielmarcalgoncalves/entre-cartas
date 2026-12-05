@@ -22,7 +22,9 @@ export function StickerCatalogDrawer({
   onClose,
   onSelectSticker,
 }: StickerCatalogDrawerProps) {
-  const [activeCategory, setActiveCategory] = useState<StickerCategoryId>("stamps");
+  const [activeCategory, setActiveCategory] = useState<StickerCategoryId>(
+    STICKER_CATEGORIES[0]?.id ?? "ephemera"
+  );
 
   if (!open) return null;
 
@@ -175,17 +177,27 @@ export function StickerCatalogDrawer({
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: "10px",
-                padding: "14px 10px",
-                backgroundColor: "#fbf6ec",
-                border: "1px solid #dfd1ba",
-                borderRadius: "8px",
+                gap: "8px",
+                padding: "8px 6px",
+                backgroundColor: "transparent",
+                border: "none",
+                borderRadius: 0,
+                boxShadow: "none",
                 cursor: "pointer",
-                transition: "transform 0.16s ease, box-shadow 0.16s ease",
+                transition: "transform 0.16s ease",
               }}
               title={`Add ${stk.name} to current page`}
             >
-              <div style={{ width: "86px", height: "86px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div
+                style={{
+                  width: "86px",
+                  height: "86px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "transparent",
+                }}
+              >
                 {renderStickerGraphic(stk.id)}
               </div>
               <span

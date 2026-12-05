@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -36,6 +36,11 @@ import JournalEditSidebar, {
   type EditStudioTab,
   type PhotoPreviewCandidate,
 } from "@/components/journal/edit-studio/JournalEditSidebar";
+import {
+  mergeUserUploadedPhotos,
+  type ApiMediaItem,
+  type UserUploadedPhoto,
+} from "@/lib/user-uploaded-photos";
 import { useMobileJournalGestures } from "@/components/journal/useMobileJournalGestures";
 import "./journal/journal-sidebar.css";
 import "./journal/journal-modes.css";
@@ -404,7 +409,7 @@ export default function JournalEditor() {
 
   // Dedicated mobile-first Journal state (<= 768px) and unified Edit / Writing Mode
   const [isMobileViewport, setIsMobileViewport] = useState(false);
-  const [desktopEditorMode, setDesktopEditorMode] = useState<"edit" | "writing">("edit");
+  const [desktopEditorMode, setDesktopEditorMode] = useState<"edit" | "writing">("writing");
   const [editStudioTab, setEditStudioTab] = useState<EditStudioTab>("photos");
   const [editDrawerOpen, setEditDrawerOpen] = useState<boolean>(true);
   const editCanvasStageRef = useRef<HTMLDivElement>(null);
@@ -490,6 +495,12 @@ export default function JournalEditor() {
   const [pendingPhotoError, setPendingPhotoError] = useState<string | null>(null);
   const [pendingPreviewDecision, setPendingPreviewDecision] =
     useState<PendingPreviewDecisionState | null>(null);
+
+  // User-only uploaded photo library (fetched from user's MinIO media + saved attachments)
+  const [apiUserPhotos, setApiUserPhotos] = useState<ApiMediaItem[]>([]);
+  const [sessionUploadedPhotos, setSessionUploadedPhotos] = useState<UserUploadedPhoto[]>([]);
+  const [uploadingLibraryPhoto, setUploadingLibraryPhoto] = useState(false);
+  const [photoLibraryError, setPhotoLibraryError] = useState<string | null>(null);
 
   // Subtle Between Letters transition state when switching Edit Mode <-> Writing Mode (~380ms)
   const [modeTransition, setModeTransition] = useState<{
@@ -625,7 +636,7 @@ export default function JournalEditor() {
       }
 
       const availableWidth = isEditStudio
-        ? Math.max(240, stageWidth - 112)
+        ? Math.max(240, stageWidth - (vw <= 768 ? 36 : 96))
         : vw < 680
         ? vw - 64
         : vw - 140;
@@ -790,11 +801,11 @@ export default function JournalEditor() {
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    document.body.classList.toggle("mobile-journal-active", isMobileViewport);
+    document.body.classList.toggle("mobile-journal-active", isMobileViewport && !isEditStudio);
     return () => {
       document.body.classList.remove("mobile-journal-active");
     };
-  }, [isMobileViewport]);
+  }, [isMobileViewport, isEditStudio]);
 
   const {
     activeOverlay: mobileActiveOverlay,
@@ -1101,6 +1112,33 @@ export default function JournalEditor() {
       window.removeEventListener("storage", carregarCadernos);
     };
   }, [user?.id, authLoading, isGuestMode]);
+
+  useEffect(() => {
+    if (authLoading || isGuestMode || !user?.id) {
+      setApiUserPhotos([]);
+      setSessionUploadedPhotos([]);
+      return;
+    }
+    let cancelled = false;
+    api.journal
+      .listMedia()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.items)) {
+          setApiUserPhotos(res.items);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setApiUserPhotos([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, authLoading, isGuestMode]);
+
+  const userPhotos = useMemo(() => {
+    if (isGuestMode) return [];
+    return mergeUserUploadedPhotos(apiUserPhotos, notebooks, sessionUploadedPhotos);
+  }, [isGuestMode, apiUserPhotos, notebooks, sessionUploadedPhotos]);
 
   const activeNotebook: Notebook | null =
     notebooks.find((n) => n.id === activeNotebookId) ||
@@ -1975,6 +2013,85 @@ export default function JournalEditor() {
       activatePhotoPreview(candidate, selectedScrapbookItem);
     },
     [activatePhotoPreview, guardPendingPhotoPreview, selectedScrapbookItem]
+  );
+
+  const handleUploadLibraryPhoto = useCallback(
+    async (file: File) => {
+      const s = latestStateRef.current;
+      if (s.isGuestMode || !s.user?.id) {
+        setGuestPhotoNoticeOpen(true);
+        return;
+      }
+      if (!s.activeNotebook) {
+        setPhotoLibraryError("Create or select a journal volume before uploading photos.");
+        return;
+      }
+      setUploadingLibraryPhoto(true);
+      setPhotoLibraryError(null);
+      try {
+        const uploaded = await api.journal.uploadMedia(s.activeNotebook.id, file);
+        playPaperSound();
+        setSessionUploadedPhotos((prev) => [
+          {
+            id: uploaded.objectKey,
+            objectKey: uploaded.objectKey,
+            url: uploaded.url,
+            label: file.name,
+            uploadedAt: new Date().toISOString(),
+          },
+          ...prev.filter((item) => item.objectKey !== uploaded.objectKey),
+        ]);
+      } catch (err: any) {
+        setPhotoLibraryError(err?.message || "Failed to upload photograph.");
+      } finally {
+        setUploadingLibraryPhoto(false);
+      }
+    },
+    []
+  );
+
+  const handleSelectLibraryPhoto = useCallback(
+    (photo: UserUploadedPhoto) => {
+      setPhotoLibraryError(null);
+      const curPage =
+        latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+      const existingAttachments = curPage?.attachments ?? [];
+      const existingStickers = curPage?.stickers ?? [];
+      const nextZ = getNextScrapbookZIndex(existingAttachments, existingStickers);
+
+      const img = new Image();
+      img.onload = () => {
+        const naturalW = img.naturalWidth || 320;
+        const naturalH = img.naturalHeight || 240;
+        const ratio = naturalH > 0 ? naturalW / naturalH : 1;
+        const w = Math.min(196, Math.max(110, naturalW));
+        const h = Math.min(250, Math.max(90, Math.round(w / ratio)));
+        const attachment: JournalAttachment = {
+          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          objectKey: photo.objectKey,
+          url: photo.url,
+          width: w,
+          height: h + 24,
+          x: Math.round((JOURNAL_PAGE_WIDTH - w) / 2),
+          y: 120,
+          rotation: -2,
+          zIndex: nextZ,
+          style: "polaroid",
+          filter: "none",
+          caption: "",
+        };
+        handleStartPhotoPreview({
+          attachment,
+          pendingFile: photo.pendingFile ?? null,
+          sourceLabel: photo.label,
+        });
+      };
+      img.onerror = () => {
+        setPhotoLibraryError("Unable to load this photograph for preview.");
+      };
+      img.src = photo.url;
+    },
+    [handleStartPhotoPreview]
   );
 
   const handleSwitchDesktopMode = useCallback(
@@ -3510,6 +3627,8 @@ export default function JournalEditor() {
           textareaRef.current?.focus();
         });
       }
+    } else if (rawMode === "edit") {
+      setDesktopEditorMode("edit");
     }
 
     if (rawPrompt !== null) {
@@ -3743,7 +3862,7 @@ export default function JournalEditor() {
     <section
       ref={writingDeskWrapRef}
       className={`writing-desk-wrap ${isFocusModeActive ? "is-focus-mode" : ""} ${
-        isMobileViewport ? "is-mobile-journal" : ""
+        isMobileViewport && !isEditStudio ? "is-mobile-journal" : ""
       } ${isWritingMode ? "is-desktop-writing-mode" : ""} ${
         isEditStudio ? "is-edit-studio" : ""
       } ${modeTransition.phase === "out" ? "is-mode-transition-out" : ""} ${
@@ -3899,6 +4018,9 @@ export default function JournalEditor() {
             isMobileViewport={isMobileViewport}
             activeNotebook={activeNotebook}
             activeNotebookId={activeNotebookId}
+            userPhotos={userPhotos}
+            uploadingPhoto={uploadingLibraryPhoto}
+            photoUploadError={photoLibraryError}
             pages={cadernoPaginas}
             currentPageIndex={currentPageIndex}
             canAdvancePage={podeAvancarPagina}
@@ -3920,7 +4042,10 @@ export default function JournalEditor() {
             }}
             onCloseDrawer={() => setEditDrawerOpen(false)}
             onGuestUploadLocked={() => setGuestPhotoNoticeOpen(true)}
-            onStartPhotoPreview={handleStartPhotoPreview}
+            onUploadDevicePhoto={(file) => {
+              void handleUploadLibraryPhoto(file);
+            }}
+            onSelectUserPhoto={handleSelectLibraryPhoto}
             onCommitPhotoPreview={() => {
               void commitPendingPhotoInternal();
             }}
@@ -4231,7 +4356,7 @@ export default function JournalEditor() {
               </div>
             </div>
 
-            {isMobileViewport && !isFocusModeActive && !isEditStudio && (
+            {isMobileViewport && !isFocusModeActive && (
               <nav
                 className="mobile-journal-bottom-nav"
                 aria-label="Journal page navigation"

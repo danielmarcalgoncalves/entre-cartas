@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
-import type { CuratedArchivePhoto } from "@/lib/curated-vintage-archive";
+import {
+  mergeUserUploadedPhotos,
+  type ApiMediaItem,
+  type UserUploadedPhoto,
+} from "@/lib/user-uploaded-photos";
 import {
   ACTIVE_NOTEBOOK_ID_KEY,
   JOURNAL_UPDATED_EVENT,
@@ -40,6 +44,7 @@ import JournalCoverSurface from "@/components/cover/JournalCoverSurface";
 import CoverEditorSidebar, {
   type CoverSidebarTabId,
 } from "@/components/cover/CoverEditorSidebar";
+import type { StickerDefinition } from "@/lib/scrapbook-stickers";
 import "@/components/journal/edit-studio/journal-edit-studio.css";
 import "@/components/cover/cover-editor.css";
 
@@ -140,6 +145,10 @@ export default function JournalCoverEditor({
   const [canvasScale, setCanvasScale] = useState<number>(0.82);
 
   // Upload & Save state
+  const [apiUserPhotos, setApiUserPhotos] = useState<ApiMediaItem[]>([]);
+  const [sessionUploadedPhotos, setSessionUploadedPhotos] = useState<
+    UserUploadedPhoto[]
+  >([]);
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
@@ -191,7 +200,7 @@ export default function JournalCoverEditor({
       const availW = node.clientWidth || window.innerWidth;
       const availH = node.clientHeight || window.innerHeight - 110;
       const padX = window.innerWidth <= 768 ? 36 : 96;
-      const padY = window.innerWidth <= 768 ? 92 : 104;
+      const padY = window.innerWidth <= 768 ? 48 : 64;
       const maxW = Math.max(180, availW - padX);
       const maxH = Math.max(250, availH - padY);
       const nextScale = Math.min(
@@ -304,20 +313,26 @@ export default function JournalCoverEditor({
           }
         }
 
-        // Default when accessed from submenu without an explicit journal context:
-        // show State 1 ("Choose a Journal to Edit" selection modal)
+        // Default when accessed from main submenu without an explicit journal query param:
+        // preserve the user's currently selected journal and load its saved cover directly.
         if (userNbs.length > 0) {
           let activeId: string | null = null;
           try {
             activeId = window.localStorage.getItem(ACTIVE_NOTEBOOK_ID_KEY);
           } catch {}
-          const backgroundNb =
-            (activeId ? userNbs.find((n) => n.id === activeId) : null) ||
-            userNbs[0];
-          const bgDesign = backgroundNb.capa
-            ? normalizeCoverDesign(backgroundNb.capa, backgroundNb.corCapa)
-            : createBlankCoverDesign(backgroundNb.corCapa);
-          setNotebook(backgroundNb);
+          const matchedActive = activeId
+            ? userNbs.find((n) => n.id === activeId)
+            : null;
+          if (matchedActive) {
+            loadExistingJournalIntoEditor(matchedActive);
+            setLoadingNotebook(false);
+            return;
+          }
+          const fallbackNb = userNbs[0];
+          const bgDesign = fallbackNb.capa
+            ? normalizeCoverDesign(fallbackNb.capa, fallbackNb.corCapa)
+            : createBlankCoverDesign(fallbackNb.corCapa);
+          setNotebook(fallbackNb);
           setDraft(bgDesign);
           setSavedSnapshot(serializeCoverDesignForComparison(bgDesign));
         } else {
@@ -361,6 +376,35 @@ export default function JournalCoverEditor({
       window.removeEventListener("storage", syncList);
     };
   }, [user?.id]);
+
+  // Fetch user's own uploaded media from MinIO
+  useEffect(() => {
+    if (authLoading || !user?.id) {
+      setApiUserPhotos([]);
+      setSessionUploadedPhotos([]);
+      return;
+    }
+    let cancelled = false;
+    api.journal
+      .listMedia()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.items)) {
+          setApiUserPhotos(res.items);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setApiUserPhotos([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user?.id]);
+
+  const userPhotos = useMemo(
+    () =>
+      mergeUserUploadedPhotos(apiUserPhotos, allNotebooks, sessionUploadedPhotos),
+    [apiUserPhotos, allNotebooks, sessionUploadedPhotos]
+  );
 
   const currentSnapshot = useMemo(
     () => serializeCoverDesignForComparison(draft),
@@ -494,7 +538,7 @@ export default function JournalCoverEditor({
 
   const resolveReturnDestination = useCallback(
     (createdNotebookId?: string) => {
-      if (fromParam === "my-shelf") return "/my-shelf";
+      if (fromParam === "my-shelf" || fromParam === "my-collection") return "/my-shelf";
       if (fromParam === "journal") {
         return createdNotebookId
           ? `/journal?notebook=${encodeURIComponent(createdNotebookId)}`
@@ -652,7 +696,12 @@ export default function JournalCoverEditor({
         setSavedSnapshot(serializeCoverDesignForComparison(finalizedDesign));
         setFlowState("edit-existing");
 
-        if (fromParam === "my-shelf" || fromParam === "journal" || fromParam === "my-desk") {
+        if (
+          fromParam === "my-shelf" ||
+          fromParam === "my-collection" ||
+          fromParam === "journal" ||
+          fromParam === "my-desk"
+        ) {
           router.push(resolveReturnDestination(createdNb.id));
         } else {
           setSaveFeedback({
@@ -717,7 +766,7 @@ export default function JournalCoverEditor({
       playPaperSound();
       setSaveFeedback({
         type: "success",
-        message: "Cover saved. Your Desk, Shelf, and 3D Journal now show this cover.",
+        message: "Cover saved. Your Desk, Collection, and 3D Journal now show this cover.",
       });
       return true;
     } catch (err: any) {
@@ -918,69 +967,101 @@ export default function JournalCoverEditor({
         setUploadError("Photograph exceeds the 5 MB size limit.");
         return;
       }
-      if (draft.elements.length >= COVER_MAX_ELEMENTS) {
-        setUploadError(`Covers support up to ${COVER_MAX_ELEMENTS} elements.`);
-        return;
-      }
 
       setUploadingPhoto(true);
       try {
-        const printableCenterX =
-          COVER_SPINE_SAFE_LEFT + (COVER_CANVAS_WIDTH - COVER_SPINE_SAFE_LEFT) / 2;
-
         if (flowState === "edit-new") {
           const previewUrl = URL.createObjectURL(file);
           objectUrlsToCleanupRef.current.push(previewUrl);
-          const dims = await measureImageDimensions(previewUrl);
-          const ratio = dims.height > 0 ? dims.width / dims.height : 1;
-          const w = Math.min(220, Math.max(120, Math.round(dims.width * 0.38)));
-          const h = Math.min(280, Math.max(96, Math.round(w / ratio)));
-          const elemId = `cover-img-${Date.now()}-${Math.random()
-            .toString(36)
-            .slice(2, 7)}`;
-
-          pendingNewFilesRef.current.set(elemId, file);
-
-          const nextImage: CoverImageElement = {
-            id: elemId,
-            kind: "image",
+          const stagedItem: UserUploadedPhoto = {
+            id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             objectKey: `pending-upload:${file.name}`,
             url: previewUrl,
-            width: w,
-            height: h,
-            x: Math.round(printableCenterX - w / 2),
-            y: Math.round((COVER_CANVAS_HEIGHT - h) / 2),
-            rotation: 0,
-            zIndex: getNextZIndex(draft.elements),
-            style: "plain",
-            borderlessContour: "none",
-            filter: "none",
-            caption: "",
+            label: file.name,
+            uploadedAt: new Date().toISOString(),
+            pendingFile: file,
           };
-
           playPaperSound();
-          commitDesignChange((prev) => ({
-            ...prev,
-            elements: [...prev.elements, nextImage],
-          }));
-          setSelectedElementId(nextImage.id);
-          setActiveTab("element");
-          setDrawerOpen(true);
+          setSessionUploadedPhotos((prev) => [stagedItem, ...prev]);
           return;
         }
 
         if (!notebook) return;
         const uploaded = await api.journal.uploadMedia(notebook.id, file);
-        const dims = await measureImageDimensions(uploaded.url);
+        const uploadedItem: UserUploadedPhoto = {
+          id: uploaded.objectKey,
+          objectKey: uploaded.objectKey,
+          url: uploaded.url,
+          label: file.name,
+          uploadedAt: new Date().toISOString(),
+        };
+        playPaperSound();
+        setSessionUploadedPhotos((prev) => [
+          uploadedItem,
+          ...prev.filter((item) => item.objectKey !== uploadedItem.objectKey),
+        ]);
+      } catch (err: any) {
+        setUploadError(err?.message || "Failed to upload cover photograph.");
+      } finally {
+        setUploadingPhoto(false);
+      }
+    },
+    [user?.id, flowState, notebook]
+  );
+
+  const handleSelectUserPhoto = useCallback(
+    async (photo: UserUploadedPhoto) => {
+      if (draft.elements.length >= COVER_MAX_ELEMENTS) {
+        setUploadError(`Covers support up to ${COVER_MAX_ELEMENTS} elements.`);
+        return;
+      }
+      setUploadError(null);
+
+      const printableCenterX =
+        COVER_SPINE_SAFE_LEFT + (COVER_CANVAS_WIDTH - COVER_SPINE_SAFE_LEFT) / 2;
+      const elemId = `cover-img-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
+
+      try {
+        let resolvedObjectKey = photo.objectKey;
+        let resolvedUrl = photo.url;
+
+        if (photo.pendingFile && flowState === "edit-existing" && notebook) {
+          setUploadingPhoto(true);
+          const uploaded = await api.journal.uploadMedia(
+            notebook.id,
+            photo.pendingFile
+          );
+          resolvedObjectKey = uploaded.objectKey;
+          resolvedUrl = uploaded.url;
+          setSessionUploadedPhotos((prev) =>
+            prev.map((item) =>
+              item.id === photo.id
+                ? {
+                    ...item,
+                    id: uploaded.objectKey,
+                    objectKey: uploaded.objectKey,
+                    url: uploaded.url,
+                    pendingFile: null,
+                  }
+                : item
+            )
+          );
+        } else if (photo.pendingFile && flowState === "edit-new") {
+          pendingNewFilesRef.current.set(elemId, photo.pendingFile);
+        }
+
+        const dims = await measureImageDimensions(resolvedUrl);
         const ratio = dims.height > 0 ? dims.width / dims.height : 1;
         const w = Math.min(220, Math.max(120, Math.round(dims.width * 0.38)));
         const h = Math.min(280, Math.max(96, Math.round(w / ratio)));
 
         const nextImage: CoverImageElement = {
-          id: `cover-img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          id: elemId,
           kind: "image",
-          objectKey: uploaded.objectKey,
-          url: uploaded.url,
+          objectKey: resolvedObjectKey,
+          url: resolvedUrl,
           width: w,
           height: h,
           x: Math.round(printableCenterX - w / 2),
@@ -1002,50 +1083,56 @@ export default function JournalCoverEditor({
         setActiveTab("element");
         setDrawerOpen(true);
       } catch (err: any) {
-        setUploadError(err?.message || "Failed to upload cover photograph.");
+        setUploadError(err?.message || "Failed to place cover photograph.");
       } finally {
         setUploadingPhoto(false);
       }
     },
-    [user?.id, draft.elements, flowState, notebook, commitDesignChange]
+    [draft.elements, flowState, notebook, commitDesignChange]
   );
 
-  const handleInsertArchivePhoto = useCallback(
-    (photo: CuratedArchivePhoto) => {
+  const handleInsertSticker = useCallback(
+    (sticker: StickerDefinition) => {
+      if (!sticker.url) return;
       if (draft.elements.length >= COVER_MAX_ELEMENTS) {
         setUploadError(`Covers support up to ${COVER_MAX_ELEMENTS} elements.`);
         return;
       }
       setUploadError(null);
+
       const printableCenterX =
         COVER_SPINE_SAFE_LEFT + (COVER_CANVAS_WIDTH - COVER_SPINE_SAFE_LEFT) / 2;
-      const w = Math.min(210, photo.width);
-      const h = Math.round((photo.height / Math.max(photo.width, 1)) * w);
+      const elemId = `cover-stk-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
+      const w = sticker.defaultWidth;
+      const h = sticker.defaultHeight;
+      const offset = (draft.elements.length % 5) * 14 - 28;
 
-      const nextImage: CoverImageElement = {
-        id: `cover-img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      const nextStickerEl: CoverImageElement = {
+        id: elemId,
         kind: "image",
-        objectKey: `curated:${photo.id}`,
-        url: photo.url,
+        objectKey: `sticker:${sticker.id}`,
+        url: sticker.url,
         width: w,
         height: h,
-        x: Math.round(printableCenterX - w / 2),
-        y: Math.round((COVER_CANVAS_HEIGHT - h) / 2),
+        x: Math.round(printableCenterX - w / 2 + offset),
+        y: Math.round((COVER_CANVAS_HEIGHT - h) / 2 + offset),
         rotation: 0,
         zIndex: getNextZIndex(draft.elements),
         style: "plain",
         borderlessContour: "none",
         filter: "none",
-        caption: photo.title,
+        caption: "",
       };
 
+      playPaperSound();
       commitDesignChange((prev) => ({
         ...prev,
-        elements: [...prev.elements, nextImage],
+        elements: [...prev.elements, nextStickerEl],
       }));
-      setSelectedElementId(nextImage.id);
-      setActiveTab("element");
-      setDrawerOpen(true);
+      setSelectedElementId(nextStickerEl.id);
+      setEditingTextId(null);
     },
     [draft.elements, commitDesignChange]
   );
@@ -1214,8 +1301,8 @@ export default function JournalCoverEditor({
               <path d="m15 18-6-6 6-6" />
             </svg>
             <span>
-              {fromParam === "my-shelf"
-                ? "Back to My Shelf"
+              {fromParam === "my-shelf" || fromParam === "my-collection"
+                ? "Back to My Collection"
                 : fromParam === "journal"
                 ? "Back to Journal"
                 : "Back to My Desk"}
@@ -1363,17 +1450,23 @@ export default function JournalCoverEditor({
           isMobileViewport={isMobileViewport}
           uploadingPhoto={uploadingPhoto}
           uploadError={uploadError}
+          userPhotos={userPhotos}
           backgroundColorId={draft.backgroundColorId}
           elements={draft.elements}
           selectedElement={selectedElement}
           onSelectTab={(tab) => {
+            if (activeTab === tab) {
+              setDrawerOpen((prev) => !prev);
+              return;
+            }
             setActiveTab(tab);
             setDrawerOpen(true);
           }}
           onCloseDrawer={() => setDrawerOpen(false)}
           onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
           onUploadPhotoFile={(file) => void handleUploadPhotoFile(file)}
-          onInsertArchivePhoto={handleInsertArchivePhoto}
+          onSelectUserPhoto={(photo) => void handleSelectUserPhoto(photo)}
+          onInsertSticker={handleInsertSticker}
           onAddTextElement={handleAddTextElement}
           onSelectElement={handleSelectElement}
           onRequestEditText={(id) => {
@@ -1764,7 +1857,7 @@ export default function JournalCoverEditor({
 
                 <div className="ce-modal-footer">
                   <span style={{ fontSize: "12px", opacity: 0.76 }}>
-                    Shelf capacity: {allNotebooks.length}/{journalLimit} volumes
+                    Collection capacity: {allNotebooks.length}/{journalLimit} volumes
                   </span>
                   <div style={{ display: "flex", gap: "8px" }}>
                     {allNotebooks.length > 0 && (

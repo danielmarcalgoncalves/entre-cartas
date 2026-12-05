@@ -1,0 +1,609 @@
+/* ==========================================================================
+   BETWEEN LETTERS — MY COLLECTION: PERSONAL JOURNALS ON THE MY DESK WOOD SURFACE
+   Uses the exact My Desk wooden table background and ambient lighting,
+   hosting significantly larger, upright-portrait, closely grouped journals
+   with preserved My Desk GSAP hover and focus animations.
+   ========================================================================== */
+
+.mc-env {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  color: #efe2c8;
+  background-color: #1c0d06;
+  box-sizing: border-box;
+  overflow-x: clip;
+  user-select: none;
+}
+
+/* Exact wooden table background asset & rendering from My Desk */
+.mc-desk-wood-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-color: #1c0d06;
+  background-image: url("/images/nova-ui/desk-wood-bg-hd.jpg");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+/* Exact warm overhead ambient desk lighting & vignette from My Desk */
+.mc-desk-ambient-lighting {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 76% 72% at 52% 46%,
+    rgba(255, 218, 170, 0.09) 0%,
+    rgba(38, 17, 6, 0.24) 62%,
+    rgba(10, 4, 1, 0.72) 100%
+  );
+  z-index: 1;
+}
+
+/* Integrated Subtle Wooden Table Header */
+.mc-header {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 12px clamp(18px, 3vw, 44px) 13px;
+  background: linear-gradient(
+    180deg,
+    rgba(20, 10, 4, 0.56) 0%,
+    rgba(16, 8, 3, 0.24) 72%,
+    rgba(16, 8, 3, 0) 100%
+  );
+  border-bottom: 1px solid rgba(218, 179, 112, 0.14);
+}
+
+.mc-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mc-header-title {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(23px, 2.3vw, 31px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f4e6c9;
+  text-shadow: 0 2px 4px rgba(5, 2, 0, 0.75);
+  line-height: 1;
+}
+
+.mc-header-title em {
+  font-style: italic;
+  color: #dab370;
+}
+
+.mc-header-count {
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c8b28d;
+  white-space: nowrap;
+}
+
+.mc-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.mc-header-upgrade {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.3);
+  background: rgba(24, 14, 7, 0.72);
+  color: #e6cfa3;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.mc-header-upgrade:hover {
+  border-color: rgba(232, 198, 138, 0.65);
+  background: rgba(44, 26, 13, 0.9);
+}
+
+.mc-new-journal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 6px;
+  border: 1px solid rgba(224, 186, 122, 0.48);
+  background: linear-gradient(180deg, #6e3b1d 0%, #4d2610 100%);
+  color: #faf0dc;
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 rgba(248, 224, 178, 0.22),
+    0 4px 12px rgba(5, 2, 0, 0.55);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+
+.mc-new-journal-btn:hover {
+  filter: brightness(1.1);
+  border-color: rgba(240, 206, 148, 0.78);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   FULL-SCREEN WOODEN TABLE WORKSPACE
+   CRITICAL: Never set z-index, transform, overflow:hidden, or isolation here
+   so focused selected journals lift above .mc-selection-backdrop (z-index: 95).
+   ========================================================================== */
+
+.mc-table-workspace {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.mc-table-surface {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+}
+
+/* Empty Collection Plaque (0 journals created — zero fake notebooks) */
+.mc-empty-table-wrap {
+  position: relative;
+  z-index: 2;
+  min-height: calc(100dvh - 110px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+}
+
+.mc-empty-table-notice {
+  position: relative;
+  padding: 28px 30px;
+  max-width: 440px;
+  text-align: center;
+  border-radius: 10px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  background: rgba(20, 11, 6, 0.84);
+  box-shadow: 0 18px 42px rgba(4, 2, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.mc-empty-table-notice h2 {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 26px;
+  font-weight: 600;
+  color: #f4e6c9;
+}
+
+.mc-empty-table-notice p {
+  margin: 0;
+  font-family: var(--sans, sans-serif);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #c9b595;
+}
+
+/* ==========================================================================
+   INDIVIDUAL COLLECTION JOURNAL SLOT (ANCHOR + MOVER + DESK JOURNAL)
+   - .mc-journal-anchor stays untransformed at its resting tabletop coordinate
+     so getBoundingClientRect() measures exact static position at all times.
+   - .mc-journal-mover owns base rotation/scale AND focused center transition.
+   - Inside .mc-journal-mover, DeskJournalObject owns the My Desk GSAP hover.
+   ========================================================================== */
+
+.mc-journal-anchor {
+  position: absolute;
+  width: 340px;
+  height: 481px;
+  z-index: calc(2 + var(--base-z, 1));
+  pointer-events: none;
+  overflow: visible;
+}
+
+@media (hover: hover) {
+  .mc-table-surface:not(.has-selection) .mc-journal-anchor:hover,
+  .mc-table-surface:not(.has-selection) .mc-journal-anchor:focus-within {
+    z-index: 60;
+  }
+}
+
+.mc-journal-anchor.is-selected {
+  z-index: 115;
+}
+
+.mc-journal-anchor.is-closing {
+  z-index: 112;
+}
+
+.mc-journal-mover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  outline: none;
+  display: block;
+  overflow: visible;
+  transform-origin: center center;
+  transform:
+    translate3d(0px, 0px, 0px)
+    rotate(var(--base-rot, 0deg))
+    scale(var(--base-scale, 0.86));
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mc-journal-mover:focus-visible {
+  outline: 2px solid #e6c588;
+  outline-offset: 8px;
+  border-radius: 10px;
+}
+
+.mc-journal-anchor.is-selected .mc-journal-mover {
+  will-change: transform;
+  cursor: default;
+  transform:
+    translate3d(var(--sel-dx, 0px), var(--sel-dy, 0px), 0px)
+    rotate(0deg)
+    scale(var(--sel-scale, 1));
+}
+
+.mc-journal-anchor.is-closing .mc-journal-mover {
+  will-change: transform;
+}
+
+.mc-journal-anchor.is-newly-added .mc-journal-mover {
+  animation: mcJournalAppear 420ms ease-out;
+}
+
+@keyframes mcJournalAppear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ==========================================================================
+   FOCUS BACKDROP & SELECTED JOURNAL ACTION DOCK (WRITE + VIEW 3D)
+   ========================================================================== */
+
+.mc-selection-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(8, 4, 2, 0.72);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  cursor: pointer;
+  animation: mcFadeIn 260ms ease-out forwards;
+}
+
+@keyframes mcFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mc-selected-actions {
+  position: fixed;
+  z-index: 125;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 380px);
+  pointer-events: auto;
+  animation: mcActionsIn 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mcActionsIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.mc-selected-primary-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(207, 169, 111, 0.3);
+  background: rgba(22, 13, 7, 0.92);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+}
+
+.mc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 7px;
+  border: 1px solid rgba(207, 169, 111, 0.32);
+  background: rgba(46, 28, 16, 0.92);
+  color: #f4e6cb;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.mc-action-btn:hover {
+  background: rgba(68, 41, 22, 0.98);
+  border-color: rgba(232, 198, 138, 0.68);
+  transform: translateY(-1px);
+}
+
+.mc-action-btn:focus-visible {
+  outline: 2px solid #e6c588;
+  outline-offset: 2px;
+}
+
+.mc-action-btn--primary {
+  background: linear-gradient(180deg, #8c4824 0%, #683418 100%);
+  border-color: rgba(224, 187, 130, 0.54);
+  color: #fcf6e9;
+}
+
+.mc-action-btn--primary:hover {
+  background: linear-gradient(180deg, #9d522a 0%, #783c1d 100%);
+}
+
+.mc-action-btn--danger {
+  border-color: rgba(206, 92, 92, 0.42);
+  background: rgba(110, 28, 28, 0.6);
+  color: #fad0d0;
+}
+
+.mc-action-btn--danger:hover {
+  border-color: rgba(236, 122, 122, 0.72);
+  background: rgba(138, 34, 34, 0.82);
+}
+
+.mc-selected-meta-row {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  color: rgba(242, 224, 192, 0.82);
+}
+
+.mc-selected-title {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 13px;
+  font-style: italic;
+  color: #eedbbb;
+}
+
+.mc-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mc-close-pill,
+.mc-more-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  background: rgba(24, 14, 8, 0.84);
+  color: #d6c09a;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.mc-close-pill:hover,
+.mc-more-pill:hover {
+  border-color: #e6c588;
+  color: #fcf3e1;
+}
+
+.mc-more-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 158px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.36);
+  background: rgba(26, 16, 9, 0.98);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.74);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 130;
+}
+
+.mc-more-item {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: #efe2c8;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.mc-more-item:hover {
+  background: rgba(207, 169, 111, 0.16);
+}
+
+.mc-more-item--danger {
+  color: #f3b2b2;
+}
+
+.mc-more-item--danger:hover {
+  background: rgba(140, 36, 36, 0.45);
+}
+
+/* ==========================================================================
+   RENAME & DELETE DIALOGS (ABOVE SELECTION LAYER)
+   ========================================================================== */
+
+.mc-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(8, 4, 2, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.mc-dialog-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 12px;
+  border: 1px solid rgba(207, 169, 111, 0.36);
+  background: #1e130b;
+  color: #f4e6cb;
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.72);
+}
+
+.mc-dialog-title {
+  margin: 0 0 8px;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 24px;
+  font-weight: 600;
+  color: #f6e7c9;
+}
+
+.mc-dialog-desc {
+  margin: 0 0 16px;
+  font-family: var(--sans, sans-serif);
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cbb696;
+}
+
+.mc-dialog-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.34);
+  background: #120b06;
+  color: #f6ead4;
+  font-family: var(--sans, sans-serif);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.mc-dialog-input:focus {
+  outline: none;
+  border-color: #cfa96f;
+}
+
+.mc-dialog-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #f3a6a6;
+}
+
+.mc-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* ==========================================================================
+   RESPONSIVE ADJUSTMENTS (TABLET & MOBILE)
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  .mc-header {
+    padding: 10px 14px 11px;
+    gap: 10px;
+  }
+
+  .mc-header-upgrade {
+    display: none;
+  }
+
+  .mc-selected-primary-row {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .mc-action-btn {
+    padding: 0 14px;
+    min-height: 38px;
+    font-size: 12px;
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .mc-journal-mover,
+  .mc-selection-backdrop,
+  .mc-selected-actions,
+  .mc-journal-anchor.is-newly-added .mc-journal-mover {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

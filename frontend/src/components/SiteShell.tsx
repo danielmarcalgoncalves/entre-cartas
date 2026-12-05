@@ -41,17 +41,23 @@ const navItems: NavItem[] = [
     ),
   },
   {
-    href: "/my-shelf",
-    label: "My Shelf",
+    href: "/cover-editor",
+    label: "Edit Cover",
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 4v16" />
-        <path d="M20 4v16" />
-        <path d="M4 12h16" />
-        <path d="M4 20h16" />
-        <path d="M8 6v6" />
-        <path d="M12 5v7" />
-        <path d="M16 7v5" />
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
+        <path d="M12 8h4" />
+        <path d="M10 12h6" />
+      </svg>
+    ),
+  },
+  {
+    href: "/my-shelf",
+    label: "My Collection",
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="5" width="9" height="13" rx="1.5" transform="rotate(-8 8.5 11.5)" />
+        <rect x="11" y="6" width="9" height="13" rx="1.5" transform="rotate(7 15.5 12.5)" />
       </svg>
     ),
   },
@@ -167,6 +173,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   const isMyDeskPage =
     pathname === "/my-desk" || pathname.startsWith("/my-desk/");
+  const isMyShelfPage =
+    pathname === "/my-shelf" || pathname.startsWith("/my-shelf/");
   const isJournalPage =
     pathname === "/journal" || pathname.startsWith("/journal/");
   const isCoverEditorPage =
@@ -177,7 +185,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   const showAuthenticatedSidebar = Boolean(user);
   const isGuestPreview = !loading && !user && !isMyDeskPage;
-  const activeJournalEditTopbar =
+  const isStudioEditLayout =
     (isJournalPage && isJournalEditMode) || isCoverEditorPage;
 
   return (
@@ -185,13 +193,15 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       className={`site-wrap ${
         showAuthenticatedSidebar ? "site-wrap--with-sidebar" : "site-wrap--guest"
       } ${isMyDeskPage ? "site-wrap--my-desk" : ""} ${
+        isMyShelfPage ? "site-wrap--my-shelf" : ""
+      } ${
         isStudioRoute ? "site-wrap--journal-route" : ""
       } ${isCoverEditorPage ? "site-wrap--cover-editor" : ""} ${
-        activeJournalEditTopbar ? "site-wrap--journal-edit-mode" : ""
+        isStudioEditLayout ? "site-wrap--journal-edit-mode" : ""
       } ${
         isDiscoverPage ? "site-wrap--discover" : ""
       } ${
-        showAuthenticatedSidebar && !activeJournalEditTopbar
+        showAuthenticatedSidebar
           ? isSidebarExpanded
             ? "sidebar-is-open"
             : "sidebar-is-collapsed"
@@ -239,7 +249,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             </nav>
           </header>
-        ) : showAuthenticatedSidebar && !activeJournalEditTopbar ? (
+        ) : showAuthenticatedSidebar && !isStudioEditLayout && !isMyShelfPage ? (
           <div className="top-note">
             An intimate digital journal to write your day and cherish memories
             {isPro && (
@@ -250,7 +260,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
           </div>
         ) : null)}
 
-      {showAuthenticatedSidebar && !isStudioRoute && (
+      {showAuthenticatedSidebar && (
         <div className="mobile-auth-topbar" role="navigation" aria-label="Mobile top bar">
           <Link href="/my-desk" className="mobile-auth-topbar__brand">
             <span className="mobile-auth-topbar__seal" aria-hidden="true">✦</span>
@@ -300,7 +310,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {showAuthenticatedSidebar && isSidebarExpanded && !isStudioRoute && (
+      {showAuthenticatedSidebar && isSidebarExpanded && (
         <div
           className="mobile-sidebar-backdrop"
           onClick={() => {
@@ -315,24 +325,15 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       {showAuthenticatedSidebar && (
         <header
           ref={headerRef}
-          className={`site-header ${
-            activeJournalEditTopbar
-              ? "site-header--edit-topbar"
-              : `site-header--vertical ${isSidebarExpanded ? "is-expanded" : "is-collapsed"}`
+          className={`site-header site-header--vertical ${
+            isSidebarExpanded ? "is-expanded" : "is-collapsed"
           }`}
-          onMouseEnter={() => {
-            if (!activeJournalEditTopbar) setIsHovered(true);
-          }}
-          onMouseLeave={() => {
-            if (!activeJournalEditTopbar) setIsHovered(false);
-          }}
-          onFocusCapture={() => {
-            if (!activeJournalEditTopbar) setIsFocusedInside(true);
-          }}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          onFocusCapture={() => setIsFocusedInside(true)}
           onBlurCapture={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node)) {
               setIsFocusedInside(false);
-              if (activeJournalEditTopbar) setIsSettingsOpen(false);
             }
           }}
         >
@@ -447,14 +448,14 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 className={`nav-link nav-link--settings ${
-                  isSettingsOpen || isCoverEditorPage ? "active" : ""
+                  isSettingsOpen ? "active" : ""
                 }`}
                 onClick={() => {
                   setIsPinnedOpen(true);
                   setIsSettingsOpen((prev) => !prev);
                 }}
                 aria-expanded={isSettingsOpen}
-                title="Settings & Studio Tools"
+                title="Settings"
               >
                 <span className="nav-link-symbol" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -475,36 +476,10 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                 </span>
               </button>
 
-              {/* Settings Sub-options (Journal Cover Editor, Dark/Light Mode & Pro Club) */}
+              {/* Settings Sub-options (Dark/Light Mode & Pro Club) */}
               {isSettingsOpen && (
                 <div className="nav-submenu">
-                  {/* Option A: Journal Cover Editor */}
-                  <Link
-                    href="/cover-editor"
-                    className={`nav-submenu-item ${isCoverEditorPage ? "active" : ""}`}
-                    title="Journal Cover Editor"
-                    onClick={() => {
-                      setIsSettingsOpen(false);
-                      if (typeof window !== "undefined") {
-                        window.dispatchEvent(
-                          new CustomEvent("entre-cartas:open-cover-selector")
-                        );
-                      }
-                    }}
-                  >
-                    <span className="nav-submenu-symbol" aria-hidden="true">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
-                        <path d="M12 8h4" />
-                        <path d="M10 12h6" />
-                      </svg>
-                    </span>
-                    <span className="nav-submenu-label sidebar-collapsible-content">
-                      Cover Editor
-                    </span>
-                  </Link>
-
-                  {/* Option B: Dark / Light Mode */}
+                  {/* Option A: Dark / Light Mode */}
                   <button
                     type="button"
                     className="nav-submenu-item"
@@ -662,13 +637,18 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
       <main
         className={`site-main ${isMyDeskPage ? "site-main--desk" : ""} ${
-          isDiscoverPage ? "site-main--discover" : ""
-        } ${activeJournalEditTopbar ? "site-main--journal-edit-mode" : ""}`}
+          isMyShelfPage ? "site-main--shelf" : ""
+        } ${isDiscoverPage ? "site-main--discover" : ""} ${
+          isStudioEditLayout ? "site-main--journal-edit-mode" : ""
+        }`}
       >
         {children}
       </main>
 
-      {!isMyDeskPage && !isDiscoverPage && !activeJournalEditTopbar && (
+      {!isMyDeskPage &&
+        !isMyShelfPage &&
+        !isDiscoverPage &&
+        !isStudioEditLayout && (
         <footer className="site-footer">
           <div className="footer-inner">
             <div>

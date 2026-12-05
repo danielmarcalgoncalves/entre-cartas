@@ -172,7 +172,7 @@ export default function AboutPresentation() {
               href="/my-shelf"
               className="about-btn-secondary"
             >
-              Visit My Shelf ✦
+              Visit My Collection ✦
             </Link>
             <Link
               href="/discover"

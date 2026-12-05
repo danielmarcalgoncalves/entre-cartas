@@ -5361,6 +5361,27 @@ body,
 }
 
 /* ==================================================================== */
+/* MY SHELF — FULL-SCREEN 1980S BOOKSTORE SHELL (/my-shelf)             */
+/* ==================================================================== */
+
+.site-wrap--my-shelf {
+  min-height: 100dvh;
+  background-color: #1c0d06;
+}
+
+.site-main.site-main--shelf {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+/* ==================================================================== */
 /* INSPIRATIONS — FULL-SCREEN CIRCULAR GALLERY SHELL (/discover)        */
 /* ==================================================================== */
 
@@ -6926,6 +6947,10 @@ body,
 
 .scrapbook-inspector-preview-frame.is-sticker {
   height: clamp(74px, 11vh, 104px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 .scrapbook-inspector-preview-img {
@@ -6944,7 +6969,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  filter: none;
 }
 
 .scrapbook-inspector-meta {
@@ -7394,7 +7419,7 @@ body,
 
 /* 3. Ultrawide Displays (>= 1921px): Balanced Centering & Constrained Widths */
 @media (min-width: 1921px) {
-  .site-main:not(.site-main--desk) {
+  .site-main:not(.site-main--desk):not(.site-main--shelf) {
     max-width: 1320px;
   }
 
@@ -7544,7 +7569,7 @@ body,
     transform: translateX(-105%);
   }
 
-  .site-main:not(.site-main--desk):not(.site-main--discover) {
+  .site-main:not(.site-main--desk):not(.site-main--discover):not(.site-main--shelf) {
     width: min(100%, calc(100% - 24px));
     padding-bottom: 56px;
   }
@@ -7610,8 +7635,8 @@ body,
 }
 
 /* ==================================================================== */
-/* JOURNAL EDIT MODE: HORIZONTAL TOP GLOBAL NAVIGATION                  */
-/* Scoped strictly to .site-wrap--journal-edit-mode                     */
+/* STUDIO EDIT MODE FULL-HEIGHT SHELL (Journal Edit & Cover Editor)     */
+/* Left vertical submenu remains intact; studio fills remaining width   */
 /* ==================================================================== */
 
 .site-wrap.site-wrap--journal-edit-mode {
@@ -7620,7 +7645,6 @@ body,
   min-height: 100dvh;
   height: 100dvh;
   max-height: 100dvh;
-  padding-left: 0 !important;
   overflow: hidden;
 }
 

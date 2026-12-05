@@ -8,8 +8,8 @@
   flex: 1 1 0;
   width: 100%;
   height: 100%;
-  min-height: calc(100dvh - 52px);
-  max-height: none;
+  min-height: 0;
+  max-height: 100%;
   padding: 0 !important;
   margin: 0 !important;
   display: flex;
@@ -148,74 +148,96 @@
 }
 
 /* --------------------------------------------------------------------------
-   2. Main Workspace Row: Dual Sidebar Left + Central Journal Canvas
+   2. Main Workspace Grid: Top Tool Bar (Row 1) + Left Viewer & Right Preview (Row 2)
    -------------------------------------------------------------------------- */
-.writing-desk-container.is-edit-studio {
+.writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio {
   flex: 1 1 0;
   min-height: 0;
-  width: 100%;
+  width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
   padding: 0 !important;
-  display: flex !important;
-  flex-direction: row !important;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
   align-items: stretch !important;
-  justify-content: flex-start !important;
+  justify-items: stretch !important;
   gap: 0 !important;
   position: relative;
   overflow: hidden;
 }
 
-/* --------------------------------------------------------------------------
-   3. Dual Sidebar (68px Icon Rail + 300px Expandable Drawer)
-   -------------------------------------------------------------------------- */
-.edit-dual-sidebar {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  flex-shrink: 0;
-  min-height: 0;
-  z-index: 30;
+.writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio > .edit-icon-rail {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
 }
 
+.writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio > .edit-content-drawer {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+}
+
+.writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio > .desk-center-col.is-edit-studio-canvas,
+.writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio > .ce-canvas-area {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  order: initial !important;
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. Top Tool Selector Bar + Left Vertical Content Viewer
+   -------------------------------------------------------------------------- */
 .edit-icon-rail {
-  width: 68px;
-  min-width: 68px;
+  width: 100%;
+  min-width: 0;
   background: #17120e;
-  border-right: 1px solid rgba(207, 169, 111, 0.16);
+  border-bottom: 1px solid rgba(207, 169, 111, 0.16);
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  padding: 10px 6px;
-  gap: 8px;
-  z-index: 32;
+  padding: 6px 16px;
+  gap: 10px;
+  z-index: 26;
 }
 
 [data-theme="light"] .edit-icon-rail {
   background: #f5eee0;
-  border-right-color: rgba(138, 131, 95, 0.28);
+  border-bottom-color: rgba(138, 131, 95, 0.28);
 }
 
 .edit-icon-rail-list {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.edit-icon-rail-list::-webkit-scrollbar {
+  display: none;
 }
 
 .edit-rail-btn,
 .edit-rail-collapse-btn {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  width: 100%;
-  padding: 9px 4px;
+  gap: 7px;
+  width: auto;
+  padding: 6px 12px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: #b7a88e;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
@@ -274,26 +296,29 @@
 
 .edit-rail-label {
   font-family: var(--sans, sans-serif);
-  font-size: 9.5px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.1;
   text-align: center;
   letter-spacing: 0.02em;
 }
 
-/* Expandable Drawer */
+/* Left Vertical Content Viewer Panel */
 .edit-content-drawer {
-  width: 300px;
+  width: 312px;
+  height: 100%;
   background: #1d1712;
-  border-right: 1px solid rgba(207, 169, 111, 0.16);
+  border-right: 1px solid rgba(207, 169, 111, 0.18);
   overflow: hidden;
+  opacity: 1;
   transition:
     width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s ease,
+    opacity 0.18s ease,
     border-color 0.2s ease;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  z-index: 22;
 }
 
 .edit-content-drawer.is-collapsed {
@@ -309,8 +334,8 @@
 }
 
 .edit-content-drawer-inner {
-  width: 300px;
-  min-width: 300px;
+  width: 312px;
+  min-width: 312px;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -334,7 +359,7 @@
 .edit-drawer-title {
   margin: 0;
   font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 600;
   color: #f4e8d1;
   line-height: 1.15;
@@ -344,7 +369,7 @@
   margin: 3px 0 0;
   font-family: var(--sans, sans-serif);
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 1.38;
   color: #a99980;
 }
 
@@ -366,6 +391,9 @@
   font-size: 12px;
   cursor: pointer;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 [data-theme="light"] .edit-drawer-close-btn {
@@ -379,6 +407,25 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: 14px 14px 28px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(207, 169, 111, 0.36) transparent;
+}
+
+.edit-drawer-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.edit-drawer-scroll::-webkit-scrollbar-thumb {
+  background: rgba(207, 169, 111, 0.34);
+  border-radius: 999px;
+}
+
+[data-theme="light"] .edit-drawer-scroll {
+  scrollbar-color: rgba(140, 72, 36, 0.3) transparent;
+}
+
+[data-theme="light"] .edit-drawer-scroll::-webkit-scrollbar-thumb {
+  background: rgba(140, 72, 36, 0.28);
 }
 
 .edit-drawer-section {
@@ -546,10 +593,52 @@
   color: #2c1e12;
 }
 
+.edit-photos-upload-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .edit-photo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.edit-photos-empty {
+  padding: 16px 14px;
+  border-radius: 9px;
+  border: 1px dashed rgba(207, 169, 111, 0.24);
+  background: rgba(25, 19, 14, 0.45);
+  color: #a99980;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.edit-photos-empty-title {
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: #ebdcb9;
+}
+
+.edit-photos-empty .edit-drawer-muted {
+  margin: 0;
+  max-width: 440px;
+  line-height: 1.45;
+}
+
+[data-theme="light"] .edit-photos-empty {
+  background: rgba(255, 252, 245, 0.72);
+  border-color: rgba(138, 131, 95, 0.32);
+  color: #6b5a44;
+}
+
+[data-theme="light"] .edit-photos-empty-title {
+  color: #35281c;
 }
 
 .edit-photo-thumb-card {
@@ -649,7 +738,7 @@
 .edit-sticker-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px 8px;
 }
 
 .edit-sticker-card {
@@ -657,33 +746,46 @@
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 8px 5px;
-  border-radius: 8px;
-  border: 1px solid rgba(207, 169, 111, 0.16);
-  background: rgba(252, 246, 234, 0.06);
+  padding: 6px 4px;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: #e6dac4;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.16s ease, color 0.15s ease;
 }
 
 .edit-sticker-card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(207, 169, 111, 0.5);
-  background: rgba(252, 246, 234, 0.12);
+  transform: scale(1.06);
+  color: #fff6e5;
+}
+
+.edit-sticker-card:focus-visible {
+  outline: 1.5px dashed rgba(207, 169, 111, 0.72);
+  outline-offset: 2px;
 }
 
 [data-theme="light"] .edit-sticker-card {
-  background: #fdf9f0;
-  border-color: rgba(138, 131, 95, 0.26);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   color: #3a291a;
 }
 
+[data-theme="light"] .edit-sticker-card:hover {
+  color: #1f140a;
+}
+
 .edit-sticker-svg {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .edit-sticker-name {
@@ -942,6 +1044,17 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.edit-element-thumb.is-sticker {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.edit-element-thumb.is-sticker img {
+  object-fit: contain;
 }
 
 .edit-element-info {
@@ -1496,33 +1609,37 @@
 /* --------------------------------------------------------------------------
    5. Responsive Breakpoints (Laptops, Tablets, Mobile)
    -------------------------------------------------------------------------- */
-@media (max-width: 1279px) {
+@media (max-width: 1200px) {
   .edit-content-drawer {
-    width: 260px;
+    width: 268px;
   }
 
   .edit-content-drawer-inner {
-    width: 260px;
-    min-width: 260px;
+    width: 268px;
+    min-width: 268px;
   }
 }
 
 @media (max-width: 1024px) {
-  .writing-desk-container.is-edit-studio {
-    position: relative;
+  .edit-icon-rail {
+    padding: 6px 12px;
   }
 
   .edit-content-drawer {
-    position: absolute;
-    top: 0;
-    left: 68px;
-    bottom: 0;
-    z-index: 35;
-    box-shadow: 16px 0 36px rgba(0, 0, 0, 0.45);
+    width: 256px;
+  }
+
+  .edit-content-drawer-inner {
+    width: 256px;
+    min-width: 256px;
+  }
+
+  .edit-drawer-scroll {
+    padding: 12px 12px 24px;
   }
 
   .desk-center-col.is-edit-studio-canvas {
-    padding: 16px 14px 36px;
+    padding: 16px 14px 32px;
   }
 }
 
@@ -1540,70 +1657,65 @@
     display: none;
   }
 
-  .writing-desk-container.is-edit-studio {
-    flex-direction: column !important;
+  .writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
   }
 
-  .desk-center-col.is-edit-studio-canvas {
-    padding: 12px 8px 82px;
+  .writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio > .desk-center-col.is-edit-studio-canvas,
+  .writing-desk-wrap.is-edit-studio .writing-desk-container.is-edit-studio > .ce-canvas-area {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
   }
 
   .edit-icon-rail {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    height: 60px;
-    flex-direction: row;
+    padding: 5px 10px;
+    gap: 6px;
     align-items: center;
-    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
-    border-right: none;
-    border-top: 1px solid rgba(207, 169, 111, 0.24);
-    z-index: 50;
   }
 
   .edit-icon-rail-list {
-    flex-direction: row;
-    flex: 1 1 0;
-    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 4px;
   }
 
-  .edit-rail-btn {
-    padding: 6px 4px;
-  }
-
+  .edit-rail-btn,
   .edit-rail-collapse-btn {
-    display: none;
+    padding: 5px 8px;
+    gap: 5px;
+  }
+
+  .edit-rail-label {
+    font-size: 11px;
   }
 
   .edit-drawer-backdrop {
-    position: fixed;
+    grid-column: 1;
+    grid-row: 2;
+    position: absolute;
     inset: 0;
-    background: rgba(10, 7, 4, 0.56);
-    z-index: 44;
+    background: rgba(10, 7, 4, 0.52);
+    z-index: 32;
   }
 
   .edit-content-drawer {
-    position: fixed;
+    grid-column: 1;
+    grid-row: 2;
+    position: absolute;
+    top: 0;
+    bottom: 0;
     left: 0;
-    right: 0;
-    top: auto;
-    bottom: 60px;
-    width: 100% !important;
-    height: 54dvh;
-    max-height: 54dvh;
-    border-right: none;
-    border-top: 1px solid rgba(207, 169, 111, 0.34);
-    border-radius: 14px 14px 0 0;
-    box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
-    z-index: 45;
+    width: min(86vw, 312px) !important;
+    max-width: 100%;
+    height: 100%;
+    z-index: 35;
+    box-shadow: 16px 0 38px rgba(0, 0, 0, 0.52);
+    transform: translateX(0);
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
   }
 
   .edit-content-drawer.is-collapsed {
-    width: 100% !important;
-    transform: translateY(105%);
+    transform: translateX(-105%);
     opacity: 0;
     pointer-events: none;
   }
@@ -1613,25 +1725,43 @@
     min-width: 0;
   }
 
+  .edit-drawer-header {
+    padding: 12px 14px 10px;
+  }
+
+  .edit-drawer-title {
+    font-size: 17px;
+  }
+
+  .edit-drawer-scroll {
+    padding: 12px 12px 24px;
+  }
+
+  .desk-center-col.is-edit-studio-canvas {
+    padding: 12px 10px 28px;
+  }
+
+  .desk-center-col.is-edit-studio-canvas .sheet-stage-wrapper {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .desk-center-col.is-edit-studio-canvas .sheet-nav-arrow {
+    display: none;
+  }
+
   .edit-sticker-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .edit-content-drawer.is-preview-compact {
-    height: 42dvh;
-    max-height: 42dvh;
-  }
-
   .edit-canvas-preview-bar {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: 68px;
-    max-width: none;
+    position: sticky;
+    bottom: 12px;
+    max-width: calc(100% - 12px);
     border-radius: 12px;
     justify-content: space-between;
     padding: 8px 10px;
-    z-index: 42;
+    z-index: 30;
   }
 
   .edit-canvas-preview-name {

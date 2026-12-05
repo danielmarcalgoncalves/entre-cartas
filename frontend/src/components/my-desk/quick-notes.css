@@ -1,0 +1,579 @@
+/* ============================================================================
+   BETWEEN LETTERS — MY DESK QUICK NOTES (FLOATING VINTAGE NOTEPAD)
+   Single-page stationery notepad anchored at the bottom-left edge of My Desk.
+   States:
+     1. Resting / Hidden: ~55px leather binding visible, -1.5deg tilt
+     2. Hover / Slightly Pulled: peeks further upward, -0.5deg tilt
+     3. Active / Open: fully revealed at 0deg with continuous ruled paper
+   ============================================================================ */
+
+.quick-notes-pad {
+  --qn-left: 32px;
+  --qn-bottom: 24px;
+  --qn-peek: 55px;
+  --qn-hover-peek: 64px;
+  --qn-width: 344px;
+  --qn-height: 416px;
+  --qn-header-height: 55px;
+  --qn-line-height: 28px;
+  --qn-pad-top: 8px;
+
+  position: fixed;
+  left: var(--qn-left);
+  bottom: var(--qn-bottom);
+  width: var(--qn-width);
+  height: var(--qn-height);
+  max-height: calc(100dvh - 88px);
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 50% 0%;
+  transform: translateY(calc(100% - var(--qn-peek) + var(--qn-bottom))) rotate(-1.5deg);
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  user-select: none;
+}
+
+/* Desktop authenticated sidebar is 72px wide at left: 0 (z-index: 80).
+   Offset Quick Notes by 72px on >768px so it sits 32px from the desk's left edge
+   without clipping under or covering sidebar controls. */
+@media (min-width: 769px) {
+  .site-wrap--with-sidebar .quick-notes-pad {
+    --qn-left: calc(72px + 32px);
+  }
+}
+
+.quick-notes-pad.is-hovered:not(.is-open) {
+  transform: translateY(calc(100% - var(--qn-hover-peek) + var(--qn-bottom))) rotate(-0.5deg);
+}
+
+.quick-notes-pad.is-open {
+  transform: translateY(0) rotate(0deg);
+}
+
+/* GPU-composited deeper shadow layer (animates opacity only, zero layout/paint thrash) */
+.quick-notes-shadow-elevated {
+  position: absolute;
+  inset: 2px 3px -6px 3px;
+  border-radius: 7px 7px 5px 5px;
+  box-shadow:
+    0 22px 46px rgba(6, 2, 0, 0.72),
+    0 8px 18px rgba(10, 4, 1, 0.52);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+}
+
+.quick-notes-pad.is-hovered .quick-notes-shadow-elevated {
+  opacity: 0.45;
+}
+
+.quick-notes-pad.is-open .quick-notes-shadow-elevated {
+  opacity: 1;
+}
+
+/* Main physical notepad body */
+.quick-notes-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px 6px 4px 4px;
+  overflow: hidden;
+  box-shadow:
+    0 8px 22px rgba(8, 3, 1, 0.54),
+    0 2px 6px rgba(12, 5, 1, 0.42);
+  border: 1px solid rgba(52, 27, 12, 0.88);
+  background-color: #2c1608;
+}
+
+/* ============================================================================
+   TOP LEATHER BINDING HEADER (55px height matches resting peek)
+   ============================================================================ */
+.quick-notes-header {
+  position: relative;
+  height: var(--qn-header-height);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 2px 15px;
+  box-sizing: border-box;
+  background:
+    linear-gradient(
+      180deg,
+      #4a2811 0%,
+      #391d0b 38%,
+      #2b1507 88%,
+      #221005 100%
+    );
+  border-bottom: 1px solid rgba(20, 8, 2, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 206, 148, 0.22),
+    inset 0 -1px 0 rgba(14, 6, 1, 0.72),
+    0 3px 8px rgba(16, 7, 2, 0.35);
+  z-index: 3;
+}
+
+/* Subtle organic leather grain matching Between Letters bindings */
+.quick-notes-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.26;
+  background-image:
+    radial-gradient(rgba(255, 228, 185, 0.16) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(10, 4, 0, 0.45) 0.9px, transparent 0.9px);
+  background-size: 7px 7px, 11px 11px;
+  background-position: 0 0, 3px 4px;
+}
+
+/* Gold-bronze saddle stitching along the binding bottom edge */
+.quick-notes-header::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 5px;
+  height: 0;
+  border-bottom: 1px dashed rgba(218, 179, 116, 0.42);
+  pointer-events: none;
+}
+
+/* Small leather grip impression at top center */
+.quick-notes-grip {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(226, 189, 126, 0.32);
+  box-shadow: inset 0 1px 1px rgba(12, 5, 1, 0.65);
+  pointer-events: none;
+}
+
+/* Full-header accessible trigger when collapsed */
+.quick-notes-open-trigger {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.quick-notes-open-trigger:focus-visible {
+  box-shadow: inset 0 0 0 2px #cfa96f;
+}
+
+.quick-notes-brand {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.quick-notes-title {
+  margin: 0;
+  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  color: #f1d9ab;
+  text-shadow: 0 1px 2px rgba(10, 4, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* Subtle embossed brass tab cue visible while collapsed */
+.quick-notes-peek-cue {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(222, 184, 116, 0.34);
+  background: rgba(20, 9, 3, 0.42);
+  color: #e4c48a;
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  pointer-events: none;
+  transition: opacity 220ms ease, border-color 220ms ease, color 220ms ease;
+}
+
+.quick-notes-pad.is-hovered .quick-notes-peek-cue {
+  border-color: rgba(235, 202, 142, 0.65);
+  color: #f6e4bf;
+}
+
+.quick-notes-pad.is-open .quick-notes-peek-cue {
+  display: none;
+}
+
+/* Header actions (only shown and interactive when open) */
+.quick-notes-header-actions {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.quick-notes-pad:not(.is-open) .quick-notes-header-actions {
+  display: none;
+}
+
+.quick-notes-status {
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgba(232, 204, 156, 0.82);
+  white-space: nowrap;
+  padding-right: 2px;
+}
+
+.quick-notes-status.is-error {
+  color: #f2b4a5;
+}
+
+.quick-notes-status-retry {
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(242, 180, 165, 0.48);
+  background: rgba(140, 48, 32, 0.35);
+  color: #ffe2da;
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quick-notes-status-retry:hover {
+  background: rgba(168, 56, 36, 0.55);
+}
+
+.quick-notes-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 3px;
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.quick-notes-btn:focus-visible {
+  outline: 2px solid #cfa96f;
+  outline-offset: 2px;
+}
+
+.quick-notes-btn--clear {
+  border: 1px solid rgba(222, 184, 116, 0.28);
+  background: rgba(22, 10, 3, 0.35);
+  color: rgba(238, 214, 172, 0.84);
+}
+
+.quick-notes-btn--clear:hover:not(:disabled) {
+  border-color: rgba(232, 164, 138, 0.58);
+  background: rgba(110, 42, 26, 0.42);
+  color: #fbe6de;
+}
+
+.quick-notes-btn--clear:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.quick-notes-btn--save {
+  border: 1px solid rgba(224, 186, 120, 0.55);
+  background: rgba(218, 179, 112, 0.16);
+  color: #f6e4bf;
+}
+
+.quick-notes-btn--save:hover:not(:disabled) {
+  border-color: rgba(242, 210, 152, 0.85);
+  background: rgba(218, 179, 112, 0.28);
+  color: #fff6e5;
+}
+
+.quick-notes-btn--save:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ============================================================================
+   PAPER BODY — SINGLE AGED RULED SHEET
+   ============================================================================ */
+.quick-notes-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5ebd2;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(132, 92, 48, 0.14) 0px,
+      rgba(255, 251, 240, 0.65) 14px,
+      rgba(246, 236, 208, 0.52) 65%,
+      rgba(229, 212, 176, 0.66) 100%
+    ),
+    url("/images/nova-ui/auth-paper-texture.jpg");
+  background-size: 100% 100%, cover;
+  background-position: top left, center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 244, 0.65),
+    inset 0 0 22px rgba(154, 118, 72, 0.16);
+}
+
+/* Subtle paper perforation line right below the leather binding */
+.quick-notes-perforation {
+  height: 7px;
+  flex-shrink: 0;
+  width: 100%;
+  background-image: radial-gradient(
+    circle at 5px 4px,
+    rgba(64, 38, 16, 0.34) 1px,
+    transparent 1.3px
+  );
+  background-size: 10px 7px;
+  background-repeat: repeat-x;
+  border-bottom: 1px solid rgba(145, 110, 68, 0.16);
+  pointer-events: none;
+}
+
+/* Block pointer interaction completely on the paper when collapsed or hovering */
+.quick-notes-pad:not(.is-open) .quick-notes-body {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Inline Clear Confirmation Strip (lightweight, stays inside the sheet) */
+.quick-notes-confirm {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  background: rgba(235, 217, 184, 0.94);
+  border-bottom: 1px dashed rgba(132, 94, 54, 0.45);
+  color: #2b180a;
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 12px;
+}
+
+.quick-notes-confirm-text {
+  font-weight: 600;
+  color: #3b2210;
+}
+
+.quick-notes-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-notes-confirm-btn {
+  padding: 3px 9px;
+  border-radius: 3px;
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quick-notes-confirm-btn--cancel {
+  border: 1px solid rgba(110, 78, 46, 0.45);
+  background: rgba(255, 250, 240, 0.72);
+  color: #3d2512;
+}
+
+.quick-notes-confirm-btn--cancel:hover:not(:disabled) {
+  background: #fffaf0;
+}
+
+.quick-notes-confirm-btn--erase {
+  border: 1px solid #6e2815;
+  background: #8c3820;
+  color: #fdf6eb;
+}
+
+.quick-notes-confirm-btn--erase:hover:not(:disabled) {
+  background: #702a16;
+}
+
+.quick-notes-confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Error recovery notice inside sheet if initial load failed */
+.quick-notes-load-error {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(154, 58, 38, 0.12);
+  border-bottom: 1px solid rgba(154, 58, 38, 0.28);
+  color: #6f2214;
+  font-family: var(--sans, "DM Sans", sans-serif);
+  font-size: 11.5px;
+}
+
+.quick-notes-load-error button {
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(132, 42, 24, 0.45);
+  background: rgba(255, 248, 244, 0.85);
+  color: #6f2214;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ============================================================================
+   SINGLE CONTINUOUS RULED TEXTAREA (FULL HEIGHT TO BOTTOM EDGE)
+   ============================================================================ */
+.quick-notes-textarea {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: var(--qn-pad-top) 18px 14px 18px;
+  border: 0;
+  outline: none;
+  resize: none;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  font-family: var(--literary-italic, "EB Garamond", Georgia, serif);
+  font-size: 17.5px;
+  font-weight: 400;
+  line-height: var(--qn-line-height);
+  letter-spacing: 0.005em;
+  color: #26170b;
+  caret-color: #7d3819;
+
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent calc(var(--qn-line-height) - 1px),
+    rgba(134, 99, 60, 0.28) calc(var(--qn-line-height) - 1px),
+    rgba(134, 99, 60, 0.28) var(--qn-line-height)
+  );
+  background-size: 100% var(--qn-line-height);
+  background-position: 0 calc(var(--qn-pad-top) - 2px);
+  background-attachment: local;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 90, 52, 0.34) transparent;
+}
+
+.quick-notes-textarea:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px rgba(158, 92, 44, 0.32);
+}
+
+.quick-notes-textarea::placeholder {
+  color: rgba(102, 74, 44, 0.62);
+  font-style: italic;
+}
+
+.quick-notes-textarea::selection {
+  background: rgba(173, 91, 48, 0.24);
+  color: #1f1106;
+}
+
+.quick-notes-textarea::-webkit-scrollbar {
+  width: 6px;
+}
+
+.quick-notes-textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.quick-notes-textarea::-webkit-scrollbar-thumb {
+  background: rgba(124, 90, 52, 0.32);
+  border-radius: 999px;
+}
+
+.quick-notes-textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 76, 40, 0.52);
+}
+
+/* ============================================================================
+   RESPONSIVE ADAPTATION (TABLET, MOBILE, SHORT VIEWPORTS & REDUCED MOTION)
+   ============================================================================ */
+@media (max-width: 1024px) {
+  .quick-notes-pad {
+    --qn-width: 316px;
+    --qn-height: 384px;
+  }
+}
+
+@media (max-width: 768px) {
+  .quick-notes-pad {
+    --qn-left: 16px;
+    --qn-bottom: 16px;
+    --qn-width: min(360px, calc(100vw - 32px));
+    --qn-height: min(368px, calc(100dvh - 88px));
+  }
+}
+
+@media (max-height: 620px) {
+  .quick-notes-pad {
+    --qn-bottom: 14px;
+    --qn-height: calc(100dvh - 78px);
+  }
+}
+
+@media (hover: none) {
+  .quick-notes-pad.is-hovered:not(.is-open) {
+    transform: translateY(calc(100% - var(--qn-peek) + var(--qn-bottom))) rotate(-1.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-notes-pad,
+  .quick-notes-shadow-elevated,
+  .quick-notes-peek-cue,
+  .quick-notes-btn {
+    transition-duration: 0.01ms !important;
+  }
+}

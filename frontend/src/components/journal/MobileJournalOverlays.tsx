@@ -37,7 +37,7 @@ interface MobileJournalOverlaysProps {
 const NAV_ITEMS = [
   { href: "/my-desk", label: "My Desk" },
   { href: "/journal", label: "Journal", active: true },
-  { href: "/my-shelf", label: "My Shelf" },
+  { href: "/my-shelf", label: "My Collection" },
   { href: "/discover", label: "Inspirations" },
 ];
 
