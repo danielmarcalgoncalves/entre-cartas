@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import type { Notebook } from "@/lib/journal-storage";
+import { clearGuestInspirationSessionStorage } from "@/lib/journal-inspiration-session";
 
 interface GuestDemoContextType {
   guestNotebooks: Notebook[];
@@ -63,6 +64,7 @@ export function GuestDemoProvider({ children }: { children: ReactNode }) {
     setGuestActiveNotebookId("guest-preview-journal");
     setGuestPinnedTheme("");
     setGuestSelectedPromptId(null);
+    clearGuestInspirationSessionStorage();
   }, []);
 
   // Ensure guest demonstration memory clears cleanly when a real user signs in

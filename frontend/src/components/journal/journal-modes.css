@@ -690,7 +690,81 @@
   }
 }
 
-/* Static Archival Inspiration Card (My Desk aesthetic, zero hover/flip/glare motion) */
+/* Static Archival Inspiration Card & Custom Prompt Extension */
+@keyframes writingInspirationStateIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.writing-inspiration-slot-shell {
+  width: 100%;
+  animation: writingInspirationStateIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.writing-inspiration-slot-shell.is-collapsed {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.writing-inspiration-slot-shell.is-collapsed.is-compact {
+  justify-content: flex-end;
+}
+
+.writing-inspiration-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(207, 169, 111, 0.34);
+  background: rgba(28, 21, 15, 0.82);
+  color: #f0dfc0;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.writing-inspiration-restore-btn:hover {
+  background: rgba(48, 35, 24, 0.96);
+  border-color: #cfa96f;
+  color: #fff6e6;
+}
+
+[data-theme="light"] .writing-inspiration-restore-btn {
+  background: rgba(250, 244, 232, 0.96);
+  border-color: rgba(110, 82, 50, 0.44);
+  color: #3b2a19;
+  box-shadow: 0 3px 10px rgba(42, 28, 12, 0.12);
+}
+
+[data-theme="light"] .writing-inspiration-restore-btn:hover {
+  background: #f2e5cd;
+  border-color: #8c4824;
+  color: #211309;
+}
+
+.writing-inspiration-restore-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(207, 169, 111, 0.72);
+  flex-shrink: 0;
+}
+
+.writing-inspiration-restore-dot.has-active {
+  background: #ad5b30;
+}
+
 .writing-inspiration-card {
   width: 100%;
   box-sizing: border-box;
@@ -704,8 +778,6 @@
   flex-direction: column;
   gap: 10px;
   text-align: left;
-  transition: none;
-  transform: none;
 }
 
 .writing-inspiration-card.is-focus-surface {
@@ -724,7 +796,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.writing-inspiration-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .writing-inspiration-kicker {
@@ -735,6 +814,7 @@
   text-transform: uppercase;
   color: #8c4824;
   line-height: 1.25;
+  min-width: 0;
 }
 
 .writing-inspiration-number {
@@ -742,8 +822,62 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #7c6244;
+  color: #6b5237;
   flex-shrink: 0;
+}
+
+/* Upper-right discreet hide arrow button */
+.writing-inspiration-hide-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(132, 100, 66, 0.28);
+  background: rgba(255, 252, 245, 0.5);
+  color: #6a472a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.writing-inspiration-hide-btn:hover {
+  background: rgba(255, 252, 245, 0.92);
+  border-color: rgba(140, 72, 36, 0.5);
+  color: #8c4824;
+}
+
+.writing-inspiration-hide-btn.is-on-chooser {
+  border-color: rgba(207, 169, 111, 0.28);
+  background: rgba(43, 33, 24, 0.72);
+  color: #e6d1aa;
+}
+
+.writing-inspiration-hide-btn.is-on-chooser:hover {
+  border-color: #cfa96f;
+  background: rgba(66, 48, 32, 0.94);
+  color: #fff6e6;
+}
+
+[data-theme="light"] .writing-inspiration-hide-btn.is-on-chooser {
+  border-color: rgba(132, 100, 66, 0.34);
+  background: rgba(255, 252, 245, 0.7);
+  color: #5d4126;
+}
+
+[data-theme="light"] .writing-inspiration-hide-btn.is-on-chooser:hover {
+  border-color: #8c4824;
+  background: #ffffff;
+  color: #8c4824;
+}
+
+.writing-inspiration-slot-shell.is-compact .writing-inspiration-hide-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
 }
 
 .writing-inspiration-rule {
@@ -781,8 +915,33 @@
 
 .writing-inspiration-footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-top: 2px;
+}
+
+.writing-inspiration-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(132, 100, 66, 0.28);
+  background: transparent;
+  color: #5e432a;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.writing-inspiration-clear-btn:hover {
+  background: rgba(140, 72, 36, 0.1);
+  border-color: rgba(140, 72, 36, 0.42);
+  color: #7c3510;
 }
 
 .writing-inspiration-change-btn {
@@ -808,12 +967,163 @@
   border-color: rgba(140, 72, 36, 0.45);
 }
 
-.writing-inspiration-change-btn:focus-visible {
+.writing-inspiration-change-btn:focus-visible,
+.writing-inspiration-clear-btn:focus-visible,
+.writing-inspiration-hide-btn:focus-visible,
+.writing-inspiration-restore-btn:focus-visible {
   outline: 2px solid #8c4824;
   outline-offset: 2px;
 }
 
-/* Pull Inspiration Static Trigger Card (mutually exclusive with Active Inspiration card) */
+/* Inline Custom Prompt Editor inside the existing Inspiration card */
+.writing-inspiration-editor-title {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #211309;
+}
+
+.writing-inspiration-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.writing-inspiration-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  height: 98px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(132, 100, 66, 0.42);
+  background: rgba(255, 252, 245, 0.78);
+  color: #211309;
+  caret-color: #8c4824;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.38;
+  resize: none;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132, 100, 66, 0.35) transparent;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.writing-inspiration-card.is-compact .writing-inspiration-textarea {
+  height: 76px;
+  font-size: 15px;
+}
+
+.writing-inspiration-textarea:focus {
+  background: #fffcf5;
+  border-color: #8c4824;
+  box-shadow: 0 0 0 2px rgba(140, 72, 36, 0.16);
+}
+
+.writing-inspiration-textarea::placeholder {
+  color: rgba(94, 67, 42, 0.65);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.writing-inspiration-textarea::selection {
+  background: rgba(173, 91, 48, 0.22);
+  color: #1f1106;
+}
+
+.writing-inspiration-editor-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+}
+
+.writing-inspiration-counter {
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #6b5237;
+}
+
+.writing-inspiration-counter.is-near-limit {
+  color: #9e4b24;
+}
+
+.writing-inspiration-counter.is-at-limit {
+  color: #8c2618;
+  font-weight: 700;
+}
+
+.writing-inspiration-limit-hint {
+  font-family: var(--sans, sans-serif);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #8c2618;
+}
+
+.writing-inspiration-editor-error {
+  margin: 0;
+  font-family: var(--sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  color: #8c2618;
+}
+
+.writing-inspiration-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.writing-inspiration-cancel-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(132, 100, 66, 0.36);
+  background: transparent;
+  color: #5e432a;
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.writing-inspiration-cancel-btn:hover {
+  background: rgba(132, 100, 66, 0.12);
+  color: #211309;
+}
+
+.writing-inspiration-confirm-btn {
+  flex: 1;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid #6b3518;
+  background: #8c4824;
+  color: #fcf7ee;
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.writing-inspiration-confirm-btn:hover:not(:disabled) {
+  background: #73391b;
+}
+
+.writing-inspiration-confirm-btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+/* Pull Inspiration Static Chooser Card (two balanced initial choices) */
 .writing-pull-card {
   width: 100%;
   box-sizing: border-box;
@@ -824,6 +1134,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.writing-pull-card.is-compact {
+  padding: 11px 13px;
+  border-radius: 12px;
+  gap: 8px;
 }
 
 [data-theme="light"] .writing-pull-card {
@@ -838,40 +1154,47 @@
   gap: 8px;
 }
 
-.writing-pull-eyebrow {
-  font-family: var(--sans, sans-serif);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: rgba(207, 169, 111, 0.88);
-}
-
-[data-theme="light"] .writing-pull-eyebrow {
-  color: #8c4824;
-}
-
-.writing-pull-badge {
-  font-family: var(--sans, sans-serif);
-  font-size: 10px;
+.writing-pull-heading {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 18px;
   font-weight: 600;
-  color: rgba(236, 225, 201, 0.62);
+  line-height: 1.15;
+  color: #f3e4c8;
 }
 
-[data-theme="light"] .writing-pull-badge {
-  color: #5d573d;
+[data-theme="light"] .writing-pull-heading {
+  color: #211309;
 }
 
 .writing-pull-copy {
   margin: 0;
   font-family: var(--serif, "EB Garamond", serif);
   font-size: 14px;
-  line-height: 1.45;
-  color: rgba(236, 225, 201, 0.78);
+  line-height: 1.42;
+  color: rgba(236, 225, 201, 0.84);
 }
 
 [data-theme="light"] .writing-pull-copy {
   color: #3b3024;
+}
+
+.writing-pull-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.writing-pull-card.is-compact .writing-pull-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 375px) {
+  .writing-pull-card.is-compact .writing-pull-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
 .writing-pull-btn {
@@ -879,8 +1202,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 9px 12px;
+  gap: 7px;
+  padding: 9px 11px;
   border-radius: 9px;
   border: 1px solid rgba(207, 169, 111, 0.36);
   background: rgba(43, 33, 24, 0.92);
@@ -888,9 +1211,20 @@
   font-family: var(--sans, sans-serif);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   cursor: pointer;
   transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.writing-pull-card.is-compact .writing-pull-btn {
+  padding: 8px 9px;
+  font-size: 11.5px;
+}
+
+.writing-pull-btn--own {
+  border-color: rgba(173, 91, 48, 0.56);
+  background: rgba(132, 66, 32, 0.34);
+  color: #f8ebd4;
 }
 
 [data-theme="light"] .writing-pull-btn {
@@ -899,10 +1233,22 @@
   color: #332414;
 }
 
+[data-theme="light"] .writing-pull-btn--own {
+  background: #ead9bc;
+  border-color: rgba(140, 72, 36, 0.56);
+  color: #2b180a;
+}
+
 .writing-pull-btn:hover {
   border-color: #cfa96f;
   background: rgba(66, 48, 32, 0.96);
   color: #fff6e6;
+}
+
+.writing-pull-btn--own:hover {
+  border-color: #d68558;
+  background: rgba(154, 77, 38, 0.52);
+  color: #fff8ec;
 }
 
 [data-theme="light"] .writing-pull-btn:hover {
@@ -911,9 +1257,21 @@
   color: #211309;
 }
 
+[data-theme="light"] .writing-pull-btn--own:hover {
+  background: #e1cbb0;
+  border-color: #8c4824;
+  color: #1f1106;
+}
+
 .writing-pull-btn:focus-visible {
   outline: 2px solid var(--color-pollen, #cfa96f);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .writing-inspiration-slot-shell {
+    animation: none;
+  }
 }
 
 /* Switch-Only Current Volume Control + "+" New Notebook Link */
@@ -1420,7 +1778,10 @@
 /* Mobile Compact Inspiration Strip & Hidden Desktop Wings on <= 768px */
 .writing-mobile-inspiration-strip {
   width: 100%;
-  margin: 0 0 10px;
+  max-width: min(100%, 440px);
+  margin: 0 auto 8px;
+  padding: 0 6px;
+  box-sizing: border-box;
 }
 
 @media (max-width: 768px) {

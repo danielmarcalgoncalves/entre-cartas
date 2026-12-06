@@ -61,6 +61,15 @@ import {
   splitJournalPagesRecursive,
 } from "@/lib/journal-page-layout";
 import {
+  buildInspirationSessionStorageKey,
+  clearAllInspirationSessionStorage,
+  clearInspirationSessionState,
+  loadInspirationSessionState,
+  saveInspirationSessionState,
+  validateCustomPromptText,
+  type InspirationSessionState,
+} from "@/lib/journal-inspiration-session";
+import {
   ACTIVE_NOTEBOOK_ID_KEY,
   ACTIVE_NOTEBOOK_PAGE_KEY,
   FONT_OPTIONS,
@@ -80,13 +89,11 @@ import {
   getNotebookDates,
   getNotebookTheme,
   getPaperColorById,
-  loadSelectedPromptIdForContext,
   loadUserNotebooks,
   normalizeNotebookPageForStorage,
   playPaperSound,
   renameUserNotebook,
   saveAllNotebooks,
-  saveSelectedPromptIdForContext,
   loadAllRawNotebooks,
   type Notebook,
   type NotebookColorOption,
@@ -380,10 +387,13 @@ export default function JournalEditor() {
   const [inkColor, setInkColor] = useState("#262626");
   const [fontFamilyId, setFontFamilyId] = useState("caveat");
 
-  // Inspiration & Like Modals (100 prompts backed by prompts.json)
+  // Inspiration & Like Modals (100 prompts backed by prompts.json + temporary session custom prompts)
   const [inspiracaoModal, setInspiracaoModal] = useState(false);
   const [likeModalOpen, setLikeModalOpen] = useState(false);
-  const [selectedPromptId, setSelectedPromptId] = useState<number | null>(null);
+  const [inspirationState, setInspirationState] = useState<InspirationSessionState>({
+    activePrompt: null,
+    isHidden: false,
+  });
   const [candidatePrompt, setCandidatePrompt] = useState<JournalPrompt | null>(null);
   const recentPromptIdsRef = useRef<number[]>([]);
   const [notebooksReady, setNotebooksReady] = useState(false);
@@ -542,14 +552,17 @@ export default function JournalEditor() {
       }
     };
   }, []);
-  const selectedPrompt =
-    selectedPromptId !== null ? getPromptById(selectedPromptId) : null;
+  const selectedRandomPrompt =
+    inspirationState.activePrompt?.kind === "random"
+      ? inspirationState.activePrompt.prompt
+      : null;
+  const selectedRandomPromptId = selectedRandomPrompt ? selectedRandomPrompt.id : null;
   const hasActiveWritingPrompt =
     isWritingMode &&
     !selectedScrapbookItem &&
     !photoModalOpen &&
     !stickerDrawerOpen &&
-    Boolean(selectedPrompt);
+    Boolean(inspirationState.activePrompt);
   const showPersistentPromptCard = !isFocusModeActive && hasActiveWritingPrompt;
 
   useEffect(() => {
@@ -724,7 +737,8 @@ export default function JournalEditor() {
     isWritingMode,
     selectedScrapbookItem,
     currentPageIndex,
-    selectedPromptId,
+    inspirationState.activePrompt,
+    inspirationState.isHidden,
   ]);
   const [mobileSheetMetrics, setMobileSheetMetrics] = useState({
     scale: 0.65,
@@ -889,27 +903,42 @@ export default function JournalEditor() {
     setDataFormatada(dataExtenso);
   }, []);
 
-  // Sync active inspiration prompt ID with the current Journal / page context
+  // Sync temporary browser-session inspiration prompt with the current User / Journal context
   useEffect(() => {
-    if (authLoading) return;
-    const curPage = latestStateRef.current.cadernoPaginas[currentPageIndex];
-    const pagePrompt = getPromptById(curPage?.inspirationPromptId);
-    if (pagePrompt) {
-      setSelectedPromptId(pagePrompt.id);
-      return;
+    if (authLoading || !notebooksReady) return;
+
+    if (typeof window !== "undefined") {
+      const rawSearch = window.location.search;
+      if (rawSearch && handledIncomingSearchRef.current !== rawSearch) {
+        const params = new URLSearchParams(rawSearch);
+        if (params.get("prompt") !== null && getPromptById(params.get("prompt"))) {
+          return;
+        }
+      }
     }
-    if (isGuestMode) {
+
+    const sessionState = loadInspirationSessionState(
+      user?.id,
+      activeNotebookId,
+      isGuestMode
+    );
+    if (!sessionState.activePrompt && !sessionState.isHidden && isGuestMode) {
       const guestPrompt = getPromptById(guestSelectedPromptId);
-      setSelectedPromptId(guestPrompt ? guestPrompt.id : null);
-      return;
+      if (guestPrompt) {
+        setInspirationState({
+          activePrompt: { kind: "random", prompt: guestPrompt },
+          isHidden: false,
+        });
+        return;
+      }
     }
-    setSelectedPromptId(loadSelectedPromptIdForContext(user?.id, activeNotebookId));
+    setInspirationState(sessionState);
   }, [
     authLoading,
+    notebooksReady,
     isGuestMode,
     user?.id,
     activeNotebookId,
-    currentPageIndex,
     guestSelectedPromptId,
   ]);
 
@@ -1090,7 +1119,8 @@ export default function JournalEditor() {
       setCadernoTitulo("");
       setCadernoConteudo("");
       setCadernoFavoritado(false);
-      setSelectedPromptId(null);
+      setInspirationState({ activePrompt: null, isHidden: false });
+      clearAllInspirationSessionStorage();
       setCandidatePrompt(null);
       setInspiracaoModal(false);
       recentPromptIdsRef.current = [];
@@ -1157,7 +1187,6 @@ export default function JournalEditor() {
     sheetBgId,
     inkColorId,
     fontFamilyId,
-    selectedPromptId,
   });
   latestStateRef.current = {
     user,
@@ -1171,7 +1200,6 @@ export default function JournalEditor() {
     sheetBgId,
     inkColorId,
     fontFamilyId,
-    selectedPromptId,
   };
 
   const getMergedPagesSnapshot = useCallback(
@@ -1179,8 +1207,7 @@ export default function JournalEditor() {
       const s = latestStateRef.current;
       const basePages = overridePages ? [...overridePages] : [...s.cadernoPaginas];
       if (!overridePages && basePages[s.currentPageIndex]) {
-        const resolvedPromptId =
-          basePages[s.currentPageIndex].inspirationPromptId ?? s.selectedPromptId ?? undefined;
+        const resolvedPromptId = basePages[s.currentPageIndex].inspirationPromptId;
         basePages[s.currentPageIndex] = {
           ...basePages[s.currentPageIndex],
           titulo: s.cadernoTitulo,
@@ -1699,8 +1726,7 @@ export default function JournalEditor() {
 
     const nextPages = [...cur.cadernoPaginas];
     if (nextPages[cur.currentPageIndex]) {
-      const resolvedPromptId =
-        nextPages[cur.currentPageIndex].inspirationPromptId ?? cur.selectedPromptId ?? undefined;
+      const resolvedPromptId = nextPages[cur.currentPageIndex].inspirationPromptId;
       nextPages[cur.currentPageIndex] = {
         ...nextPages[cur.currentPageIndex],
         titulo: tituloSalvar,
@@ -3484,7 +3510,6 @@ export default function JournalEditor() {
                 tipoPapel: cur.sheetBgId,
                 corTinta: cur.inkColorId,
                 fonte: cur.fontFamilyId,
-                ...(selectedPromptId !== null ? { inspirationPromptId: selectedPromptId } : {}),
               },
             ]
           : [];
@@ -3505,9 +3530,6 @@ export default function JournalEditor() {
 
         try {
           window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, novoCaderno.id);
-          if (selectedPromptId !== null) {
-            saveSelectedPromptIdForContext(user?.id, novoCaderno.id, selectedPromptId);
-          }
         } catch {}
 
         setActiveNotebookId(novoCaderno.id);
@@ -3634,24 +3656,15 @@ export default function JournalEditor() {
     if (rawPrompt !== null) {
       const resolved = getPromptById(rawPrompt);
       if (resolved) {
-        setSelectedPromptId(resolved.id);
+        const nextState: InspirationSessionState = {
+          activePrompt: { kind: "random", prompt: resolved },
+          isHidden: false,
+        };
+        setInspirationState(nextState);
+        saveInspirationSessionState(user?.id, activeNotebookId, isGuestMode, nextState);
         recordRecentPromptId(resolved.id);
         if (isGuestMode) {
           setGuestSelectedPromptId(resolved.id);
-        } else {
-          saveSelectedPromptIdForContext(user?.id, activeNotebookId, resolved.id);
-        }
-
-        const cur = latestStateRef.current;
-        const nextPages = [...cur.cadernoPaginas];
-        const curPage = nextPages[cur.currentPageIndex];
-        if (curPage) {
-          nextPages[cur.currentPageIndex] = {
-            ...curPage,
-            inspirationPromptId: resolved.id,
-          };
-          latestStateRef.current.cadernoPaginas = nextPages;
-          setCadernoPaginas(nextPages);
         }
       }
     }
@@ -3674,8 +3687,62 @@ export default function JournalEditor() {
     setGuestSelectedPromptId,
   ]);
 
+  const inspirationContextKey = buildInspirationSessionStorageKey(
+    user?.id,
+    activeNotebookId,
+    isGuestMode
+  );
+
+  const handlePullRandomPromptInline = () => {
+    const excluded = [selectedRandomPromptId, ...recentPromptIdsRef.current];
+    const nextPrompt = getRandomPrompt(excluded);
+    recordRecentPromptId(nextPrompt.id);
+    const nextState: InspirationSessionState = {
+      activePrompt: { kind: "random", prompt: nextPrompt },
+      isHidden: false,
+    };
+    setInspirationState(nextState);
+    saveInspirationSessionState(user?.id, activeNotebookId, isGuestMode, nextState);
+    if (isGuestMode) {
+      setGuestSelectedPromptId(nextPrompt.id);
+    }
+    playPaperSound();
+  };
+
+  const handleConfirmCustomPrompt = (rawText: string) => {
+    const check = validateCustomPromptText(rawText);
+    if (!check.valid) return;
+    const nextState: InspirationSessionState = {
+      activePrompt: { kind: "custom", text: check.normalized },
+      isHidden: false,
+    };
+    setInspirationState(nextState);
+    saveInspirationSessionState(user?.id, activeNotebookId, isGuestMode, nextState);
+    if (isGuestMode) {
+      setGuestSelectedPromptId(null);
+    }
+    playPaperSound();
+  };
+
+  const handleClearInspirationPrompt = () => {
+    setInspirationState({ activePrompt: null, isHidden: false });
+    clearInspirationSessionState(user?.id, activeNotebookId, isGuestMode);
+    if (isGuestMode) {
+      setGuestSelectedPromptId(null);
+    }
+    playPaperSound();
+  };
+
+  const handleToggleInspirationHidden = (hidden: boolean) => {
+    setInspirationState((prev) => {
+      const next: InspirationSessionState = { ...prev, isHidden: hidden };
+      saveInspirationSessionState(user?.id, activeNotebookId, isGuestMode, next);
+      return next;
+    });
+  };
+
   const sortearInspiracao = () => {
-    const excluded = [selectedPromptId, candidatePrompt?.id, ...recentPromptIdsRef.current];
+    const excluded = [selectedRandomPromptId, candidatePrompt?.id, ...recentPromptIdsRef.current];
     const nextPrompt = getRandomPrompt(excluded);
     recordRecentPromptId(nextPrompt.id);
     setCandidatePrompt(nextPrompt);
@@ -3684,8 +3751,8 @@ export default function JournalEditor() {
   };
 
   const handleOpenSavedInspiration = () => {
-    if (selectedPrompt) {
-      setCandidatePrompt(selectedPrompt);
+    if (selectedRandomPrompt) {
+      setCandidatePrompt(selectedRandomPrompt);
       setInspiracaoModal(true);
       playPaperSound();
       return;
@@ -3697,7 +3764,7 @@ export default function JournalEditor() {
     const excluded = [
       candidatePrompt?.id,
       ...recentPromptIdsRef.current,
-      selectedPromptId,
+      selectedRandomPromptId,
     ];
     const nextPrompt = getRandomPrompt(excluded);
     recordRecentPromptId(nextPrompt.id);
@@ -3709,29 +3776,14 @@ export default function JournalEditor() {
     const valid = getPromptById(prompt.id);
     if (!valid) return;
 
-    setSelectedPromptId(valid.id);
+    const nextState: InspirationSessionState = {
+      activePrompt: { kind: "random", prompt: valid },
+      isHidden: false,
+    };
+    setInspirationState(nextState);
+    saveInspirationSessionState(user?.id, activeNotebookId, isGuestMode, nextState);
     if (isGuestMode) {
       setGuestSelectedPromptId(valid.id);
-    } else {
-      saveSelectedPromptIdForContext(user?.id, activeNotebookId, valid.id);
-    }
-
-    const cur = latestStateRef.current;
-    const nextPages = [...cur.cadernoPaginas];
-    if (nextPages[cur.currentPageIndex]) {
-      const updatedPage: NotebookPage = {
-        ...nextPages[cur.currentPageIndex],
-        inspirationPromptId: valid.id,
-      };
-      nextPages[cur.currentPageIndex] = updatedPage;
-      latestStateRef.current.cadernoPaginas = nextPages;
-      setCadernoPaginas(nextPages);
-
-      if (cur.activeNotebook && isJournalPageMeaningful(updatedPage)) {
-        syncLocalNotebooksStorage(cur.activeNotebook.id, nextPages, true);
-        editRevisionRef.current += 1;
-        setEditRevision((r) => r + 1);
-      }
     }
 
     setInspiracaoModal(false);
@@ -4033,7 +4085,7 @@ export default function JournalEditor() {
             sheetBgId={sheetBgId}
             inkColorId={inkColorId}
             fontFamilyId={fontFamilyId}
-            activePrompt={selectedPrompt}
+            activePrompt={selectedRandomPrompt}
             isLikedPage={cadernoFavoritado}
             onSelectTab={handleSelectEditTab}
             onToggleDrawer={() => {
@@ -4095,27 +4147,37 @@ export default function JournalEditor() {
             onPullInspiration={sortearInspiracao}
           />
         ) : isFocusModeActive ? (
-          hasActiveWritingPrompt && selectedPrompt ? (
+          hasActiveWritingPrompt && inspirationState.activePrompt && !inspirationState.isHidden ? (
             <aside
               className="writing-left-wing is-focus-left-wing"
               aria-label="Active inspiration prompt"
             >
               <WritingInspirationSlot
                 isFocusMode
-                activePrompt={selectedPrompt}
+                activePrompt={inspirationState.activePrompt}
                 showActiveCard={true}
-                onOpenPullModal={sortearInspiracao}
-                onChangePrompt={handleOpenSavedInspiration}
+                isHidden={false}
+                contextKey={inspirationContextKey}
+                onToggleHidden={handleToggleInspirationHidden}
+                onConfirmCustomPrompt={handleConfirmCustomPrompt}
+                onPullRandomPrompt={handlePullRandomPromptInline}
+                onChangeRandomPrompt={handleOpenSavedInspiration}
+                onClearPrompt={handleClearInspirationPrompt}
               />
             </aside>
           ) : null
         ) : (
           <aside className="writing-left-wing" aria-label="Writing inspiration">
             <WritingInspirationSlot
-              activePrompt={selectedPrompt}
+              activePrompt={inspirationState.activePrompt}
               showActiveCard={Boolean(showPersistentPromptCard)}
-              onOpenPullModal={sortearInspiracao}
-              onChangePrompt={handleOpenSavedInspiration}
+              isHidden={inspirationState.isHidden}
+              contextKey={inspirationContextKey}
+              onToggleHidden={handleToggleInspirationHidden}
+              onConfirmCustomPrompt={handleConfirmCustomPrompt}
+              onPullRandomPrompt={handlePullRandomPromptInline}
+              onChangeRandomPrompt={handleOpenSavedInspiration}
+              onClearPrompt={handleClearInspirationPrompt}
             />
           </aside>
         )}
@@ -4173,17 +4235,27 @@ export default function JournalEditor() {
               </svg>
             </button>
 
-            {isMobileViewport && !isFocusModeActive && !isEditStudio && hasActiveWritingPrompt && selectedPrompt && (
-              <div className="writing-mobile-inspiration-strip">
-                <WritingInspirationSlot
-                  compact
-                  activePrompt={selectedPrompt}
-                  showActiveCard={true}
-                  onOpenPullModal={sortearInspiracao}
-                  onChangePrompt={handleOpenSavedInspiration}
-                />
-              </div>
-            )}
+            {isMobileViewport &&
+              !isFocusModeActive &&
+              !isEditStudio &&
+              !selectedScrapbookItem &&
+              !photoModalOpen &&
+              !stickerDrawerOpen && (
+                <div className="writing-mobile-inspiration-strip">
+                  <WritingInspirationSlot
+                    compact
+                    activePrompt={inspirationState.activePrompt}
+                    showActiveCard={Boolean(showPersistentPromptCard)}
+                    isHidden={inspirationState.isHidden}
+                    contextKey={inspirationContextKey}
+                    onToggleHidden={handleToggleInspirationHidden}
+                    onConfirmCustomPrompt={handleConfirmCustomPrompt}
+                    onPullRandomPrompt={handlePullRandomPromptInline}
+                    onChangeRandomPrompt={handleOpenSavedInspiration}
+                    onClearPrompt={handleClearInspirationPrompt}
+                  />
+                </div>
+              )}
 
             <div
               ref={sheetCardRef}
@@ -4937,9 +5009,6 @@ export default function JournalEditor() {
                             tipoPapel: cur.sheetBgId,
                             corTinta: cur.inkColorId,
                             fonte: cur.fontFamilyId,
-                            ...(selectedPromptId !== null
-                              ? { inspirationPromptId: selectedPromptId }
-                              : {}),
                           })
                         );
                       } catch {}
@@ -4962,7 +5031,7 @@ export default function JournalEditor() {
       <PullInspirationModal
         isOpen={inspiracaoModal}
         candidatePrompt={candidatePrompt}
-        savedPromptId={selectedPromptId}
+        savedPromptId={selectedRandomPromptId}
         onClose={() => setInspiracaoModal(false)}
         onPullAnother={handlePullAnotherPrompt}
         onKeepPrompt={handleKeepPromptAndWrite}
