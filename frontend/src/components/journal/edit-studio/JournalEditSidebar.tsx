@@ -6,16 +6,12 @@ import {
   FONT_OPTIONS,
   INK_OPTIONS,
   PAPER_OPTIONS,
-  getNotebookDates,
-  getNotebookTheme,
   playPaperSound,
   type BorderlessContourMode,
   type JournalAttachment,
   type JournalAttachmentFilter,
   type JournalAttachmentStyle,
   type JournalSticker,
-  type Notebook,
-  type NotebookPage,
 } from "@/lib/journal-storage";
 import {
   JOURNAL_PAGE_HEIGHT,
@@ -29,9 +25,8 @@ import {
   type StickerDefinition,
 } from "@/lib/scrapbook-stickers";
 import type { UserUploadedPhoto } from "@/lib/user-uploaded-photos";
-import type { JournalPrompt } from "@/lib/prompts";
 
-export type EditStudioTab = "photos" | "stickers" | "element" | "paper" | "journal";
+export type EditStudioTab = "photos" | "stickers" | "element" | "paper";
 
 export interface PhotoPreviewCandidate {
   attachment: JournalAttachment;
@@ -45,14 +40,10 @@ export interface JournalEditSidebarProps {
   drawerOpen: boolean;
   isGuestMode: boolean;
   isMobileViewport: boolean;
-  activeNotebook: Notebook | null;
   activeNotebookId: string;
   userPhotos: UserUploadedPhoto[];
   uploadingPhoto: boolean;
   photoUploadError: string | null;
-  pages: NotebookPage[];
-  currentPageIndex: number;
-  canAdvancePage: boolean;
   selectedAttachment: JournalAttachment | null;
   selectedSticker: JournalSticker | null;
   isPendingPhotoPreview: boolean;
@@ -62,8 +53,6 @@ export interface JournalEditSidebarProps {
   sheetBgId: string;
   inkColorId: string;
   fontFamilyId: string;
-  activePrompt: JournalPrompt | null;
-  isLikedPage: boolean;
   onSelectTab: (tab: EditStudioTab) => void;
   onToggleDrawer: () => void;
   onCloseDrawer: () => void;
@@ -90,12 +79,6 @@ export interface JournalEditSidebarProps {
   onSelectPaper: (paperId: string, color: string) => void;
   onSelectInk: (inkId: string, color: string) => void;
   onSelectFont: (fontId: string) => void;
-  onOpenNotebookDrawer: () => void;
-  onSelectPage: (index: number) => void;
-  onNextPage: () => void;
-  onViewJournal3D: () => void;
-  onOpenLikeModal: () => void;
-  onPullInspiration: () => void;
 }
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -144,14 +127,6 @@ function derivePhotoName(attachment: JournalAttachment): string {
   if (cleaned && cleaned.length <= 32) return cleaned;
   if (cleaned) return `${cleaned.slice(0, 24)}…`;
   return "Attached Photograph";
-}
-
-function getPageSnippet(page: NotebookPage): string {
-  const title = page.titulo?.trim();
-  if (title) return title;
-  const content = page.conteudo?.trim().replace(/\s+/g, " ");
-  if (content) return content.length > 42 ? `${content.slice(0, 42)}…` : content;
-  return "Untitled blank sheet";
 }
 
 const RAIL_ITEMS: Array<{
@@ -215,19 +190,6 @@ const RAIL_ITEMS: Array<{
       </svg>
     ),
   },
-  {
-    id: "journal",
-    label: "Journal",
-    title: "Journal & Pages",
-    subtitle: "Active volume, page index, and writing inspiration.",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
-        <path d="M8 7h6" />
-        <path d="M8 11h4" />
-      </svg>
-    ),
-  },
 ];
 
 export default function JournalEditSidebar({
@@ -235,14 +197,10 @@ export default function JournalEditSidebar({
   drawerOpen,
   isGuestMode,
   isMobileViewport,
-  activeNotebook,
   activeNotebookId,
   userPhotos,
   uploadingPhoto,
   photoUploadError,
-  pages,
-  currentPageIndex,
-  canAdvancePage,
   selectedAttachment,
   selectedSticker,
   isPendingPhotoPreview,
@@ -252,8 +210,6 @@ export default function JournalEditSidebar({
   sheetBgId,
   inkColorId,
   fontFamilyId,
-  activePrompt,
-  isLikedPage,
   onSelectTab,
   onToggleDrawer,
   onCloseDrawer,
@@ -271,12 +227,6 @@ export default function JournalEditSidebar({
   onSelectPaper,
   onSelectInk,
   onSelectFont,
-  onOpenNotebookDrawer,
-  onSelectPage,
-  onNextPage,
-  onViewJournal3D,
-  onOpenLikeModal,
-  onPullInspiration,
 }: JournalEditSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -936,140 +886,6 @@ export default function JournalEditSidebar({
     </div>
   );
 
-  const renderJournalSection = () => {
-    const theme = activeNotebook ? getNotebookTheme(activeNotebook.corCapa) : null;
-    const dates = activeNotebook ? getNotebookDates(activeNotebook) : null;
-
-    return (
-      <div className="edit-drawer-section edit-drawer-section--columns">
-        {/* Block A — Active Notebook */}
-        <div className="edit-drawer-block">
-          <span className="edit-drawer-block-label">Active Notebook</span>
-          {activeNotebook && theme && dates ? (
-            <div className="edit-notebook-card">
-              <div className="edit-notebook-cover" style={{ background: theme.cardGradient }}>
-                <span
-                  className="edit-notebook-ribbon"
-                  style={{ backgroundColor: theme.ribbonColor }}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="edit-notebook-copy">
-                <strong className="edit-notebook-title">{activeNotebook.nome}</strong>
-                <span className="edit-notebook-meta">Updated {dates.updated}</span>
-              </div>
-              <div className="edit-notebook-actions">
-                <button
-                  type="button"
-                  className="edit-secondary-btn"
-                  onClick={onOpenNotebookDrawer}
-                >
-                  Change Notebook
-                </button>
-                <button
-                  type="button"
-                  className="edit-secondary-btn"
-                  onClick={onViewJournal3D}
-                >
-                  View 3D
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="edit-notebook-empty">
-              <p>No journal volume selected yet.</p>
-              <button
-                type="button"
-                className="edit-primary-btn"
-                onClick={onOpenNotebookDrawer}
-              >
-                + Select or Create Journal
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Block B — Pages */}
-        <div className="edit-drawer-block">
-          <div className="edit-drawer-block-head">
-            <span className="edit-drawer-block-label">Pages</span>
-            <span className="edit-drawer-count">{pages.length}</span>
-          </div>
-
-          {pages.length > 0 ? (
-            <div className="edit-pages-list">
-              {pages.map((pg, idx) => {
-                const isCurrent = idx === currentPageIndex;
-                const itemCount =
-                  (pg.attachments?.length || 0) + (pg.stickers?.length || 0);
-                return (
-                  <button
-                    key={pg.id || idx}
-                    type="button"
-                    className={`edit-page-row ${isCurrent ? "is-active" : ""}`}
-                    onClick={() => onSelectPage(idx)}
-                    aria-current={isCurrent ? "page" : undefined}
-                  >
-                    <span className="edit-page-num">Page {idx + 1}</span>
-                    <span className="edit-page-snippet">{getPageSnippet(pg)}</span>
-                    {itemCount > 0 && (
-                      <span className="edit-page-badge">{itemCount}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="edit-drawer-muted">This notebook has no pages yet.</p>
-          )}
-
-          <div className="edit-action-grid">
-            <button
-              type="button"
-              className="edit-secondary-btn"
-              onClick={onNextPage}
-              disabled={!canAdvancePage}
-              title={
-                canAdvancePage
-                  ? "Open next page"
-                  : "Write text or title before adding more blank sheets (max 3 ahead)"
-              }
-            >
-              + Next Page
-            </button>
-            <button
-              type="button"
-              className={`edit-secondary-btn ${isLikedPage ? "is-liked" : ""}`}
-              onClick={onOpenLikeModal}
-            >
-              {isLikedPage ? "♥ Liked" : "♡ Like Page"}
-            </button>
-          </div>
-        </div>
-
-        {/* Block C — Pull Inspiration */}
-        <div className="edit-drawer-block">
-          <span className="edit-drawer-block-label">Pull Inspiration</span>
-          {activePrompt && (
-            <div className="edit-active-prompt-summary">
-              <span className="edit-active-prompt-meta">
-                {activePrompt.category} · #{String(activePrompt.id).padStart(2, "0")}
-              </span>
-              <p className="edit-active-prompt-text">“{activePrompt.prompt}”</p>
-            </div>
-          )}
-          <button
-            type="button"
-            className="edit-primary-btn"
-            onClick={onPullInspiration}
-          >
-            ✦ Pull Inspiration
-          </button>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <>
       {/* Top Editing Tool Selector Bar */}
@@ -1170,7 +986,6 @@ export default function JournalEditSidebar({
             {activeTab === "stickers" && renderStickersSection()}
             {activeTab === "element" && renderElementSection()}
             {activeTab === "paper" && renderPaperSection()}
-            {activeTab === "journal" && renderJournalSection()}
           </div>
         </div>
       </aside>

@@ -787,9 +787,13 @@ export function InteractiveNotebook() {
                       pageNumber={finalRightPageNumber}
                       side="right"
                       notebookName={activeNotebook.nome}
+                      scale={metrics.scale}
                     />
                   ) : (
-                    <JournalBlankContinuationPage tipoPapel={lastWrittenPage?.tipoPapel} />
+                    <JournalBlankContinuationPage
+                      tipoPapel={lastWrittenPage?.tipoPapel}
+                      scale={metrics.scale}
+                    />
                   )}
                 </NotebookPage>
               </div>
@@ -837,6 +841,7 @@ export function InteractiveNotebook() {
                           pageNumber={leaf.frontNumber}
                           side="right"
                           notebookName={activeNotebook.nome}
+                          scale={metrics.scale}
                         />
                       ) : null}
                     </NotebookPage>
@@ -873,6 +878,7 @@ export function InteractiveNotebook() {
                           pageNumber={leaf.backNumber}
                           side="left"
                           notebookName={activeNotebook.nome}
+                          scale={metrics.scale}
                         />
                       ) : null}
                     </NotebookPage>
@@ -933,6 +939,7 @@ export function InteractiveNotebook() {
                       pageNumber="01"
                       side="left"
                       notebookName={activeNotebook.nome}
+                      scale={metrics.scale}
                     />
                   </NotebookPage>
                 ) : null}

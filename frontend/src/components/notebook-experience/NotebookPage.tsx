@@ -19,7 +19,7 @@ import {
 } from "@/lib/journal-page-layout";
 import { ScrapbookLayer } from "@/components/journal/ScrapbookLayer";
 
-import React, { type ReactNode } from "react";
+import React, { memo, type ReactNode } from "react";
 
 export type PageSide = "left" | "right";
 export type PageVariant = "ruled" | "parchment" | "linen" | "endpaper";
@@ -527,7 +527,50 @@ export interface JournalUserPageProps {
   pageNumber: string;
   side: PageSide;
   notebookName: string;
+  scale?: number;
 }
+
+const JournalRuledLinesOverlay = memo(function JournalRuledLinesOverlay({
+  scale = 1,
+}: {
+  scale?: number;
+}) {
+  const width = JOURNAL_PAGE_LAYOUT.width;
+  const height = JOURNAL_PAGE_LAYOUT.bodyHeight;
+  const lineHeight = JOURNAL_PAGE_LAYOUT.lineHeight;
+  const lineCount = JOURNAL_PAGE_LAYOUT.maxLinesPerPage;
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const strokeWidth =
+    safeScale < 1 ? Number((1.15 / safeScale).toFixed(3)) : 1;
+
+  return (
+    <svg
+      className="nb-ruled-lines-svg"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {Array.from({ length: lineCount }).map((_, i) => {
+        const y = Math.min(
+          height - strokeWidth / 2,
+          (i + 1) * lineHeight - 0.5
+        );
+        return (
+          <line
+            key={i}
+            x1={0}
+            y1={y}
+            x2={width}
+            y2={y}
+            stroke="rgba(100, 120, 145, 0.16)"
+            strokeWidth={strokeWidth}
+            shapeRendering="geometricPrecision"
+          />
+        );
+      })}
+    </svg>
+  );
+});
 
 /**
  * Renders the EXACT user content of a saved journal page on a physical sheet.
@@ -539,6 +582,7 @@ export function JournalUserPage({
   pageNumber,
   side,
   notebookName,
+  scale = 1,
 }: JournalUserPageProps) {
   const paperColor = getPaperColorById(page.tipoPapel);
   const inkColor = getInkColorById(page.corTinta);
@@ -593,19 +637,22 @@ export function JournalUserPage({
 
         {/* Full 27-Line Ruled Writing Region (756px = 27 * 28px, y = 32..788px) */}
         <div className="nb-user-entry-body">
-          {imageUrl && (
-            <div className={`nb-user-polaroid-wrap ${side === "left" ? "nb-user-polaroid--left" : "nb-user-polaroid--right"}`}>
-              <div className="nb-mini-polaroid">
-                <span className="nb-washi nb-washi--top" aria-hidden="true" />
-                <div className="nb-mini-polaroid__img-wrap">
-                  <img src={imageUrl} alt={imageCaption || "Journal photograph"} loading="lazy" />
+          <JournalRuledLinesOverlay scale={scale} />
+          <div className="nb-user-entry-text">
+            {imageUrl && (
+              <div className={`nb-user-polaroid-wrap ${side === "left" ? "nb-user-polaroid--left" : "nb-user-polaroid--right"}`}>
+                <div className="nb-mini-polaroid">
+                  <span className="nb-washi nb-washi--top" aria-hidden="true" />
+                  <div className="nb-mini-polaroid__img-wrap">
+                    <img src={imageUrl} alt={imageCaption || "Journal photograph"} loading="lazy" />
+                  </div>
+                  {imageCaption && <span className="nb-mini-polaroid__cap">{imageCaption}</span>}
                 </div>
-                {imageCaption && <span className="nb-mini-polaroid__cap">{imageCaption}</span>}
               </div>
-            </div>
-          )}
+            )}
 
-          {hasContent ? cleanContent : null}
+            {hasContent ? cleanContent : null}
+          </div>
         </div>
 
         {/* Bottom Decorative Notebook Border (32px, y = 788..820px) */}
@@ -642,6 +689,7 @@ export function JournalUserPage({
 
 export interface JournalBlankContinuationPageProps {
   tipoPapel?: string;
+  scale?: number;
 }
 
 /**
@@ -651,6 +699,7 @@ export interface JournalBlankContinuationPageProps {
  */
 export function JournalBlankContinuationPage({
   tipoPapel,
+  scale = 1,
 }: JournalBlankContinuationPageProps) {
   const paperColor = getPaperColorById(tipoPapel);
 
@@ -690,7 +739,9 @@ export function JournalBlankContinuationPage({
         </div>
 
         {/* Completely blank 27-line ruled writing area (756px, y = 32..788px) */}
-        <div className="nb-user-entry-body" />
+        <div className="nb-user-entry-body">
+          <JournalRuledLinesOverlay scale={scale} />
+        </div>
 
         {/* Bottom Decorative Notebook Border (32px, y = 788..820px) */}
         <div className="journal-sheet-decorative-border is-bottom" aria-hidden="true">

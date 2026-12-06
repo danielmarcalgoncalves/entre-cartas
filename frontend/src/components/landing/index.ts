@@ -8,3 +8,5 @@ export { NotebookDisplay } from "./NotebookDisplay";
 export type { NotebookDisplayProps } from "./NotebookDisplay";
 export { TryItNowButton } from "./TryItNowButton";
 export type { TryItNowButtonProps } from "./TryItNowButton";
+export { GuestModeWelcomeScreen } from "./GuestModeWelcomeScreen";
+export type { GuestModeWelcomeScreenProps } from "./GuestModeWelcomeScreen";

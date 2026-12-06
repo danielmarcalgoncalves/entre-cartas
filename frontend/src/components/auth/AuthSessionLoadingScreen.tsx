@@ -53,7 +53,11 @@ export function BetweenLettersSealIcon({
   );
 }
 
-export function AuthSessionLoadingScreen() {
+export function AuthSessionLoadingScreen({
+  ariaLabel = "Restoring your Between Letters session",
+}: {
+  ariaLabel?: string;
+} = {}) {
   const [visibleCount, setVisibleCount] = useState(0);
 
   useEffect(() => {
@@ -88,7 +92,7 @@ export function AuthSessionLoadingScreen() {
       className="bl-session-loading-screen"
       role="status"
       aria-live="polite"
-      aria-label="Restoring your Between Letters session"
+      aria-label={ariaLabel}
     >
       <div className="bl-session-loading-brand">
         <BetweenLettersSealIcon className="bl-session-loading-icon" />

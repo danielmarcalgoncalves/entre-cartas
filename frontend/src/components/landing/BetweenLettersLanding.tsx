@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { useAuth } from "@/hooks/useAuth";
+import { useGuestDemo } from "@/hooks/useGuestDemo";
+import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
 import LandingBackground from "./LandingBackground";
 import LandingTitle from "./LandingTitle";
 import NotebookDisplay from "./NotebookDisplay";
 import TryItNowButton from "./TryItNowButton";
+import GuestModeWelcomeScreen from "./GuestModeWelcomeScreen";
 import "./landing.css";
 
 export interface BetweenLettersLandingProps {
@@ -37,7 +41,11 @@ export function BetweenLettersLanding({
 }: BetweenLettersLandingProps) {
   const router = useRouter();
   const { user, loading, restoringSession } = useAuth();
+  const { resetGuestDemo } = useGuestDemo();
   const [activeTheme, setActiveTheme] = useState<"sunset" | "meadow">(initialBackground);
+  const [guestEntryPhase, setGuestEntryPhase] = useState<"idle" | "loading" | "welcome">("idle");
+  const guestTimerRef = useRef<number | null>(null);
+  const isEnteringRef = useRef(false);
   const heroRef = useRef<HTMLElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLElement>(null);
@@ -130,10 +138,67 @@ export function BetweenLettersLanding({
     return () => ctx.revert();
   }, []);
 
+  // Clean up any pending guest loading timer on unmount
+  useEffect(() => {
+    return () => {
+      if (guestTimerRef.current !== null) {
+        window.clearTimeout(guestTimerRef.current);
+        guestTimerRef.current = null;
+      }
+      isEnteringRef.current = false;
+    };
+  }, []);
+
+  // Lock background page scroll while guest loading or welcome overlay is open
+  useEffect(() => {
+    if (guestEntryPhase === "idle" || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [guestEntryPhase]);
+
+  const clearGuestEntryTimer = () => {
+    if (guestTimerRef.current !== null) {
+      window.clearTimeout(guestTimerRef.current);
+      guestTimerRef.current = null;
+    }
+    isEnteringRef.current = false;
+  };
+
+  const handleTryItNowClick = () => {
+    if (isEnteringRef.current || guestEntryPhase !== "idle") return;
+    isEnteringRef.current = true;
+    setGuestEntryPhase("loading");
+    guestTimerRef.current = window.setTimeout(() => {
+      guestTimerRef.current = null;
+      isEnteringRef.current = false;
+      setGuestEntryPhase("welcome");
+    }, 2000);
+  };
+
+  const handleContinueAsGuest = () => {
+    clearGuestEntryTimer();
+    resetGuestDemo();
+    router.push("/journal");
+  };
+
+  const handleGuestLogin = () => {
+    clearGuestEntryTimer();
+    router.push("/login");
+  };
+
+  const handleGuestSignUp = () => {
+    clearGuestEntryTimer();
+    router.push("/login?mode=register");
+  };
+
   const currentBgUrl = BACKGROUNDS[activeTheme];
   const resolvedHref = user ? "/my-desk" : ctaHref;
 
   return (
+    <>
     <main
       ref={heroRef}
       className={`hero hero-nova-ui ${className}`}
@@ -170,8 +235,32 @@ export function BetweenLettersLanding({
       <NotebookDisplay ref={journalRef} />
 
       {/* 4. Tactile 3D Interactive "TRY IT NOW" Button */}
-      <TryItNowButton ref={btnRef} href={resolvedHref} label={ctaLabel} />
+      <TryItNowButton
+        ref={btnRef}
+        href={resolvedHref}
+        label={ctaLabel}
+        onClick={!user ? handleTryItNowClick : undefined}
+      />
     </main>
+
+    {typeof document !== "undefined" &&
+      guestEntryPhase === "loading" &&
+      createPortal(
+        <AuthSessionLoadingScreen ariaLabel="Opening Between Letters" />,
+        document.body
+      )}
+
+    {typeof document !== "undefined" &&
+      guestEntryPhase === "welcome" &&
+      createPortal(
+        <GuestModeWelcomeScreen
+          onContinueAsGuest={handleContinueAsGuest}
+          onLogin={handleGuestLogin}
+          onSignUp={handleGuestSignUp}
+        />,
+        document.body
+      )}
+    </>
   );
 }
 

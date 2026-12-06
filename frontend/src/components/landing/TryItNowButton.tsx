@@ -28,6 +28,7 @@ export const TryItNowButton = forwardRef<HTMLAnchorElement, TryItNowButtonProps>
 
     const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (onClick) {
+        e.preventDefault();
         onClick();
         return;
       }
@@ -95,7 +96,7 @@ export const TryItNowButton = forwardRef<HTMLAnchorElement, TryItNowButtonProps>
           onMouseLeave={handleMouseLeave}
           className={`try-it-now-vintage-ticket ${className}`}
           aria-label={`${label} — Enter Between Letters`}
-          title="Click to sign in or create your Between Letters account"
+          title="Try Between Letters in Test Mode"
         >
           {/* Inner vintage printed ticket line */}
           <span className="vintage-ticket-inner-border" aria-hidden="true" />

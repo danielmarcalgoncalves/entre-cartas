@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -953,11 +954,13 @@ export default function JournalEditor() {
   return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Exit Focus Mode or Focus Upgrade Modal on Escape
+  // Exit Focus Mode, Focus Upgrade Modal, or Guest Photo Notice on Escape
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      if (isFocusModeActive) {
+      if (guestPhotoNoticeOpen) {
+        setGuestPhotoNoticeOpen(false);
+      } else if (isFocusModeActive) {
         setModoFoco(false);
       } else if (focusUpgradeModalOpen) {
         setFocusUpgradeModalOpen(false);
@@ -965,7 +968,7 @@ export default function JournalEditor() {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isFocusModeActive, focusUpgradeModalOpen]);
+  }, [guestPhotoNoticeOpen, isFocusModeActive, focusUpgradeModalOpen]);
 
   // Initialize notebooks from in-memory guest store (for guests) or LocalStorage (for authenticated users)
   const carregarCadernos = (event?: any) => {
@@ -3923,6 +3926,29 @@ export default function JournalEditor() {
       id="mesa-de-escrita"
       aria-label="Personal Journal Writing Desk"
     >
+      {/* Persistent Unsaved-Content Notice for Unauthenticated Guest/Test Mode */}
+      {isGuestMode && !isFocusModeActive && !isEditStudio && (
+        <div className="guest-writing-notice" role="status" aria-live="polite">
+          <p className="guest-writing-notice__text">
+            You&apos;re currently exploring Between Letters as a guest. Your writing won&apos;t be saved when you leave this session.
+          </p>
+          <div className="guest-writing-notice__actions">
+            <Link
+              href="/login"
+              className="guest-writing-notice__btn guest-writing-notice__btn--login"
+            >
+              Log In
+            </Link>
+            <Link
+              href="/login?mode=register"
+              className="guest-writing-notice__btn guest-writing-notice__btn--signup"
+            >
+              Sign Up
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Meaningful Journal Empty State Banner when no journals exist yet (Writing Mode) */}
       {notebooks.length === 0 && !isFocusModeActive && !isEditStudio && (
         <motion.div
@@ -4068,14 +4094,10 @@ export default function JournalEditor() {
             drawerOpen={editDrawerOpen}
             isGuestMode={isGuestMode}
             isMobileViewport={isMobileViewport}
-            activeNotebook={activeNotebook}
             activeNotebookId={activeNotebookId}
             userPhotos={userPhotos}
             uploadingPhoto={uploadingLibraryPhoto}
             photoUploadError={photoLibraryError}
-            pages={cadernoPaginas}
-            currentPageIndex={currentPageIndex}
-            canAdvancePage={podeAvancarPagina}
             selectedAttachment={selectedAttachmentObj}
             selectedSticker={selectedStickerObj}
             isPendingPhotoPreview={isSelectedAttachmentPending}
@@ -4085,8 +4107,6 @@ export default function JournalEditor() {
             sheetBgId={sheetBgId}
             inkColorId={inkColorId}
             fontFamilyId={fontFamilyId}
-            activePrompt={selectedRandomPrompt}
-            isLikedPage={cadernoFavoritado}
             onSelectTab={handleSelectEditTab}
             onToggleDrawer={() => {
               playPaperSound();
@@ -4128,23 +4148,6 @@ export default function JournalEditor() {
                 fonte: fontId,
               });
             }}
-            onOpenNotebookDrawer={() => {
-              if (isGuestMode) {
-                playPaperSound();
-                openGuestPrompt("notebook-open");
-                return;
-              }
-              setCadernoPromptNotice(null);
-              setNotebookDrawerOpen(true);
-            }}
-            onSelectPage={handleGoToPage}
-            onNextPage={navegarProximo}
-            onViewJournal3D={handleViewJournal3D}
-            onOpenLikeModal={() => {
-              playPaperSound();
-              setLikeModalOpen(true);
-            }}
-            onPullInspiration={sortearInspiracao}
           />
         ) : isFocusModeActive ? (
           hasActiveWritingPrompt && inspirationState.activePrompt && !inspirationState.isHidden ? (
@@ -4571,28 +4574,26 @@ export default function JournalEditor() {
             aria-label="Writing mode tools"
           >
             <div className="writing-right-wing-stack">
-              <div className="writing-wing-group">
-                <WritingVolumeSwitcher
-                  notebooks={notebooks}
-                  activeNotebookId={activeNotebookId}
-                  isGuestMode={isGuestMode}
-                  onSelectNotebook={(nbId) => {
-                    const target = notebooks.find((n) => n.id === nbId);
-                    if (target) {
-                      void selecionarCaderno(target);
-                    }
-                  }}
-                  onCreateNewInShelf={() => {
-                    if (isGuestMode) {
-                      openGuestPrompt("notebook-manage");
-                      return;
-                    }
-                    void guardJournalNavigation(() => {
-                      router.push("/cover-editor?create=1&from=journal");
-                    });
-                  }}
-                />
-              </div>
+              {!isGuestMode && (
+                <div className="writing-wing-group">
+                  <WritingVolumeSwitcher
+                    notebooks={notebooks}
+                    activeNotebookId={activeNotebookId}
+                    isGuestMode={isGuestMode}
+                    onSelectNotebook={(nbId) => {
+                      const target = notebooks.find((n) => n.id === nbId);
+                      if (target) {
+                        void selecionarCaderno(target);
+                      }
+                    }}
+                    onCreateNewInShelf={() => {
+                      void guardJournalNavigation(() => {
+                        router.push("/cover-editor?create=1&from=journal");
+                      });
+                    }}
+                  />
+                </div>
+              )}
 
               <div className="writing-wing-group">
                 <span className="writing-wing-label">Style &amp; Page</span>
@@ -4606,85 +4607,89 @@ export default function JournalEditor() {
                   onSelectFont={handleSelectFontStyle}
                 />
 
-                <div className="writing-wing-secondary-row">
-                  <button
-                    type="button"
-                    className="writing-wing-icon-btn"
-                    onClick={handleViewJournal3D}
-                    title="Open this journal in the 3D notebook viewer"
-                    aria-label="View Journal in 3D"
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
+                {!isGuestMode && (
+                  <div className="writing-wing-secondary-row">
+                    <button
+                      type="button"
+                      className={`writing-wing-icon-btn ${cadernoFavoritado ? "is-liked" : ""}`}
+                      onClick={() => {
+                        playPaperSound();
+                        setLikeModalOpen(true);
+                      }}
+                      title={
+                        cadernoFavoritado
+                          ? "This page is liked — click to view or update"
+                          : "Like this journal page"
+                      }
+                      aria-label={cadernoFavoritado ? "Page liked" : "Like page"}
                     >
-                      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-                    </svg>
-                    <span>View 3D</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`writing-wing-icon-btn ${cadernoFavoritado ? "is-liked" : ""}`}
-                    onClick={() => {
-                      playPaperSound();
-                      setLikeModalOpen(true);
-                    }}
-                    title={
-                      cadernoFavoritado
-                        ? "This page is liked — click to view or update"
-                        : "Like this journal page"
-                    }
-                    aria-label={cadernoFavoritado ? "Page liked" : "Like page"}
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill={cadernoFavoritado ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                    </svg>
-                    <span>{cadernoFavoritado ? "Liked" : "Like"}</span>
-                  </button>
-                </div>
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill={cadernoFavoritado ? "currentColor" : "none"}
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                      </svg>
+                      <span>{cadernoFavoritado ? "Liked" : "Like"}</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="writing-wing-actions">
+                {!isGuestMode && (
+                  <button
+                    type="button"
+                    className="focus-mode-trigger-btn writing-wing-focus-btn"
+                    onClick={() => {
+                      void handleActivateFocusMode();
+                    }}
+                    disabled={checkingFocusAccess}
+                    title={
+                      !isPro
+                        ? "Focus Mode is a Pro Sender Club benefit"
+                        : "Enter distraction-free Focus Mode"
+                    }
+                    aria-label="Activate Focus Mode"
+                  >
+                    <EyeIcon className="focus-mode-eye-icon" />
+                    <span>{checkingFocusAccess ? "Checking..." : "Focus Mode"}</span>
+                    {!isPro && (
+                      <span className="writing-pro-badge" aria-label="Pro Sender Club feature">
+                        PRO
+                      </span>
+                    )}
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  className="focus-mode-trigger-btn writing-wing-focus-btn"
-                  onClick={() => {
-                    void handleActivateFocusMode();
-                  }}
-                  disabled={checkingFocusAccess}
-                  title={
-                    isGuestMode || !isPro
-                      ? "Focus Mode is a Pro Sender Club benefit"
-                      : "Enter distraction-free Focus Mode"
-                  }
-                  aria-label="Activate Focus Mode"
+                  className="writing-wing-view-btn"
+                  onClick={handleViewJournal3D}
+                  title="Open this journal in the 3D notebook viewer"
+                  aria-label="View Journal in 3D"
                 >
-                  <EyeIcon className="focus-mode-eye-icon" />
-                  <span>{checkingFocusAccess ? "Checking..." : "Focus Mode"}</span>
-                  {(!user || !isPro) && (
-                    <span className="writing-pro-badge" aria-label="Pro Sender Club feature">
-                      PRO
-                    </span>
-                  )}
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                  </svg>
+                  <span>View</span>
                 </button>
 
                 <button
@@ -5215,100 +5220,61 @@ export default function JournalEditor() {
         onInsertAttachment={handleInsertAttachment}
       />
 
-      {/* Guest Photo Upload Restriction Modal */}
-      <AnimatePresence>
-        {guestPhotoNoticeOpen && (
-          <motion.div
-            className="drawer-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setGuestPhotoNoticeOpen(false)}
-            style={{ zIndex: 1300 }}
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="guest-photo-notice-title"
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.97 }}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: "100%",
-                maxWidth: "430px",
-                margin: "auto",
-                background: "#1f1812",
-                border: "1px solid rgba(207, 169, 111, 0.42)",
-                borderRadius: "12px",
-                padding: "24px",
-                color: "#f5e7d2",
-                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
-              }}
-            >
-              <h3
-                id="guest-photo-notice-title"
-                style={{
-                  margin: "0 0 8px",
-                  fontFamily: "var(--font-serif, Georgia, serif)",
-                  fontSize: "20px",
-                  color: "#f5d7a3",
-                }}
+      {/* Guest Photo Upload Restriction Modal (Portal-centered in viewport) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {guestPhotoNoticeOpen && (
+              <motion.div
+                className="guest-photo-notice-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setGuestPhotoNoticeOpen(false)}
               >
-                Account Required for Photo Uploads
-              </h3>
-              <p
-                style={{
-                  margin: "0 0 16px",
-                  fontSize: "13px",
-                  lineHeight: 1.55,
-                  color: "rgba(245, 231, 210, 0.85)",
-                }}
-              >
-                In guest mode, you can freely write and decorate pages with predefined vintage
-                stickers in temporary memory. Sign in or create a free account to upload personal
-                photographs and save your scrapbook journal permanently.
-              </p>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-                <button
-                  type="button"
-                  onClick={() => setGuestPhotoNoticeOpen(false)}
-                  style={{
-                    padding: "8px 14px",
-                    borderRadius: "6px",
-                    border: "1px solid rgba(207, 169, 111, 0.3)",
-                    background: "transparent",
-                    color: "#e6d7c3",
-                    cursor: "pointer",
-                    fontSize: "13px",
-                  }}
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="guest-photo-notice-title"
+                  className="guest-photo-notice-card"
+                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 12, scale: 0.97 }}
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  Continue as Guest
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGuestPhotoNoticeOpen(false);
-                    openGuestPrompt("save");
-                  }}
-                  style={{
-                    padding: "8px 16px",
-                    borderRadius: "6px",
-                    border: "1px solid rgba(207, 169, 111, 0.6)",
-                    background: "linear-gradient(180deg, #c99b5b, #9c7238)",
-                    color: "#1b120b",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    fontSize: "13px",
-                  }}
-                >
-                  Sign In / Create Account
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                  <h3 id="guest-photo-notice-title" className="guest-photo-notice-title">
+                    Account Required for Photo Uploads
+                  </h3>
+                  <p className="guest-photo-notice-desc">
+                    In guest mode, you can freely write and decorate pages with predefined vintage
+                    stickers in temporary memory. Sign in or create a free account to upload personal
+                    photographs and save your scrapbook journal permanently.
+                  </p>
+                  <div className="guest-photo-notice-actions">
+                    <button
+                      type="button"
+                      onClick={() => setGuestPhotoNoticeOpen(false)}
+                      className="guest-photo-notice-btn-secondary"
+                    >
+                      Continue as Guest
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGuestPhotoNoticeOpen(false);
+                        openGuestPrompt("save");
+                      }}
+                      className="guest-photo-notice-btn-primary"
+                    >
+                      Sign In / Create Account
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* Mobile-First Contextual Overlays (Writing Mode <= 768px only) */}
       {isMobileViewport && !isFocusModeActive && !isEditStudio && (
@@ -5354,11 +5320,16 @@ export default function JournalEditor() {
           onSwitchEditorMode={handleSwitchDesktopMode}
           onViewJournal3D={handleViewJournal3D}
           onPullInspiration={sortearInspiracao}
-          onOpenLikeModal={() => {
-            playPaperSound();
-            setLikeModalOpen(true);
-          }}
+          onOpenLikeModal={
+            isGuestMode
+              ? undefined
+              : () => {
+                  playPaperSound();
+                  setLikeModalOpen(true);
+                }
+          }
           isPageLiked={cadernoFavoritado}
+          isGuestMode={isGuestMode}
         />
       )}
 

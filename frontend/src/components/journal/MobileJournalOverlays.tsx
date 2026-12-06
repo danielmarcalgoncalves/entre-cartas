@@ -32,6 +32,7 @@ interface MobileJournalOverlaysProps {
   onPullInspiration?: () => void;
   onOpenLikeModal?: () => void;
   isPageLiked?: boolean;
+  isGuestMode?: boolean;
 }
 
 const NAV_ITEMS = [
@@ -66,6 +67,7 @@ export default function MobileJournalOverlays({
   onPullInspiration,
   onOpenLikeModal,
   isPageLiked = false,
+  isGuestMode = false,
 }: MobileJournalOverlaysProps) {
   const prefersReducedMotion = useReducedMotion();
   const drawerTouchRef = useRef<{ x: number; y: number } | null>(null);
@@ -185,42 +187,44 @@ export default function MobileJournalOverlays({
 
               <div className="mobile-nav-section-divider" />
 
-              {/* Mini Leather Notebook Volume Card (Switch Volume) */}
-              <div
-                className={`journal-volume-card mobile-mini-volume-card leather-notebook-color--${volumeTheme.id}`}
-                style={
-                  {
-                    background: volumeTheme.cardGradient,
-                    "--volume-spine": volumeTheme.shelfSpine2,
-                  } as React.CSSProperties
-                }
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  onCloseOverlay();
-                  onOpenVolumes();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
+              {/* Mini Leather Notebook Volume Card (Switch Volume — Authenticated only) */}
+              {!isGuestMode && (
+                <div
+                  className={`journal-volume-card mobile-mini-volume-card leather-notebook-color--${volumeTheme.id}`}
+                  style={
+                    {
+                      background: volumeTheme.cardGradient,
+                      "--volume-spine": volumeTheme.shelfSpine2,
+                    } as React.CSSProperties
+                  }
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
                     onCloseOverlay();
                     onOpenVolumes();
-                  }
-                }}
-                title="Switch, rename, or create a journal volume"
-              >
-                <div
-                  className="journal-volume-ribbon"
-                  aria-hidden="true"
-                  style={{ backgroundColor: volumeTheme.ribbonColor }}
-                />
-                <span className="journal-volume-kicker">ACTIVE JOURNAL</span>
-                <span className="journal-volume-title">{activeNotebookName}</span>
-                <div className="journal-volume-meta">
-                  <span>{activeNotebookUpdated}</span>
-                  <span className="journal-volume-switch-cue">Switch ▾</span>
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onCloseOverlay();
+                      onOpenVolumes();
+                    }
+                  }}
+                  title="Switch, rename, or create a journal volume"
+                >
+                  <div
+                    className="journal-volume-ribbon"
+                    aria-hidden="true"
+                    style={{ backgroundColor: volumeTheme.ribbonColor }}
+                  />
+                  <span className="journal-volume-kicker">ACTIVE JOURNAL</span>
+                  <span className="journal-volume-title">{activeNotebookName}</span>
+                  <div className="journal-volume-meta">
+                    <span>{activeNotebookUpdated}</span>
+                    <span className="journal-volume-switch-cue">Switch ▾</span>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {onSwitchEditorMode && (
                 <div
