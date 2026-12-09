@@ -2205,13 +2205,22 @@
   box-sizing: border-box;
   font-size: 19px;
   line-height: 28px;
-  font-family: inherit;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
   letter-spacing: normal;
+  word-spacing: normal;
   white-space: pre-wrap;
   word-break: normal;
   overflow-wrap: break-word;
   overflow: hidden;
   background-image: none;
+}
+
+.nb-user-entry-body .journal-rich-run {
+  font-size: 19px;
+  line-height: 20px;
+  letter-spacing: normal;
+  word-spacing: normal;
+  vertical-align: baseline;
 }
 
 .nb-ruled-lines-svg {

@@ -12,6 +12,7 @@ import {
   type JournalAttachmentFilter,
   type JournalAttachmentStyle,
   type JournalSticker,
+  type JournalTextBlock,
 } from "@/lib/journal-storage";
 import {
   JOURNAL_PAGE_HEIGHT,
@@ -26,7 +27,7 @@ import {
 } from "@/lib/scrapbook-stickers";
 import type { UserUploadedPhoto } from "@/lib/user-uploaded-photos";
 
-export type EditStudioTab = "photos" | "stickers" | "element" | "paper";
+export type EditStudioTab = "photos" | "stickers" | "text" | "element" | "paper";
 
 export interface PhotoPreviewCandidate {
   attachment: JournalAttachment;
@@ -46,13 +47,12 @@ export interface JournalEditSidebarProps {
   photoUploadError: string | null;
   selectedAttachment: JournalAttachment | null;
   selectedSticker: JournalSticker | null;
+  selectedTextBlock: JournalTextBlock | null;
   isPendingPhotoPreview: boolean;
   committingPhotoPreview: boolean;
   pendingPhotoError: string | null;
   nextZIndex: number;
   sheetBgId: string;
-  inkColorId: string;
-  fontFamilyId: string;
   onSelectTab: (tab: EditStudioTab) => void;
   onToggleDrawer: () => void;
   onCloseDrawer: () => void;
@@ -62,6 +62,13 @@ export interface JournalEditSidebarProps {
   onCommitPhotoPreview: () => void;
   onCancelPhotoPreview: () => void;
   onInsertSticker: (sticker: StickerDefinition) => void;
+  onStartStickerDrag?: (
+    e: React.PointerEvent<HTMLButtonElement>,
+    sticker: StickerDefinition
+  ) => void;
+  shouldSuppressStickerClick?: () => boolean;
+  onAddTextBlock: (preset?: Partial<JournalTextBlock>) => void;
+  onRequestEditTextBlock: (id: string) => void;
   onUpdateAttachment: (
     patch: Partial<
       Pick<
@@ -73,12 +80,18 @@ export interface JournalEditSidebarProps {
   onUpdateSticker: (
     patch: Partial<Pick<JournalSticker, "scale" | "rotation">>
   ) => void;
+  onUpdateTextBlock: (
+    patch: Partial<
+      Pick<
+        JournalTextBlock,
+        "text" | "fontFamilyId" | "fontSize" | "color" | "align" | "fontWeight" | "italic" | "width" | "height" | "rotation"
+      >
+    >
+  ) => void;
   onShiftZIndex: (direction: "forward" | "backward") => void;
   onDuplicateElement: () => void;
   onDeleteElement: () => void;
   onSelectPaper: (paperId: string, color: string) => void;
-  onSelectInk: (inkId: string, color: string) => void;
-  onSelectFont: (fontId: string) => void;
 }
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -109,15 +122,6 @@ const PHOTO_FRAME_PRESETS: Array<{
   { id: "washi", label: "Adhesive Tape", style: "washi" },
   { id: "torn", label: "Torn Paper", style: "plain", borderlessContour: "paper" },
   { id: "vintage", label: "Vintage", style: "vintage" },
-];
-
-const TYPOGRAPHY_GROUPS: Array<{
-  groupLabel: string;
-  fontIds: readonly string[];
-}> = [
-  { groupLabel: "Handwritten", fontIds: ["caveat"] },
-  { groupLabel: "Literary", fontIds: ["garamond", "cormorant", "literary"] },
-  { groupLabel: "Typewriter", fontIds: ["typewriter"] },
 ];
 
 function derivePhotoName(attachment: JournalAttachment): string {
@@ -161,10 +165,23 @@ const RAIL_ITEMS: Array<{
     ),
   },
   {
+    id: "text",
+    label: "Text",
+    title: "Text Blocks",
+    subtitle: "Add independent, movable text blocks to compose annotations or titles on your page.",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 7V4h16v3" />
+        <path d="M9 20h6" />
+        <path d="M12 4v16" />
+      </svg>
+    ),
+  },
+  {
     id: "element",
     label: "Element",
     title: "Element Studio",
-    subtitle: "Frame, filter, size, angle, and layering controls for the selected item.",
+    subtitle: "Adjust frame, filter, typography, size, angle, and layering for the selected item.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 3v3" />
@@ -178,9 +195,9 @@ const RAIL_ITEMS: Array<{
   },
   {
     id: "paper",
-    label: "Paper & Ink",
-    title: "Paper & Ink",
-    subtitle: "Adjust page stationery paper, fountain pen ink, and script.",
+    label: "Paper",
+    title: "Paper Appearance",
+    subtitle: "Adjust the page stationery paper tone for your composition.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M14 3v4a1 1 0 0 0 1 1h4" />
@@ -203,13 +220,12 @@ export default function JournalEditSidebar({
   photoUploadError,
   selectedAttachment,
   selectedSticker,
+  selectedTextBlock,
   isPendingPhotoPreview,
   committingPhotoPreview,
   pendingPhotoError,
   nextZIndex: _nextZIndex,
   sheetBgId,
-  inkColorId,
-  fontFamilyId,
   onSelectTab,
   onToggleDrawer,
   onCloseDrawer,
@@ -219,14 +235,17 @@ export default function JournalEditSidebar({
   onCommitPhotoPreview,
   onCancelPhotoPreview,
   onInsertSticker,
+  onStartStickerDrag,
+  shouldSuppressStickerClick,
+  onAddTextBlock,
+  onRequestEditTextBlock,
   onUpdateAttachment,
   onUpdateSticker,
+  onUpdateTextBlock,
   onShiftZIndex,
   onDuplicateElement,
   onDeleteElement,
   onSelectPaper,
-  onSelectInk,
-  onSelectFont,
 }: JournalEditSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -469,11 +488,13 @@ export default function JournalEditSidebar({
             key={stk.id}
             type="button"
             className="edit-sticker-card"
+            onPointerDown={(e) => onStartStickerDrag?.(e, stk)}
+            onDragStart={(e) => e.preventDefault()}
             onClick={() => {
+              if (shouldSuppressStickerClick?.()) return;
               onInsertSticker(stk);
-              if (isMobileViewport) onCloseDrawer();
             }}
-            title={`Insert ${stk.name}`}
+            title={`Click or drag to place ${stk.name}`}
           >
             <span className="edit-sticker-svg">{renderStickerGraphic(stk.id)}</span>
             <span className="edit-sticker-name">{stk.name}</span>
@@ -483,8 +504,138 @@ export default function JournalEditSidebar({
     </div>
   );
 
+  const renderTextSection = () => {
+    const isNocturne = normalizedPaperId === "nocturne";
+    const defaultColor = isNocturne ? "#EFE4CE" : "#262626";
+    const accentColor = isNocturne ? "#ead0a1" : "#4A3E31";
+
+    return (
+      <div className="edit-drawer-section">
+        <div className="edit-drawer-block">
+          <div className="edit-drawer-block-head">
+            <span className="edit-drawer-block-label">Independent Text</span>
+            <button
+              type="button"
+              className="edit-primary-btn"
+              onClick={() => {
+                playPaperSound();
+                onAddTextBlock({ color: defaultColor });
+                if (isMobileViewport) onCloseDrawer();
+              }}
+            >
+              + Add Text
+            </button>
+          </div>
+          <p className="edit-drawer-muted">
+            Add standalone text boxes to position headings, captions, or marginal notes anywhere on this page.
+          </p>
+
+          <div className="edit-text-presets-grid">
+            <button
+              type="button"
+              className="edit-text-preset-btn"
+              onClick={() => {
+                playPaperSound();
+                onAddTextBlock({
+                  text: "Chapter Heading",
+                  fontFamilyId: "cormorant",
+                  fontSize: 30,
+                  fontWeight: 600,
+                  color: defaultColor,
+                  align: "center",
+                  width: 280,
+                  height: 68,
+                });
+                if (isMobileViewport) onCloseDrawer();
+              }}
+            >
+              <strong style={{ fontFamily: FONT_OPTIONS[2].styleFamily, fontSize: "19px" }}>
+                Display Serif Heading
+              </strong>
+              <small>Cormorant · 30px</small>
+            </button>
+
+            <button
+              type="button"
+              className="edit-text-preset-btn"
+              onClick={() => {
+                playPaperSound();
+                onAddTextBlock({
+                  text: "A quiet reflection",
+                  fontFamilyId: "literary",
+                  fontSize: 20,
+                  fontWeight: 400,
+                  italic: true,
+                  color: accentColor,
+                  align: "center",
+                  width: 248,
+                  height: 54,
+                });
+                if (isMobileViewport) onCloseDrawer();
+              }}
+            >
+              <strong style={{ fontFamily: FONT_OPTIONS[4].styleFamily, fontSize: "16px", fontStyle: "italic" }}>
+                Literary Epigraph
+              </strong>
+              <small>EB Garamond Italic · 20px</small>
+            </button>
+
+            <button
+              type="button"
+              className="edit-text-preset-btn"
+              onClick={() => {
+                playPaperSound();
+                onAddTextBlock({
+                  text: "Handwritten note",
+                  fontFamilyId: "caveat",
+                  fontSize: 26,
+                  fontWeight: 400,
+                  color: defaultColor,
+                  align: "center",
+                  rotation: -2,
+                  width: 224,
+                  height: 60,
+                });
+                if (isMobileViewport) onCloseDrawer();
+              }}
+            >
+              <strong style={{ fontFamily: FONT_OPTIONS[0].styleFamily, fontSize: "19px" }}>
+                Handwritten Margin Note
+              </strong>
+              <small>Caveat · 26px</small>
+            </button>
+
+            <button
+              type="button"
+              className="edit-text-preset-btn"
+              onClick={() => {
+                playPaperSound();
+                onAddTextBlock({
+                  text: "ARCHIVE NOTE · NO. 01",
+                  fontFamilyId: "typewriter",
+                  fontSize: 15,
+                  fontWeight: 400,
+                  color: accentColor,
+                  align: "center",
+                  width: 244,
+                  height: 48,
+                });
+                if (isMobileViewport) onCloseDrawer();
+              }}
+            >
+              <strong style={{ fontFamily: FONT_OPTIONS[3].styleFamily, fontSize: "13px" }}>
+                Typewriter Stamp Label
+              </strong>
+              <small>Special Elite · 15px</small>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderElementSection = () => {
-    if (!selectedAttachment && !selectedSticker) {
+    if (!selectedAttachment && !selectedSticker && !selectedTextBlock) {
       return (
         <div className="edit-element-empty">
           <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -492,7 +643,7 @@ export default function JournalEditSidebar({
             <circle cx="10.5" cy="11.5" r="2" stroke="currentColor" strokeWidth="1.2" />
             <path d="M6.5 19.5L11.5 14.5L15 18L18 15.5L21.5 19.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <p>Select a photo or sticker on your page to edit its properties.</p>
+          <p>Select a photo, sticker, or text block on your page to edit its properties.</p>
         </div>
       );
     }
@@ -694,6 +845,196 @@ export default function JournalEditSidebar({
       );
     }
 
+    if (selectedTextBlock) {
+      const txt = selectedTextBlock;
+      const colorSwatches = [
+        ...INK_OPTIONS.map((ink) => ({ id: ink.id, label: ink.name, hex: ink.color })),
+        { id: "copper", label: "Terracotta", hex: "#ad5b30" },
+        { id: "forest", label: "Botanical Moss", hex: "#2d4f38" },
+        { id: "burgundy", label: "Noble Burgundy", hex: "#6f1d2b" },
+      ];
+      const maxBlockWidth = Math.max(120, JOURNAL_PAGE_WIDTH - Math.max(0, txt.x) - 8);
+
+      return (
+        <div className="edit-drawer-section edit-drawer-section--columns">
+          <div className="edit-drawer-block">
+            <div className="edit-drawer-block-head">
+              <span className="edit-drawer-block-label">Text Content</span>
+              <button
+                type="button"
+                className="edit-reset-mini-btn"
+                onClick={() => onRequestEditTextBlock(txt.id)}
+              >
+                Edit on Page
+              </button>
+            </div>
+            <textarea
+              className="edit-text-textarea"
+              value={txt.text}
+              maxLength={1200}
+              placeholder="Enter text block content..."
+              aria-label="Text block content"
+              onChange={(e) => onUpdateTextBlock({ text: e.target.value })}
+            />
+          </div>
+
+          <div className="edit-drawer-block">
+            <span className="edit-drawer-block-label">Font &amp; Formatting</span>
+            <select
+              className="edit-drawer-input"
+              value={txt.fontFamilyId}
+              aria-label="Text block font family"
+              onChange={(e) => onUpdateTextBlock({ fontFamilyId: e.target.value })}
+            >
+              {FONT_OPTIONS.map((font) => (
+                <option key={font.id} value={font.id}>
+                  {font.name} — {font.previewText}
+                </option>
+              ))}
+            </select>
+
+            <label className="edit-slider-field">
+              <div className="edit-slider-head">
+                <span>Font Size</span>
+                <span className="edit-slider-val">{Math.round(txt.fontSize)}px</span>
+              </div>
+              <input
+                type="range"
+                min={12}
+                max={72}
+                step={1}
+                value={Math.min(72, Math.max(12, Math.round(txt.fontSize)))}
+                aria-label="Text block font size"
+                onChange={(e) => onUpdateTextBlock({ fontSize: Number(e.target.value) })}
+              />
+            </label>
+
+            <div className="edit-text-align-group" role="group" aria-label="Text alignment and style">
+              {(["left", "center", "right"] as const).map((al) => (
+                <button
+                  key={al}
+                  type="button"
+                  className={`edit-text-align-btn ${txt.align === al ? "is-active" : ""}`}
+                  onClick={() => onUpdateTextBlock({ align: al })}
+                >
+                  {al === "left" ? "Left" : al === "center" ? "Center" : "Right"}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`edit-text-align-btn ${(txt.fontWeight ?? 400) >= 600 ? "is-active" : ""}`}
+                onClick={() =>
+                  onUpdateTextBlock({ fontWeight: (txt.fontWeight ?? 400) >= 600 ? 400 : 700 })
+                }
+                title="Toggle bold"
+              >
+                B
+              </button>
+              <button
+                type="button"
+                className={`edit-text-align-btn ${txt.italic ? "is-active" : ""}`}
+                onClick={() => onUpdateTextBlock({ italic: !txt.italic })}
+                title="Toggle italic"
+              >
+                <em>I</em>
+              </button>
+            </div>
+          </div>
+
+          <div className="edit-drawer-block">
+            <span className="edit-drawer-block-label">Text Color</span>
+            <div className="edit-text-color-row">
+              {colorSwatches.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`edit-text-color-swatch ${
+                    txt.color.toLowerCase() === preset.hex.toLowerCase() ? "is-active" : ""
+                  }`}
+                  style={{ backgroundColor: preset.hex }}
+                  title={preset.label}
+                  aria-label={`Set text color to ${preset.label}`}
+                  onClick={() => onUpdateTextBlock({ color: preset.hex })}
+                />
+              ))}
+              <input
+                type="color"
+                className="edit-text-custom-color"
+                value={/^#[0-9a-fA-F]{6}$/.test(txt.color) ? txt.color : "#262626"}
+                aria-label="Pick custom text color"
+                title="Custom color"
+                onChange={(e) => onUpdateTextBlock({ color: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="edit-drawer-block">
+            <span className="edit-drawer-block-label">Box &amp; Rotation</span>
+            <label className="edit-slider-field">
+              <div className="edit-slider-head">
+                <span>Box Width</span>
+                <span className="edit-slider-val">{Math.round(txt.width)}px</span>
+              </div>
+              <input
+                type="range"
+                min={64}
+                max={maxBlockWidth}
+                step={2}
+                value={Math.min(maxBlockWidth, Math.max(64, Math.round(txt.width)))}
+                aria-label="Text block width"
+                onChange={(e) => onUpdateTextBlock({ width: Number(e.target.value) })}
+              />
+            </label>
+
+            <div className="edit-slider-field">
+              <div className="edit-slider-head">
+                <span>Rotation</span>
+                <div className="edit-slider-right">
+                  <span className="edit-slider-val">{Math.round(txt.rotation || 0)}°</span>
+                  {(txt.rotation || 0) !== 0 && (
+                    <button
+                      type="button"
+                      className="edit-reset-mini-btn"
+                      onClick={() => onUpdateTextBlock({ rotation: 0 })}
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                type="range"
+                min={-180}
+                max={180}
+                step={1}
+                value={Math.round(txt.rotation || 0)}
+                aria-label="Text block rotation"
+                onChange={(e) => onUpdateTextBlock({ rotation: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <div className="edit-drawer-block">
+            <span className="edit-drawer-block-label">Layers &amp; Actions</span>
+            <div className="edit-action-grid">
+              <button type="button" className="edit-secondary-btn" onClick={() => onShiftZIndex("forward")}>
+                Bring to Front
+              </button>
+              <button type="button" className="edit-secondary-btn" onClick={() => onShiftZIndex("backward")}>
+                Send to Back
+              </button>
+              <button type="button" className="edit-secondary-btn" onClick={onDuplicateElement}>
+                Duplicate
+              </button>
+              <button type="button" className="edit-danger-btn" onClick={onDeleteElement}>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="edit-drawer-section edit-drawer-section--columns">
         <div className="edit-element-summary">
@@ -781,7 +1122,7 @@ export default function JournalEditSidebar({
 
   const renderPaperSection = () => (
     <div className="edit-drawer-section edit-drawer-section--columns">
-      {/* Block A — Paper */}
+      {/* Paper Appearance only — Writing Mode typography/ink stays exclusive to Writing Mode */}
       <div className="edit-drawer-block">
         <span className="edit-drawer-block-label">Paper</span>
         <div className="edit-paper-swatch-grid" role="radiogroup" aria-label="Sheet paper appearance">
@@ -816,73 +1157,6 @@ export default function JournalEditSidebar({
           })}
         </div>
       </div>
-
-      {/* Block B — Ink & Typography */}
-      <div className="edit-drawer-block">
-        <span className="edit-drawer-block-label">Pen Ink</span>
-        <div className="edit-ink-row" role="radiogroup" aria-label="Pen ink color">
-          {INK_OPTIONS.map((ink) => {
-            const isSelected = inkColorId === ink.id;
-            return (
-              <button
-                key={ink.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                className={`edit-ink-pill ${isSelected ? "is-selected" : ""}`}
-                onClick={() => {
-                  playPaperSound();
-                  onSelectInk(ink.id, ink.color);
-                }}
-                title={ink.name}
-              >
-                <span className="edit-ink-dot" style={{ backgroundColor: ink.color }} />
-                <span>{ink.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="edit-drawer-block">
-        <span className="edit-drawer-block-label">Typography</span>
-        <div className="edit-font-groups" role="radiogroup" aria-label="Typography style">
-          {TYPOGRAPHY_GROUPS.map((group) => (
-            <div key={group.groupLabel} className="edit-font-group">
-              <span className="edit-font-group-title">{group.groupLabel}</span>
-              {group.fontIds.map((fontId) => {
-                const font = FONT_OPTIONS.find((f) => f.id === fontId);
-                if (!font) return null;
-                const isSelected = fontFamilyId === font.id;
-                return (
-                  <button
-                    key={font.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    className={`edit-font-option ${isSelected ? "is-selected" : ""}`}
-                    onClick={() => {
-                      playPaperSound();
-                      onSelectFont(font.id);
-                    }}
-                  >
-                    <span
-                      className="edit-font-option-name"
-                      style={{
-                        fontFamily: font.styleFamily,
-                        fontStyle: font.id === "literary" ? "italic" : "normal",
-                      }}
-                    >
-                      {font.name}
-                    </span>
-                    <span className="edit-font-option-sub">{font.previewText}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 
@@ -894,7 +1168,7 @@ export default function JournalEditSidebar({
           {RAIL_ITEMS.map((item) => {
             const isActive = drawerOpen && activeTab === item.id;
             const hasSelectionBadge =
-              item.id === "element" && Boolean(selectedAttachment || selectedSticker);
+              item.id === "element" && Boolean(selectedAttachment || selectedSticker || selectedTextBlock);
             return (
               <button
                 key={item.id}
@@ -984,6 +1258,7 @@ export default function JournalEditSidebar({
           <div className="edit-drawer-scroll">
             {activeTab === "photos" && renderPhotosSection()}
             {activeTab === "stickers" && renderStickersSection()}
+            {activeTab === "text" && renderTextSection()}
             {activeTab === "element" && renderElementSection()}
             {activeTab === "paper" && renderPaperSection()}
           </div>

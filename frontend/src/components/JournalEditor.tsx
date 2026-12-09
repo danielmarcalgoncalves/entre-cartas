@@ -17,13 +17,31 @@ import {
   registerJournalNavigationGuard,
 } from "@/lib/journal-navigation-guard";
 import {
+  createJournalTextBlock,
   type JournalAttachment,
   type JournalSticker,
+  type JournalTextBlock,
+  type JournalTextRun,
 } from "@/lib/journal-storage";
 import {
   ScrapbookLayer,
   type SelectedScrapbookItem,
 } from "@/components/journal/ScrapbookLayer";
+import {
+  RichJournalEditor,
+  type RichJournalEditorHandle,
+  type WritingSelectionRange,
+} from "@/components/journal/RichJournalEditor";
+import { RichJournalTextView } from "@/components/journal/RichJournalTextView";
+import {
+  applyFontToRange,
+  getSelectionFontState,
+  normalizeFontId,
+  normalizeRichRunsForStorage,
+  resolvePageRuns,
+  runsToPlainText,
+  sliceRichRuns,
+} from "@/lib/journal-rich-text";
 import { StickerCatalogDrawer } from "@/components/journal/StickerCatalogDrawer";
 import { PhotoUploadModal } from "@/components/journal/PhotoUploadModal";
 import PaperInkModal from "@/components/journal/PaperInkModal";
@@ -43,6 +61,15 @@ import {
   type UserUploadedPhoto,
 } from "@/lib/user-uploaded-photos";
 import { useMobileJournalGestures } from "@/components/journal/useMobileJournalGestures";
+import { useStickerDragDrop } from "@/components/journal/useStickerDragDrop";
+import {
+  clearInspectorSelection,
+  createEmptyInspectorSelection,
+  dismissCanvasSelection,
+  reconcileInspectorSelection,
+  selectCanvasElement,
+  type InspectorSelectionState,
+} from "@/lib/editor-inspector-selection";
 import "./journal/journal-sidebar.css";
 import "./journal/journal-modes.css";
 import "./journal/mobile-journal.css";
@@ -125,78 +152,6 @@ export {
 const MAX_LINES_PER_PAGE = JOURNAL_MAX_LINES_PER_PAGE;
 const MAX_CHARS_PER_PAGE = JOURNAL_MAX_CHARS_PER_PAGE;
 
-interface VisualLineSegment {
-  start: number;
-  end: number;
-  text: string;
-}
-
-/**
- * Computes wrapped visual lines with their exact character offsets in `text`.
- */
-function getVisualLinesForTextarea(
-  text: string,
-  maxWidth: number,
-  ctx: CanvasRenderingContext2D
-): VisualLineSegment[] {
-  const result: VisualLineSegment[] = [];
-  const paragraphs = text.split("\n");
-  let offset = 0;
-
-  for (let p = 0; p < paragraphs.length; p++) {
-    const para = paragraphs[p];
-    if (para.length === 0) {
-      result.push({ start: offset, end: offset, text: "" });
-      offset += 1;
-      continue;
-    }
-
-    const tokens = para.match(/\S+|\s+/g) || [para];
-    let lineStart = offset;
-    let lineText = "";
-
-    for (const token of tokens) {
-      const candidate = lineText + token;
-      if (lineText.length > 0 && ctx.measureText(candidate).width > maxWidth) {
-        result.push({
-          start: lineStart,
-          end: lineStart + lineText.length,
-          text: lineText,
-        });
-        lineStart += lineText.length;
-        lineText = token;
-      } else {
-        lineText = candidate;
-      }
-
-      // Break single oversized token across lines if wider than the sheet
-      while (ctx.measureText(lineText).width > maxWidth && lineText.length > 1) {
-        let cut = lineText.length - 1;
-        while (cut > 1 && ctx.measureText(lineText.slice(0, cut)).width > maxWidth) {
-          cut--;
-        }
-        const part = lineText.slice(0, cut);
-        result.push({
-          start: lineStart,
-          end: lineStart + part.length,
-          text: part,
-        });
-        lineStart += part.length;
-        lineText = lineText.slice(cut);
-      }
-    }
-
-    result.push({
-      start: lineStart,
-      end: lineStart + lineText.length,
-      text: lineText,
-    });
-    offset += para.length + 1;
-  }
-
-  return result;
-}
-
 function EyeIcon({ className = "", filled = false }: { className?: string; filled?: boolean }) {
   return (
     <svg
@@ -277,6 +232,22 @@ function getPageQualifyingContentSignature(page: NotebookPage): string {
       rotation: s.rotation,
       zIndex: s.zIndex,
     })),
+    textBlocks: (page.textBlocks || []).map((tb) => ({
+      id: tb.id,
+      text: tb.text,
+      x: tb.x,
+      y: tb.y,
+      width: tb.width,
+      height: tb.height,
+      rotation: tb.rotation,
+      zIndex: tb.zIndex,
+      fontFamilyId: tb.fontFamilyId,
+      fontSize: tb.fontSize,
+      color: tb.color,
+      align: tb.align,
+      fontWeight: tb.fontWeight || 400,
+      italic: Boolean(tb.italic),
+    })),
   });
 }
 
@@ -284,6 +255,7 @@ function getPageFullPersistenceSignature(page: NotebookPage): string {
   return JSON.stringify({
     titulo: (page.titulo || "").trim(),
     conteudo: normalizeJournalContentForStorage(page.conteudo || ""),
+    richRuns: page.richRuns || [],
     favoritado: Boolean(page.favoritado),
     tipoPapel: page.tipoPapel || "",
     corTinta: page.corTinta || "",
@@ -292,6 +264,7 @@ function getPageFullPersistenceSignature(page: NotebookPage): string {
     polaroidLegenda: (page as any).polaroid_legenda || "",
     attachments: page.attachments || [],
     stickers: page.stickers || [],
+    textBlocks: page.textBlocks || [],
     inspirationPromptId: page.inspirationPromptId ?? null,
   });
 }
@@ -328,20 +301,36 @@ export default function JournalEditor() {
   const [guestPromptVariant, setGuestPromptVariant] = useState<GuestPromptVariant>("save");
   const [sheetScale, setSheetScale] = useState(1);
 
-  // Scrapbook studio state
+  // Scrapbook studio state (selection & inspector memory are ephemeral frontend UI state only)
   const [stickerDrawerOpen, setStickerDrawerOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [guestPhotoNoticeOpen, setGuestPhotoNoticeOpen] = useState(false);
-  const [selectedScrapbookItem, setSelectedScrapbookItem] = useState<SelectedScrapbookItem>(null);
+  const [scrapbookSelection, setScrapbookSelection] =
+    useState<InspectorSelectionState<Exclude<SelectedScrapbookItem, null>>>(() =>
+      createEmptyInspectorSelection()
+    );
+  const selectedScrapbookItem: SelectedScrapbookItem = scrapbookSelection.canvasSelected;
+  const inspectedScrapbookItem: SelectedScrapbookItem =
+    scrapbookSelection.inspectorTarget ?? scrapbookSelection.canvasSelected;
+  const [editingTextBlockId, setEditingTextBlockId] = useState<string | null>(null);
   const [scrapbookUndoStack, setScrapbookUndoStack] = useState<
-    Array<{ attachments: JournalAttachment[]; stickers: JournalSticker[] }>
+    Array<{
+      attachments: JournalAttachment[];
+      stickers: JournalSticker[];
+      textBlocks: JournalTextBlock[];
+    }>
   >([]);
   const [scrapbookRedoStack, setScrapbookRedoStack] = useState<
-    Array<{ attachments: JournalAttachment[]; stickers: JournalSticker[] }>
+    Array<{
+      attachments: JournalAttachment[];
+      stickers: JournalSticker[];
+      textBlocks: JournalTextBlock[];
+    }>
   >([]);
   const lastCommittedScrapbookRef = useRef<{
     attachments: JournalAttachment[];
     stickers: JournalSticker[];
+    textBlocks: JournalTextBlock[];
   } | null>(null);
 
   const openGuestPrompt = (variant: GuestPromptVariant) => {
@@ -375,6 +364,12 @@ export default function JournalEditor() {
   // Active Journal Page Content
   const [cadernoTitulo, setCadernoTitulo] = useState("");
   const [cadernoConteudo, setCadernoConteudo] = useState("");
+  const [cadernoRichRuns, setCadernoRichRuns] = useState<JournalTextRun[]>([]);
+  const [writingSelection, setWritingSelection] = useState<WritingSelectionRange>({
+    start: 0,
+    end: 0,
+  });
+  const [isMixedSelectionFont, setIsMixedSelectionFont] = useState(false);
   const [cadernoFavoritado, setCadernoFavoritado] = useState(false);
   const [cadernoPaginas, setCadernoPaginas] = useState<NotebookPage[]>([]);
 
@@ -411,12 +406,15 @@ export default function JournalEditor() {
   const [editRevision, setEditRevision] = useState(0);
 
   const menuRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const richEditorRef = useRef<RichJournalEditorHandle>(null);
+  const richEditorDomRef = useRef<HTMLElement | null>(null);
+  const pendingTypingFontPosRef = useRef<number | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const newNotebookInputRef = useRef<HTMLInputElement>(null);
   const leftColRef = useRef<HTMLDivElement>(null);
   const rightColRef = useRef<HTMLElement>(null);
   const sheetCardRef = useRef<HTMLDivElement>(null);
+  const journalSheetCanvasRef = useRef<HTMLDivElement>(null);
 
   // Dedicated mobile-first Journal state (<= 768px) and unified Edit / Writing Mode
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -424,12 +422,54 @@ export default function JournalEditor() {
   const [editStudioTab, setEditStudioTab] = useState<EditStudioTab>("photos");
   const [editDrawerOpen, setEditDrawerOpen] = useState<boolean>(true);
   const editCanvasStageRef = useRef<HTMLDivElement>(null);
-  const prevSelectedScrapbookKeyRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const canUseFocusMode = Boolean(user && isPro && focusModeVerified);
   const isFocusModeActive = modoFoco && canUseFocusMode;
   const isWritingMode = desktopEditorMode === "writing";
   const isEditStudio = !isWritingMode && !isFocusModeActive;
+  const isWritingModeRef = useRef(isWritingMode);
+  isWritingModeRef.current = isWritingMode;
+  const isEditStudioRef = useRef(isEditStudio);
+  isEditStudioRef.current = isEditStudio;
+
+  const selectScrapbookElement = useCallback(
+    (
+      item: Exclude<SelectedScrapbookItem, null>,
+      options?: { openInspector?: boolean }
+    ) => {
+      setScrapbookSelection(selectCanvasElement(item));
+      if (options?.openInspector && isEditStudioRef.current) {
+        setEditStudioTab("element");
+        if (typeof window !== "undefined" && window.innerWidth > 1024) {
+          setEditDrawerOpen(true);
+        }
+      }
+    },
+    []
+  );
+
+  const dismissScrapbookCanvasSelection = useCallback(() => {
+    setScrapbookSelection((prev) => dismissCanvasSelection(prev));
+  }, []);
+
+  const clearAllScrapbookSelection = useCallback(() => {
+    setScrapbookSelection(clearInspectorSelection());
+  }, []);
+
+  const handleSelectCanvasScrapbookItem = useCallback(
+    (item: SelectedScrapbookItem) => {
+      if (item !== null) {
+        selectScrapbookElement(item, { openInspector: true });
+      } else {
+        dismissScrapbookCanvasSelection();
+      }
+    },
+    [selectScrapbookElement, dismissScrapbookCanvasSelection]
+  );
+
+  useEffect(() => {
+    richEditorDomRef.current = richEditorRef.current?.getElement() ?? null;
+  });
 
   useEffect(() => {
     if (!user || !isPro) {
@@ -461,7 +501,7 @@ export default function JournalEditor() {
         setModoFoco(true);
         playPaperSound();
         requestAnimationFrame(() => {
-          textareaRef.current?.focus();
+          richEditorRef.current?.focus();
         });
       } else {
         setFocusModeVerified(false);
@@ -590,19 +630,6 @@ export default function JournalEditor() {
       delete document.documentElement.dataset.journalEditMode;
     };
   }, [isEditStudio]);
-
-  useEffect(() => {
-    const nextKey = selectedScrapbookItem
-      ? `${selectedScrapbookItem.kind}:${selectedScrapbookItem.id}`
-      : null;
-    if (nextKey && nextKey !== prevSelectedScrapbookKeyRef.current && isEditStudio) {
-      setEditStudioTab("element");
-      if (typeof window !== "undefined" && window.innerWidth > 1024) {
-        setEditDrawerOpen(true);
-      }
-    }
-    prevSelectedScrapbookKeyRef.current = nextKey;
-  }, [selectedScrapbookItem, isEditStudio]);
 
   // Preserve identical canonical 580x820 sheet layout via proportional scaling
   useEffect(() => {
@@ -831,7 +858,7 @@ export default function JournalEditor() {
   } = useMobileJournalGestures({
     enabled: isMobileViewport && !isFocusModeActive,
     isMediaSelected: Boolean(selectedScrapbookItem),
-    textareaRef,
+    textareaRef: richEditorDomRef,
     titleInputRef,
   });
 
@@ -841,7 +868,7 @@ export default function JournalEditor() {
   } = useWritingCaretFollow({
     enabled: !isMobileViewport && (isWritingMode || isFocusModeActive),
     isFocusMode: isFocusModeActive,
-    textareaRef,
+    textareaRef: richEditorDomRef,
     focusContainerRef: writingDeskWrapRef,
     sheetScale,
   });
@@ -889,6 +916,17 @@ export default function JournalEditor() {
     if (page.fonte) {
       setFontFamilyId(page.fonte);
     }
+    const resolvedRuns = resolvePageRuns(
+      page.conteudo || "",
+      page.richRuns,
+      page.fonte || fontFamilyId
+    );
+    latestStateRef.current.cadernoRichRuns = resolvedRuns;
+    setCadernoRichRuns(resolvedRuns);
+    setIsMixedSelectionFont(false);
+    pendingTypingFontPosRef.current = null;
+    setWritingSelection({ start: 0, end: 0 });
+    setEditingTextBlockId(null);
   };
 
   // Current date formatted in English
@@ -1089,7 +1127,10 @@ export default function JournalEditor() {
         setCurrentPageIndex(0);
         setCadernoTitulo("");
         setCadernoConteudo("");
+        setCadernoRichRuns([]);
         setCadernoFavoritado(false);
+        setIsMixedSelectionFont(false);
+        pendingTypingFontPosRef.current = null;
       }
     }
     setNotebooksReady(true);
@@ -1121,7 +1162,11 @@ export default function JournalEditor() {
       setCurrentPageIndex(0);
       setCadernoTitulo("");
       setCadernoConteudo("");
+      setCadernoRichRuns([]);
       setCadernoFavoritado(false);
+      setIsMixedSelectionFont(false);
+      pendingTypingFontPosRef.current = null;
+      setEditingTextBlockId(null);
       setInspirationState({ activePrompt: null, isHidden: false });
       clearAllInspirationSessionStorage();
       setCandidatePrompt(null);
@@ -1186,6 +1231,7 @@ export default function JournalEditor() {
     currentPageIndex,
     cadernoTitulo,
     cadernoConteudo,
+    cadernoRichRuns,
     cadernoFavoritado,
     sheetBgId,
     inkColorId,
@@ -1199,6 +1245,7 @@ export default function JournalEditor() {
     currentPageIndex,
     cadernoTitulo,
     cadernoConteudo,
+    cadernoRichRuns,
     cadernoFavoritado,
     sheetBgId,
     inkColorId,
@@ -1215,6 +1262,7 @@ export default function JournalEditor() {
           ...basePages[s.currentPageIndex],
           titulo: s.cadernoTitulo,
           conteudo: s.cadernoConteudo,
+          richRuns: s.cadernoRichRuns.length > 0 ? s.cadernoRichRuns : undefined,
           favoritado: s.cadernoFavoritado,
           atualizadoEm: basePages[s.currentPageIndex].atualizadoEm || new Date().toISOString(),
           tipoPapel: s.sheetBgId,
@@ -1667,8 +1715,8 @@ export default function JournalEditor() {
         }
 
         setTimeout(() => {
-          if (textareaRef.current) {
-            textareaRef.current.focus();
+          if (isWritingModeRef.current) {
+            richEditorRef.current?.focus();
           }
         }, 350);
       };
@@ -1720,12 +1768,23 @@ export default function JournalEditor() {
     novoTexto?: string,
     novoTitulo?: string,
     novoFav?: boolean,
-    customStyle?: { tipoPapel?: string; corTinta?: string; fonte?: string }
+    customStyle?: {
+      tipoPapel?: string;
+      corTinta?: string;
+      fonte?: string;
+      richRuns?: JournalTextRun[];
+    }
   ) => {
     const cur = latestStateRef.current;
     const textoSalvar = novoTexto !== undefined ? novoTexto : cur.cadernoConteudo;
     const tituloSalvar = novoTitulo !== undefined ? novoTitulo : cur.cadernoTitulo;
     const favSalvar = novoFav !== undefined ? novoFav : cur.cadernoFavoritado;
+    const runsSalvar =
+      customStyle?.richRuns !== undefined
+        ? customStyle.richRuns
+        : novoTexto !== undefined
+        ? resolvePageRuns(textoSalvar, cur.cadernoRichRuns, customStyle?.fonte ?? cur.fontFamilyId)
+        : cur.cadernoRichRuns;
 
     const nextPages = [...cur.cadernoPaginas];
     if (nextPages[cur.currentPageIndex]) {
@@ -1734,6 +1793,7 @@ export default function JournalEditor() {
         ...nextPages[cur.currentPageIndex],
         titulo: tituloSalvar,
         conteudo: textoSalvar,
+        richRuns: runsSalvar.length > 0 ? runsSalvar : undefined,
         favoritado: favSalvar,
         atualizadoEm: new Date().toISOString(),
         tipoPapel: customStyle?.tipoPapel ?? cur.sheetBgId,
@@ -1746,6 +1806,7 @@ export default function JournalEditor() {
     latestStateRef.current.cadernoPaginas = nextPages;
     latestStateRef.current.cadernoTitulo = tituloSalvar;
     latestStateRef.current.cadernoConteudo = textoSalvar;
+    latestStateRef.current.cadernoRichRuns = runsSalvar;
     latestStateRef.current.cadernoFavoritado = favSalvar;
 
     setCadernoPaginas(nextPages);
@@ -1765,7 +1826,8 @@ export default function JournalEditor() {
       const titulo = isCurrent ? cadernoTitulo : pag.titulo || "";
       const hasMedia =
         (pag.attachments && pag.attachments.length > 0) ||
-        (pag.stickers && pag.stickers.length > 0);
+        (pag.stickers && pag.stickers.length > 0) ||
+        (pag.textBlocks && pag.textBlocks.some((tb) => hasMeaningfulJournalText(tb.text)));
       if (hasMeaningfulJournalText(texto) || hasMeaningfulJournalText(titulo) || hasMedia) {
         if (idx > ultimo) ultimo = idx;
       }
@@ -1780,7 +1842,8 @@ export default function JournalEditor() {
   const podeAvancarPagina = currentPageIndex < maxAllowedIndex;
 
   const resetScrapbookSelectionAndHistory = () => {
-    setSelectedScrapbookItem(null);
+    clearAllScrapbookSelection();
+    setEditingTextBlockId(null);
     setScrapbookUndoStack([]);
     setScrapbookRedoStack([]);
     lastCommittedScrapbookRef.current = null;
@@ -1789,19 +1852,23 @@ export default function JournalEditor() {
   const currentPageObj = cadernoPaginas[currentPageIndex];
   const currentPageAttachments = currentPageObj?.attachments ?? [];
   const currentPageStickers = currentPageObj?.stickers ?? [];
+  const currentPageTextBlocks = currentPageObj?.textBlocks ?? [];
 
   const getNextScrapbookZIndex = (
     attachmentsList: JournalAttachment[] = currentPageAttachments,
-    stickersList: JournalSticker[] = currentPageStickers
+    stickersList: JournalSticker[] = currentPageStickers,
+    textBlocksList: JournalTextBlock[] = currentPageTextBlocks
   ) => {
     const maxAttachmentZ = attachmentsList.reduce((max, item) => Math.max(max, item.zIndex || 1), 0);
     const maxStickerZ = stickersList.reduce((max, item) => Math.max(max, item.zIndex || 1), 0);
-    return Math.max(1, maxAttachmentZ, maxStickerZ) + 1;
+    const maxTextZ = textBlocksList.reduce((max, item) => Math.max(max, item.zIndex || 1), 0);
+    return Math.max(1, maxAttachmentZ, maxStickerZ, maxTextZ) + 1;
   };
 
   const applyCurrentPageScrapbook = (
     nextAttachments: JournalAttachment[],
     nextStickers: JournalSticker[],
+    nextTextBlocks: JournalTextBlock[],
     options?: { commit?: boolean; recordUndo?: boolean }
   ) => {
     const commit = options?.commit !== false;
@@ -1814,6 +1881,7 @@ export default function JournalEditor() {
       const baseline = lastCommittedScrapbookRef.current ?? {
         attachments: existing.attachments ?? [],
         stickers: existing.stickers ?? [],
+        textBlocks: existing.textBlocks ?? [],
       };
       setScrapbookUndoStack((prev) => [...prev.slice(-24), baseline]);
       setScrapbookRedoStack([]);
@@ -1822,6 +1890,7 @@ export default function JournalEditor() {
       lastCommittedScrapbookRef.current = {
         attachments: existing.attachments ?? [],
         stickers: existing.stickers ?? [],
+        textBlocks: existing.textBlocks ?? [],
       };
     }
 
@@ -1829,6 +1898,7 @@ export default function JournalEditor() {
       ...existing,
       titulo: cur.cadernoTitulo,
       conteudo: cur.cadernoConteudo,
+      richRuns: cur.cadernoRichRuns.length > 0 ? cur.cadernoRichRuns : undefined,
       favoritado: cur.cadernoFavoritado,
       atualizadoEm: new Date().toISOString(),
       tipoPapel: cur.sheetBgId,
@@ -1836,6 +1906,7 @@ export default function JournalEditor() {
       fonte: cur.fontFamilyId,
       attachments: nextAttachments,
       stickers: nextStickers,
+      textBlocks: nextTextBlocks,
     };
 
     latestStateRef.current.cadernoPaginas = nextPages;
@@ -1867,8 +1938,14 @@ export default function JournalEditor() {
       prevSel &&
       (prevSel.kind === "attachment"
         ? curPage?.attachments?.some((a) => a.id === prevSel.id)
-        : curPage?.stickers?.some((s) => s.id === prevSel.id));
-    setSelectedScrapbookItem(prevStillExists ? prevSel : null);
+        : prevSel.kind === "sticker"
+        ? curPage?.stickers?.some((s) => s.id === prevSel.id)
+        : curPage?.textBlocks?.some((tb) => tb.id === prevSel.id));
+    setScrapbookSelection((prev) =>
+      prevStillExists && prevSel
+        ? selectCanvasElement(prevSel)
+        : dismissCanvasSelection(prev)
+    );
     playPaperSound();
   }, []);
 
@@ -1919,10 +1996,16 @@ export default function JournalEditor() {
         latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
       const existingAttachments = curPage?.attachments ?? [];
       const existingStickers = curPage?.stickers ?? [];
+      const existingTextBlocks = curPage?.textBlocks ?? [];
 
-      applyCurrentPageScrapbook([...existingAttachments, finalAttachment], existingStickers, {
-        commit: true,
-      });
+      applyCurrentPageScrapbook(
+        [...existingAttachments, finalAttachment],
+        existingStickers,
+        existingTextBlocks,
+        {
+          commit: true,
+        }
+      );
 
       if (draft.objectUrlToRevoke) {
         const urlToClean = draft.objectUrlToRevoke;
@@ -1931,7 +2014,7 @@ export default function JournalEditor() {
 
       pendingPhotoPreviewRef.current = null;
       setPendingPhotoPreview(null);
-      setSelectedScrapbookItem({ kind: "attachment", id: finalAttachment.id });
+      selectScrapbookElement({ kind: "attachment", id: finalAttachment.id }, { openInspector: true });
       playPaperSound();
       return true;
     } catch (err: any) {
@@ -1993,12 +2076,13 @@ export default function JournalEditor() {
         latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
       const existingAttachments = curPage?.attachments ?? [];
       const existingStickers = curPage?.stickers ?? [];
+      const existingTextBlocks = curPage?.textBlocks ?? [];
       const offset = (existingAttachments.length % 4) * 20;
       const placedDraft: JournalAttachment = {
         ...candidate.attachment,
         x: Math.min(340, 120 + offset),
         y: Math.min(520, 140 + offset),
-        zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers),
+        zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers, existingTextBlocks),
       };
       setPendingPhotoError(null);
       setPendingPhotoPreview({
@@ -2008,8 +2092,7 @@ export default function JournalEditor() {
         sourceLabel: candidate.sourceLabel,
         previousSelection,
       });
-      setSelectedScrapbookItem({ kind: "attachment", id: placedDraft.id });
-      setEditStudioTab("element");
+      selectScrapbookElement({ kind: "attachment", id: placedDraft.id }, { openInspector: true });
       if (typeof window !== "undefined") {
         setEditDrawerOpen(window.innerWidth > 1024);
       }
@@ -2039,9 +2122,9 @@ export default function JournalEditor() {
         );
         return;
       }
-      activatePhotoPreview(candidate, selectedScrapbookItem);
+      activatePhotoPreview(candidate, inspectedScrapbookItem);
     },
-    [activatePhotoPreview, guardPendingPhotoPreview, selectedScrapbookItem]
+    [activatePhotoPreview, guardPendingPhotoPreview, inspectedScrapbookItem]
   );
 
   const handleUploadLibraryPhoto = useCallback(
@@ -2086,7 +2169,12 @@ export default function JournalEditor() {
         latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
       const existingAttachments = curPage?.attachments ?? [];
       const existingStickers = curPage?.stickers ?? [];
-      const nextZ = getNextScrapbookZIndex(existingAttachments, existingStickers);
+      const existingTextBlocks = curPage?.textBlocks ?? [];
+      const nextZ = getNextScrapbookZIndex(
+        existingAttachments,
+        existingStickers,
+        existingTextBlocks
+      );
 
       const img = new Image();
       img.onload = () => {
@@ -2136,6 +2224,11 @@ export default function JournalEditor() {
           setStickerDrawerOpen(false);
           setPhotoModalOpen(false);
           setCustomMenuOpen(false);
+          dismissScrapbookCanvasSelection();
+          setEditingTextBlockId(null);
+        } else {
+          setEditingTextBlockId(null);
+          richEditorRef.current?.getElement()?.blur();
         }
         setDesktopEditorMode(target);
       };
@@ -2245,18 +2338,75 @@ export default function JournalEditor() {
 
   const handleChangePageAttachments = (nextAttachments: JournalAttachment[], commit = true) => {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
-    applyCurrentPageScrapbook(nextAttachments, curPage?.stickers ?? [], { commit });
+    applyCurrentPageScrapbook(
+      nextAttachments,
+      curPage?.stickers ?? [],
+      curPage?.textBlocks ?? [],
+      { commit }
+    );
   };
 
   const handleChangePageStickers = (nextStickers: JournalSticker[], commit = true) => {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
-    applyCurrentPageScrapbook(curPage?.attachments ?? [], nextStickers, { commit });
+    applyCurrentPageScrapbook(
+      curPage?.attachments ?? [],
+      nextStickers,
+      curPage?.textBlocks ?? [],
+      { commit }
+    );
   };
 
-  const handleInsertSticker = (def: StickerDefinition) => {
+  const handleChangePageTextBlocks = (nextTextBlocks: JournalTextBlock[], commit = true) => {
+    const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+    applyCurrentPageScrapbook(
+      curPage?.attachments ?? [],
+      curPage?.stickers ?? [],
+      nextTextBlocks,
+      { commit }
+    );
+  };
+
+  const handleAddTextBlock = (preset?: Partial<JournalTextBlock>) => {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const existingAttachments = curPage?.attachments ?? [];
     const existingStickers = curPage?.stickers ?? [];
+    const existingTextBlocks = curPage?.textBlocks ?? [];
+    const nextZ = getNextScrapbookZIndex(
+      existingAttachments,
+      existingStickers,
+      existingTextBlocks
+    );
+    const offset = (existingTextBlocks.length % 4) * 18;
+    const defaultInk = sheetBgId === "nocturne" ? "#EFE4CE" : "#262626";
+    const newBlock = createJournalTextBlock(nextZ, {
+      color: defaultInk,
+      ...preset,
+      y:
+        preset?.y ??
+        Math.min(
+          JOURNAL_PAGE_HEIGHT - 120,
+          Math.round(JOURNAL_PAGE_HEIGHT * 0.28 + offset)
+        ),
+    });
+    applyCurrentPageScrapbook(
+      existingAttachments,
+      existingStickers,
+      [...existingTextBlocks, newBlock],
+      { commit: true }
+    );
+    selectScrapbookElement({ kind: "text", id: newBlock.id }, { openInspector: true });
+    setEditingTextBlockId(newBlock.id);
+    playPaperSound();
+  };
+
+  const handleInsertSticker = (
+    def: StickerDefinition,
+    dropPos?: { x: number; y: number }
+  ) => {
+    const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+    const existingAttachments = curPage?.attachments ?? [];
+    const existingStickers = curPage?.stickers ?? [];
+    const existingTextBlocks = curPage?.textBlocks ?? [];
     const id =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? `stk_${crypto.randomUUID()}`
@@ -2265,35 +2415,60 @@ export default function JournalEditor() {
     const newSticker: JournalSticker = {
       id,
       stickerId: def.id,
-      x: 210 + offset,
-      y: 190 + offset,
+      x: dropPos ? dropPos.x : 210 + offset,
+      y: dropPos ? dropPos.y : 190 + offset,
       scale: 1,
-      rotation: (existingStickers.length % 3 - 1) * 4,
-      zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers),
+      rotation: dropPos ? 0 : (existingStickers.length % 3 - 1) * 4,
+      zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers, existingTextBlocks),
     };
-    applyCurrentPageScrapbook(existingAttachments, [...existingStickers, newSticker], {
-      commit: true,
-    });
-    setSelectedScrapbookItem({ kind: "sticker", id });
+    applyCurrentPageScrapbook(
+      existingAttachments,
+      [...existingStickers, newSticker],
+      existingTextBlocks,
+      { commit: true }
+    );
+    setEditingTextBlockId(null);
     setStickerDrawerOpen(false);
     playPaperSound();
   };
+
+  const {
+    isOverCanvas: isStickerDropOverCanvas,
+    startStickerDrag,
+    shouldSuppressStickerClick,
+    stickerDragPreview,
+  } = useStickerDragDrop({
+    enabled: isEditStudio,
+    getCanvasElement: () => journalSheetCanvasRef.current,
+    canonicalWidth: JOURNAL_PAGE_WIDTH,
+    canonicalHeight: JOURNAL_PAGE_HEIGHT,
+    clampMode: "contain",
+    cancelKey: `${activeNotebookId}:${currentPageIndex}:${desktopEditorMode}:${editStudioTab}:${editDrawerOpen}:${isFocusModeActive}`,
+    onDropSticker: (def, pos) => {
+      handleInsertSticker(def, pos);
+    },
+  });
 
   const handleInsertAttachment = (attachment: JournalAttachment) => {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const existingAttachments = curPage?.attachments ?? [];
     const existingStickers = curPage?.stickers ?? [];
+    const existingTextBlocks = curPage?.textBlocks ?? [];
     const offset = (existingAttachments.length % 4) * 20;
     const placed: JournalAttachment = {
       ...attachment,
       x: Math.min(340, 120 + offset),
       y: Math.min(520, 140 + offset),
-      zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers),
+      zIndex: getNextScrapbookZIndex(existingAttachments, existingStickers, existingTextBlocks),
     };
-    applyCurrentPageScrapbook([...existingAttachments, placed], existingStickers, {
-      commit: true,
-    });
-    setSelectedScrapbookItem({ kind: "attachment", id: placed.id });
+    applyCurrentPageScrapbook(
+      [...existingAttachments, placed],
+      existingStickers,
+      existingTextBlocks,
+      { commit: true }
+    );
+    selectScrapbookElement({ kind: "attachment", id: placed.id }, { openInspector: true });
+    setEditingTextBlockId(null);
     setPhotoModalOpen(false);
     playPaperSound();
   };
@@ -2307,18 +2482,29 @@ export default function JournalEditor() {
       {
         attachments: curPage?.attachments ?? [],
         stickers: curPage?.stickers ?? [],
+        textBlocks: curPage?.textBlocks ?? [],
       },
     ]);
     setScrapbookUndoStack((prev) => prev.slice(0, -1));
-    applyCurrentPageScrapbook(previous.attachments, previous.stickers, {
+    applyCurrentPageScrapbook(previous.attachments, previous.stickers, previous.textBlocks, {
       commit: true,
       recordUndo: false,
     });
-    setSelectedScrapbookItem(
-      pendingPhotoPreviewRef.current
-        ? { kind: "attachment", id: pendingPhotoPreviewRef.current.attachment.id }
-        : null
-    );
+    setEditingTextBlockId(null);
+    if (pendingPhotoPreviewRef.current) {
+      selectScrapbookElement({
+        kind: "attachment",
+        id: pendingPhotoPreviewRef.current.attachment.id,
+      });
+    } else {
+      setScrapbookSelection((prev) =>
+        reconcileInspectorSelection(prev, (ref) => {
+          if (ref.kind === "attachment") return previous.attachments.some((a) => a.id === ref.id);
+          if (ref.kind === "sticker") return previous.stickers.some((s) => s.id === ref.id);
+          return previous.textBlocks.some((tb) => tb.id === ref.id);
+        })
+      );
+    }
   };
 
   const handleRedoScrapbook = () => {
@@ -2330,43 +2516,66 @@ export default function JournalEditor() {
       {
         attachments: curPage?.attachments ?? [],
         stickers: curPage?.stickers ?? [],
+        textBlocks: curPage?.textBlocks ?? [],
       },
     ]);
     setScrapbookRedoStack((prev) => prev.slice(0, -1));
-    applyCurrentPageScrapbook(next.attachments, next.stickers, {
+    applyCurrentPageScrapbook(next.attachments, next.stickers, next.textBlocks, {
       commit: true,
       recordUndo: false,
     });
-    setSelectedScrapbookItem(
-      pendingPhotoPreviewRef.current
-        ? { kind: "attachment", id: pendingPhotoPreviewRef.current.attachment.id }
-        : null
-    );
+    setEditingTextBlockId(null);
+    if (pendingPhotoPreviewRef.current) {
+      selectScrapbookElement({
+        kind: "attachment",
+        id: pendingPhotoPreviewRef.current.attachment.id,
+      });
+    } else {
+      setScrapbookSelection((prev) =>
+        reconcileInspectorSelection(prev, (ref) => {
+          if (ref.kind === "attachment") return next.attachments.some((a) => a.id === ref.id);
+          if (ref.kind === "sticker") return next.stickers.some((s) => s.id === ref.id);
+          return next.textBlocks.some((tb) => tb.id === ref.id);
+        })
+      );
+    }
   };
 
   const handleShiftSelectedZIndex = (direction: "forward" | "backward") => {
-    if (!selectedScrapbookItem) return;
+    if (!inspectedScrapbookItem) return;
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
-    const allZ = [...attachmentsList.map((a) => a.zIndex), ...stickersList.map((s) => s.zIndex)];
+    const textBlocksList = curPage?.textBlocks ?? [];
+    const allZ = [
+      ...attachmentsList.map((a) => a.zIndex),
+      ...stickersList.map((s) => s.zIndex),
+      ...textBlocksList.map((tb) => tb.zIndex),
+    ];
     const maxZ = allZ.length > 0 ? Math.max(...allZ) : 1;
     const minZ = allZ.length > 0 ? Math.min(...allZ) : 1;
 
-    if (selectedScrapbookItem.kind === "attachment") {
+    if (inspectedScrapbookItem.kind === "attachment") {
       const next = attachmentsList.map((item) =>
-        item.id === selectedScrapbookItem.id
+        item.id === inspectedScrapbookItem.id
           ? { ...item, zIndex: direction === "forward" ? maxZ + 1 : Math.max(1, minZ - 1) }
           : item
       );
-      applyCurrentPageScrapbook(next, stickersList, { commit: true });
-    } else {
+      applyCurrentPageScrapbook(next, stickersList, textBlocksList, { commit: true });
+    } else if (inspectedScrapbookItem.kind === "sticker") {
       const next = stickersList.map((item) =>
-        item.id === selectedScrapbookItem.id
+        item.id === inspectedScrapbookItem.id
           ? { ...item, zIndex: direction === "forward" ? maxZ + 1 : Math.max(1, minZ - 1) }
           : item
       );
-      applyCurrentPageScrapbook(attachmentsList, next, { commit: true });
+      applyCurrentPageScrapbook(attachmentsList, next, textBlocksList, { commit: true });
+    } else {
+      const next = textBlocksList.map((item) =>
+        item.id === inspectedScrapbookItem.id
+          ? { ...item, zIndex: direction === "forward" ? maxZ + 1 : Math.max(1, minZ - 1) }
+          : item
+      );
+      applyCurrentPageScrapbook(attachmentsList, stickersList, next, { commit: true });
     }
   };
 
@@ -2386,11 +2595,11 @@ export default function JournalEditor() {
       >
     >
   ) => {
-    if (!selectedScrapbookItem || selectedScrapbookItem.kind !== "attachment") return;
+    if (!inspectedScrapbookItem || inspectedScrapbookItem.kind !== "attachment") return;
     const draft = pendingPhotoPreviewRef.current;
-    if (draft && draft.attachment.id === selectedScrapbookItem.id) {
+    if (draft && draft.attachment.id === inspectedScrapbookItem.id) {
       setPendingPhotoPreview((prev) =>
-        prev && prev.attachment.id === selectedScrapbookItem.id
+        prev && prev.attachment.id === inspectedScrapbookItem.id
           ? { ...prev, attachment: { ...prev.attachment, ...patch } }
           : prev
       );
@@ -2399,30 +2608,52 @@ export default function JournalEditor() {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
+    const textBlocksList = curPage?.textBlocks ?? [];
     const next = attachmentsList.map((item) =>
-      item.id === selectedScrapbookItem.id ? { ...item, ...patch } : item
+      item.id === inspectedScrapbookItem.id ? { ...item, ...patch } : item
     );
-    applyCurrentPageScrapbook(next, stickersList, { commit: true });
+    applyCurrentPageScrapbook(next, stickersList, textBlocksList, { commit: true });
   };
 
   const handleUpdateSelectedSticker = (
     patch: Partial<Pick<JournalSticker, "scale" | "rotation">>
   ) => {
-    if (!selectedScrapbookItem || selectedScrapbookItem.kind !== "sticker") return;
+    if (!inspectedScrapbookItem || inspectedScrapbookItem.kind !== "sticker") return;
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
+    const textBlocksList = curPage?.textBlocks ?? [];
     const next = stickersList.map((item) =>
-      item.id === selectedScrapbookItem.id ? { ...item, ...patch } : item
+      item.id === inspectedScrapbookItem.id ? { ...item, ...patch } : item
     );
-    applyCurrentPageScrapbook(attachmentsList, next, { commit: true });
+    applyCurrentPageScrapbook(attachmentsList, next, textBlocksList, { commit: true });
+  };
+
+  const handleUpdateSelectedTextBlock = (
+    patch: Partial<
+      Pick<
+        JournalTextBlock,
+        "text" | "fontFamilyId" | "fontSize" | "color" | "align" | "fontWeight" | "italic" | "width" | "height" | "rotation"
+      >
+    >
+  ) => {
+    if (!inspectedScrapbookItem || inspectedScrapbookItem.kind !== "text") return;
+    const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
+    const attachmentsList = curPage?.attachments ?? [];
+    const stickersList = curPage?.stickers ?? [];
+    const textBlocksList = curPage?.textBlocks ?? [];
+    const next = textBlocksList.map((item) =>
+      item.id === inspectedScrapbookItem.id ? { ...item, ...patch } : item
+    );
+    applyCurrentPageScrapbook(attachmentsList, stickersList, next, { commit: true });
   };
 
   const handleDeleteSelectedScrapbookItem = () => {
-    if (!selectedScrapbookItem) return;
+    if (!inspectedScrapbookItem) return;
+    const deletedRef = inspectedScrapbookItem;
     if (
-      selectedScrapbookItem.kind === "attachment" &&
-      pendingPhotoPreviewRef.current?.attachment.id === selectedScrapbookItem.id
+      deletedRef.kind === "attachment" &&
+      pendingPhotoPreviewRef.current?.attachment.id === deletedRef.id
     ) {
       discardPendingPhotoInternal();
       return;
@@ -2430,31 +2661,50 @@ export default function JournalEditor() {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
-    if (selectedScrapbookItem.kind === "attachment") {
+    const textBlocksList = curPage?.textBlocks ?? [];
+    if (deletedRef.kind === "attachment") {
       applyCurrentPageScrapbook(
-        attachmentsList.filter((item) => item.id !== selectedScrapbookItem.id),
+        attachmentsList.filter((item) => item.id !== deletedRef.id),
         stickersList,
+        textBlocksList,
+        { commit: true }
+      );
+    } else if (deletedRef.kind === "sticker") {
+      applyCurrentPageScrapbook(
+        attachmentsList,
+        stickersList.filter((item) => item.id !== deletedRef.id),
+        textBlocksList,
         { commit: true }
       );
     } else {
       applyCurrentPageScrapbook(
         attachmentsList,
-        stickersList.filter((item) => item.id !== selectedScrapbookItem.id),
+        stickersList,
+        textBlocksList.filter((item) => item.id !== deletedRef.id),
         { commit: true }
       );
+      if (editingTextBlockId === deletedRef.id) {
+        setEditingTextBlockId(null);
+      }
     }
-    setSelectedScrapbookItem(null);
+    setScrapbookSelection((prev) =>
+      reconcileInspectorSelection(
+        prev,
+        (ref) => !(ref.kind === deletedRef.kind && ref.id === deletedRef.id)
+      )
+    );
   };
 
   const handleDuplicateSelectedScrapbookItem = () => {
-    if (!selectedScrapbookItem) return;
+    if (!inspectedScrapbookItem) return;
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
     const attachmentsList = curPage?.attachments ?? [];
     const stickersList = curPage?.stickers ?? [];
-    const nextZ = getNextScrapbookZIndex(attachmentsList, stickersList);
+    const textBlocksList = curPage?.textBlocks ?? [];
+    const nextZ = getNextScrapbookZIndex(attachmentsList, stickersList, textBlocksList);
 
-    if (selectedScrapbookItem.kind === "attachment") {
-      const source = attachmentsList.find((a) => a.id === selectedScrapbookItem.id);
+    if (inspectedScrapbookItem.kind === "attachment") {
+      const source = attachmentsList.find((a) => a.id === inspectedScrapbookItem.id);
       if (!source) return;
       const newId =
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -2467,15 +2717,41 @@ export default function JournalEditor() {
         y: Math.min(Math.max(0, JOURNAL_PAGE_HEIGHT - source.height), source.y + 18),
         zIndex: nextZ,
       };
-      applyCurrentPageScrapbook([...attachmentsList, cloned], stickersList, {
-        commit: true,
-      });
-      setSelectedScrapbookItem({ kind: "attachment", id: cloned.id });
+      applyCurrentPageScrapbook(
+        [...attachmentsList, cloned],
+        stickersList,
+        textBlocksList,
+        { commit: true }
+      );
+      selectScrapbookElement({ kind: "attachment", id: cloned.id });
       playPaperSound();
       return;
     }
 
-    const source = stickersList.find((s) => s.id === selectedScrapbookItem.id);
+    if (inspectedScrapbookItem.kind === "text") {
+      const source = textBlocksList.find((tb) => tb.id === inspectedScrapbookItem.id);
+      if (!source) return;
+      const newId = `jtxt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const cloned: JournalTextBlock = {
+        ...source,
+        id: newId,
+        x: Math.min(Math.max(0, JOURNAL_PAGE_WIDTH - source.width), source.x + 18),
+        y: Math.min(Math.max(0, JOURNAL_PAGE_HEIGHT - source.height), source.y + 18),
+        zIndex: nextZ,
+      };
+      applyCurrentPageScrapbook(
+        attachmentsList,
+        stickersList,
+        [...textBlocksList, cloned],
+        { commit: true }
+      );
+      selectScrapbookElement({ kind: "text", id: cloned.id });
+      setEditingTextBlockId(null);
+      playPaperSound();
+      return;
+    }
+
+    const source = stickersList.find((s) => s.id === inspectedScrapbookItem.id);
     if (!source) return;
     const def = getStickerById(source.stickerId);
     const w = (def?.defaultWidth || 84) * (source.scale || 1);
@@ -2491,10 +2767,13 @@ export default function JournalEditor() {
       y: Math.min(Math.max(0, JOURNAL_PAGE_HEIGHT - h), source.y + 18),
       zIndex: nextZ,
     };
-    applyCurrentPageScrapbook(attachmentsList, [...stickersList, cloned], {
-      commit: true,
-    });
-    setSelectedScrapbookItem({ kind: "sticker", id: cloned.id });
+    applyCurrentPageScrapbook(
+      attachmentsList,
+      [...stickersList, cloned],
+      textBlocksList,
+      { commit: true }
+    );
+    selectScrapbookElement({ kind: "sticker", id: cloned.id });
     playPaperSound();
   };
 
@@ -2512,19 +2791,46 @@ export default function JournalEditor() {
     isEditStudio && pendingPhotoPreview ? pendingPhotoPreview.attachment : null;
 
   const selectedAttachmentObj =
-    selectedScrapbookItem?.kind === "attachment"
-      ? activePendingAttachment && activePendingAttachment.id === selectedScrapbookItem.id
+    inspectedScrapbookItem?.kind === "attachment"
+      ? activePendingAttachment && activePendingAttachment.id === inspectedScrapbookItem.id
         ? activePendingAttachment
-        : currentPageAttachments.find((a) => a.id === selectedScrapbookItem.id) ?? null
+        : currentPageAttachments.find((a) => a.id === inspectedScrapbookItem.id) ?? null
       : null;
 
   const isSelectedAttachmentPending = Boolean(
     activePendingAttachment && selectedAttachmentObj?.id === activePendingAttachment.id
   );
   const selectedStickerObj =
-    selectedScrapbookItem?.kind === "sticker"
-      ? currentPageStickers.find((s) => s.id === selectedScrapbookItem.id) ?? null
+    inspectedScrapbookItem?.kind === "sticker"
+      ? currentPageStickers.find((s) => s.id === inspectedScrapbookItem.id) ?? null
       : null;
+  const selectedTextBlockObj =
+    inspectedScrapbookItem?.kind === "text"
+      ? currentPageTextBlocks.find((tb) => tb.id === inspectedScrapbookItem.id) ?? null
+      : null;
+
+  // Automatically clear stale canvas or inspector references if an element is deleted or no longer on this page.
+  useEffect(() => {
+    setScrapbookSelection((prev) =>
+      reconcileInspectorSelection(prev, (ref) => {
+        if (ref.kind === "attachment") {
+          if (activePendingAttachment && activePendingAttachment.id === ref.id) {
+            return true;
+          }
+          return currentPageAttachments.some((a) => a.id === ref.id);
+        }
+        if (ref.kind === "sticker") {
+          return currentPageStickers.some((s) => s.id === ref.id);
+        }
+        return currentPageTextBlocks.some((tb) => tb.id === ref.id);
+      })
+    );
+  }, [
+    currentPageAttachments,
+    currentPageStickers,
+    currentPageTextBlocks,
+    activePendingAttachment,
+  ]);
 
   const handleOpenPhotoUpload = () => {
     if (isGuestMode) {
@@ -2547,6 +2853,7 @@ export default function JournalEditor() {
           ...paginasAtuais[cur.currentPageIndex],
           titulo: cur.cadernoTitulo,
           conteudo: cur.cadernoConteudo,
+          richRuns: cur.cadernoRichRuns.length > 0 ? cur.cadernoRichRuns : undefined,
           favoritado: cur.cadernoFavoritado,
           atualizadoEm: new Date().toISOString(),
           tipoPapel: cur.sheetBgId,
@@ -2604,6 +2911,7 @@ export default function JournalEditor() {
           ...paginasAtuais[cur.currentPageIndex],
           titulo: cur.cadernoTitulo,
           conteudo: cur.cadernoConteudo,
+          richRuns: cur.cadernoRichRuns.length > 0 ? cur.cadernoRichRuns : undefined,
           favoritado: cur.cadernoFavoritado,
           atualizadoEm: new Date().toISOString(),
           tipoPapel: cur.sheetBgId,
@@ -2658,6 +2966,7 @@ export default function JournalEditor() {
           ...paginasAtuais[cur.currentPageIndex],
           titulo: cur.cadernoTitulo,
           conteudo: cur.cadernoConteudo,
+          richRuns: cur.cadernoRichRuns.length > 0 ? cur.cadernoRichRuns : undefined,
           favoritado: cur.cadernoFavoritado,
           atualizadoEm: new Date().toISOString(),
           tipoPapel: cur.sheetBgId,
@@ -2691,13 +3000,17 @@ export default function JournalEditor() {
         latestStateRef.current.currentPageIndex = proximoIndex;
         latestStateRef.current.cadernoTitulo = "";
         latestStateRef.current.cadernoConteudo = "";
+        latestStateRef.current.cadernoRichRuns = [];
         latestStateRef.current.cadernoFavoritado = false;
 
         setCadernoPaginas(novasPaginas);
         setCurrentPageIndex(proximoIndex);
         setCadernoTitulo("");
         setCadernoConteudo("");
+        setCadernoRichRuns([]);
         setCadernoFavoritado(false);
+        setIsMixedSelectionFont(false);
+        pendingTypingFontPosRef.current = null;
         playPaperSound();
         salvarCadernosNoStorage(novasPaginas);
       }
@@ -2722,7 +3035,9 @@ export default function JournalEditor() {
 
   const avancarParaProximaPaginaComTexto = (
     textoExcedente: string,
-    textoAtualPreenchido?: string
+    textoAtualPreenchido?: string,
+    runsExcedentes?: JournalTextRun[],
+    runsAtuaisPreenchidos?: JournalTextRun[]
   ) => {
     playPaperSound();
 
@@ -2738,6 +3053,10 @@ export default function JournalEditor() {
 
     const textoAtual =
       textoAtualPreenchido !== undefined ? textoAtualPreenchido : cur.cadernoConteudo;
+    const runsAtuais =
+      runsAtuaisPreenchidos !== undefined
+        ? runsAtuaisPreenchidos
+        : resolvePageRuns(textoAtual, cur.cadernoRichRuns, cur.fontFamilyId);
     const tituloAtual = cur.cadernoTitulo;
 
     const paginasAtualizadas = [...cur.cadernoPaginas];
@@ -2746,6 +3065,7 @@ export default function JournalEditor() {
         ...paginasAtualizadas[cur.currentPageIndex],
         titulo: tituloAtual,
         conteudo: textoAtual,
+        richRuns: runsAtuais.length > 0 ? runsAtuais : undefined,
         favoritado: cur.cadernoFavoritado,
         atualizadoEm: new Date().toISOString(),
         tipoPapel: cur.sheetBgId,
@@ -2754,59 +3074,116 @@ export default function JournalEditor() {
       };
     }
 
-    const chunks = hasMeaningfulJournalText(textoExcedente)
-      ? splitJournalPagesRecursive(textoExcedente)
-      : [textoExcedente];
+    const normalizedOverflowText = normalizeJournalLineEndings(textoExcedente || "");
+    const sourceOverflowRuns = resolvePageRuns(
+      normalizedOverflowText,
+      runsExcedentes,
+      cur.fontFamilyId
+    );
+    const chunks = hasMeaningfulJournalText(normalizedOverflowText)
+      ? splitJournalPagesRecursive(normalizedOverflowText)
+      : [normalizedOverflowText];
+
+    const chunkRunsList: JournalTextRun[][] = [];
+    let consumeOffset = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      if (!chunk) {
+        chunkRunsList.push([]);
+        continue;
+      }
+      const foundAt = normalizedOverflowText.indexOf(chunk, consumeOffset);
+      if (foundAt !== -1) {
+        chunkRunsList.push(sliceRichRuns(sourceOverflowRuns, foundAt, foundAt + chunk.length));
+        consumeOffset = foundAt + chunk.length;
+      } else {
+        chunkRunsList.push(resolvePageRuns(chunk, undefined, cur.fontFamilyId));
+      }
+    }
 
     let targetIndex = cur.currentPageIndex + 1;
     let finalNextTitle = "";
     let finalNextContent = chunks[0] ?? "";
+    let finalNextRuns: JournalTextRun[] = chunkRunsList[0] ?? [];
     let finalNextFav = false;
     let pageForFormatting: NotebookPage | undefined;
 
     if (targetIndex < paginasAtualizadas.length && chunks.length === 1) {
       const proximaPag = paginasAtualizadas[targetIndex];
-      const combined = chunks[0]
-        ? proximaPag.conteudo
-          ? chunks[0] + "\n" + proximaPag.conteudo
-          : chunks[0]
-        : proximaPag.conteudo;
+      const existingNextRuns = resolvePageRuns(
+        proximaPag.conteudo || "",
+        proximaPag.richRuns,
+        proximaPag.fonte || cur.fontFamilyId
+      );
+      const separatorRuns: JournalTextRun[] =
+        chunks[0] && proximaPag.conteudo
+          ? [{ text: "\n", fontId: normalizeFontId(cur.fontFamilyId) }]
+          : [];
+      const combinedRuns = [
+        ...(chunkRunsList[0] ?? []),
+        ...separatorRuns,
+        ...existingNextRuns,
+      ];
+      const combined = runsToPlainText(combinedRuns);
 
       const splitCombined = splitJournalPagesRecursive(combined);
+      const splitRunsList: JournalTextRun[][] = [];
+      let cOffset = 0;
+      for (const part of splitCombined) {
+        if (!part) {
+          splitRunsList.push([]);
+          continue;
+        }
+        const at = combined.indexOf(part, cOffset);
+        if (at !== -1) {
+          splitRunsList.push(sliceRichRuns(combinedRuns, at, at + part.length));
+          cOffset = at + part.length;
+        } else {
+          splitRunsList.push(resolvePageRuns(part, undefined, proximaPag.fonte || cur.fontFamilyId));
+        }
+      }
+
       paginasAtualizadas[targetIndex] = {
         ...proximaPag,
         conteudo: splitCombined[0],
+        richRuns: splitRunsList[0].length > 0 ? splitRunsList[0] : undefined,
         atualizadoEm: new Date().toISOString(),
       };
       for (let i = 1; i < splitCombined.length; i++) {
         paginasAtualizadas.splice(targetIndex + i, 0, {
           ...createBlankPage(),
           conteudo: splitCombined[i],
+          richRuns: splitRunsList[i].length > 0 ? splitRunsList[i] : undefined,
         });
       }
       finalNextTitle = proximaPag.titulo || "";
       finalNextContent = splitCombined[0];
+      finalNextRuns = splitRunsList[0];
       finalNextFav = Boolean(proximaPag.favoritado);
-      pageForFormatting = proximaPag;
+      pageForFormatting = paginasAtualizadas[targetIndex];
     } else {
       for (let i = 0; i < chunks.length; i++) {
         const insertAt = targetIndex + i;
+        const chunkRuns = chunkRunsList[i] ?? [];
         if (insertAt < paginasAtualizadas.length && !isJournalPageMeaningful(paginasAtualizadas[insertAt])) {
           paginasAtualizadas[insertAt] = {
             ...paginasAtualizadas[insertAt],
             conteudo: chunks[i],
+            richRuns: chunkRuns.length > 0 ? chunkRuns : undefined,
             atualizadoEm: new Date().toISOString(),
           };
         } else {
           paginasAtualizadas.splice(insertAt, 0, {
             ...createBlankPage(),
             conteudo: chunks[i],
+            richRuns: chunkRuns.length > 0 ? chunkRuns : undefined,
           });
         }
       }
       targetIndex = targetIndex + chunks.length - 1;
       finalNextTitle = paginasAtualizadas[targetIndex]?.titulo || "";
       finalNextContent = paginasAtualizadas[targetIndex]?.conteudo || "";
+      finalNextRuns = chunkRunsList[chunks.length - 1] ?? [];
       finalNextFav = Boolean(paginasAtualizadas[targetIndex]?.favoritado);
       pageForFormatting = paginasAtualizadas[targetIndex];
     }
@@ -2815,12 +3192,14 @@ export default function JournalEditor() {
     latestStateRef.current.currentPageIndex = targetIndex;
     latestStateRef.current.cadernoTitulo = finalNextTitle;
     latestStateRef.current.cadernoConteudo = finalNextContent;
+    latestStateRef.current.cadernoRichRuns = finalNextRuns;
     latestStateRef.current.cadernoFavoritado = finalNextFav;
 
     setCadernoPaginas(paginasAtualizadas);
     setCurrentPageIndex(targetIndex);
     setCadernoTitulo(finalNextTitle);
     setCadernoConteudo(finalNextContent);
+    setCadernoRichRuns(finalNextRuns);
     setCadernoFavoritado(finalNextFav);
     if (pageForFormatting) {
       applyPageFormatting(pageForFormatting);
@@ -2831,10 +3210,10 @@ export default function JournalEditor() {
     setEditRevision((r) => r + 1);
 
     setTimeout(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
+      if (isWritingModeRef.current && richEditorRef.current) {
+        richEditorRef.current.focus();
         const cursorEnd = finalNextContent.length;
-        textareaRef.current.setSelectionRange(cursorEnd, cursorEnd);
+        richEditorRef.current.setSelectionRange(cursorEnd, cursorEnd);
         if (!isMobileViewport) {
           notifyCaretMove(true);
         }
@@ -2842,460 +3221,97 @@ export default function JournalEditor() {
     }, 50);
   };
 
-  const isSheetFull = (
-    text: string,
-    textareaEl?: HTMLTextAreaElement | null
-  ): boolean => {
-    if (!hasMeaningfulJournalText(text)) return false;
-    if (countNonNewlineChars(text) >= MAX_CHARS_PER_PAGE) return true;
-
-    const normalizedContent = normalizeJournalContentForStorage(text);
-    const meaningfulLines = normalizedContent.split("\n");
-    if (
-      meaningfulLines.length >= MAX_LINES_PER_PAGE &&
-      hasMeaningfulJournalText(meaningfulLines[MAX_LINES_PER_PAGE - 1])
-    ) {
-      return true;
-    }
-
-    if (textareaEl && textareaEl.scrollHeight > textareaEl.clientHeight + 2) {
-      const rawLines = normalizeJournalLineEndings(text).split("\n");
-      const lastRawLine = rawLines[rawLines.length - 1] ?? "";
-      if (hasMeaningfulJournalText(lastRawLine) || rawLines.length <= MAX_LINES_PER_PAGE) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // TAB indentation inside the active journal editor (4 spaces, preserves selections)
-    if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      const textarea = textareaRef.current;
-      if (!textarea) return;
-
-      const INDENT = "    ";
-      const start = textarea.selectionStart ?? cadernoConteudo.length;
-      const end = textarea.selectionEnd ?? cadernoConteudo.length;
-      const normalized = normalizeJournalLineEndings(cadernoConteudo);
-
-      let nextText: string;
-      let nextSelectionStart: number;
-      let nextSelectionEnd: number;
-
-      if (start === end) {
-        nextText = normalized.slice(0, start) + INDENT + normalized.slice(end);
-        nextSelectionStart = start + INDENT.length;
-        nextSelectionEnd = nextSelectionStart;
-      } else {
-        const lineStart = normalized.lastIndexOf("\n", start - 1) + 1;
-        const selectedBlock = normalized.slice(lineStart, end);
-        const linesInBlock = selectedBlock.split("\n");
-        const indentedBlock = linesInBlock.map((line) => INDENT + line).join("\n");
-        nextText = normalized.slice(0, lineStart) + indentedBlock + normalized.slice(end);
-        nextSelectionStart = start + INDENT.length;
-        nextSelectionEnd = end + INDENT.length * linesInBlock.length;
-      }
-
-      const overflow = splitJournalPageOverflow(nextText);
-      if (overflow.exceeded) {
-        return;
-      }
-
-      setCadernoConteudo(nextText);
-      atualizarRascunhoCaderno(nextText);
-      requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.focus();
-          textareaRef.current.setSelectionRange(nextSelectionStart, nextSelectionEnd);
-          if (!isMobileViewport) {
-            notifyUserTyping();
-          }
-        }
-      });
-      return;
-    }
-
-    const isDeleteKey = e.key === "Backspace" || e.key === "Delete";
-    const isNavKey = [
-      "ArrowLeft",
-      "ArrowRight",
-      "ArrowUp",
-      "ArrowDown",
-      "Home",
-      "End",
-      "PageUp",
-      "PageDown",
-      "Tab",
-    ].includes(e.key);
-    const isShortcut = e.ctrlKey || e.metaKey || e.altKey;
-
-    if (isDeleteKey || isNavKey || isShortcut) {
-      if ((isDeleteKey || isNavKey) && !isMobileViewport) {
-        notifyCaretMove(true);
-      }
-      return;
-    }
-
-    // Never trigger overflow on modifier/control/function keys (Shift, CapsLock, Escape, etc.)
-    if (e.key !== "Enter" && e.key.length !== 1) {
-      return;
-    }
-
-    const textarea = textareaRef.current;
-    if (!textarea || textarea.selectionStart !== textarea.selectionEnd) {
-      return;
-    }
-
-    const pos = textarea.selectionStart ?? cadernoConteudo.length;
-    const normalized = normalizeJournalLineEndings(cadernoConteudo);
-    const beforeCursor = normalized.slice(0, pos);
-    const afterCursor = normalized.slice(pos);
-    const currentLineStart = beforeCursor.lastIndexOf("\n") + 1;
-    const nextNewlineOffset = afterCursor.indexOf("\n");
-    const currentLineEnd =
-      nextNewlineOffset === -1 ? normalized.length : pos + nextNewlineOffset;
-    const currentLineText = normalized.slice(currentLineStart, currentLineEnd);
-    const isCursorOnEmptyLine = !hasMeaningfulJournalText(currentLineText);
-    const hasContentAfterCursor = hasMeaningfulJournalText(afterCursor);
-    const lines = normalized.split("\n");
-
-    if (e.key === "Enter") {
-      // An empty / whitespace-only page must never overflow into a new page on Enter.
-      if (!hasMeaningfulJournalText(normalized)) {
-        if (lines.length >= MAX_LINES_PER_PAGE) {
-          e.preventDefault();
-        }
-        return;
-      }
-
-      if (
-        lines.length >= MAX_LINES_PER_PAGE ||
-        textarea.scrollHeight > textarea.clientHeight + 2
-      ) {
-        // Stay on the current page when pressing Enter on a trailing empty line.
-        if (isCursorOnEmptyLine && !hasContentAfterCursor) {
-          e.preventDefault();
-          return;
-        }
-
-        // If inserting a blank line mid-page when trailing empty lines exist at the bottom,
-        // absorb one trailing empty line so the user stays on this sheet without creating a ghost page.
-        const lastLine = lines[lines.length - 1] ?? "";
-        if (!hasMeaningfulJournalText(lastLine) && lines.length >= MAX_LINES_PER_PAGE) {
-          const lastNewlineIdx = normalized.lastIndexOf("\n");
-          if (lastNewlineIdx >= pos) {
-            e.preventDefault();
-            const nextText =
-              normalized.slice(0, pos) +
-              "\n" +
-              normalized.slice(pos, lastNewlineIdx) +
-              normalized.slice(lastNewlineIdx + 1);
-            setCadernoConteudo(nextText);
-            atualizarRascunhoCaderno(nextText);
-            requestAnimationFrame(() => {
-              if (textareaRef.current) {
-                textareaRef.current.selectionStart = pos + 1;
-                textareaRef.current.selectionEnd = pos + 1;
-              }
-            });
-            return;
-          }
-        }
-
-        // Actual content reaches/exceeds the 23-line writing area -> advance cleanly to next page.
-        if (
-          textarea.scrollHeight > textarea.clientHeight + 2 ||
-          (lines.length >= MAX_LINES_PER_PAGE && !hasContentAfterCursor)
-        ) {
-          e.preventDefault();
-          avancarParaProximaPaginaComTexto("", normalized);
-          return;
-        }
-      }
-      return;
-    }
-
-    // Printable character: an empty line is ALWAYS reusable for typing.
-    if (isCursorOnEmptyLine) {
-      return;
-    }
-
-    const atBottomWithOverflow =
-      (textarea.scrollHeight > textarea.clientHeight + 2 ||
-        countNonNewlineChars(normalized) >= MAX_CHARS_PER_PAGE) &&
-      !hasContentAfterCursor;
-
-    if (atBottomWithOverflow) {
-      e.preventDefault();
-      avancarParaProximaPaginaComTexto(e.key, normalized);
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedText = e.clipboardData.getData("text");
-    if (!pastedText) return;
-
-    const textarea = textareaRef.current;
-    const start = textarea?.selectionStart ?? cadernoConteudo.length;
-    const end = textarea?.selectionEnd ?? cadernoConteudo.length;
-    const textoProjetado =
-      cadernoConteudo.slice(0, start) + pastedText + cadernoConteudo.slice(end);
-
-    const overflow = splitJournalPageOverflow(textoProjetado);
-    if (overflow.exceeded) {
-      e.preventDefault();
-      setCadernoConteudo(overflow.currentPageText);
-      atualizarRascunhoCaderno(overflow.currentPageText);
-      avancarParaProximaPaginaComTexto(
-        overflow.overflowText,
-        overflow.currentPageText
-      );
-    } else if (overflow.currentPageText !== normalizeJournalLineEndings(textoProjetado)) {
-      e.preventDefault();
-      setCadernoConteudo(overflow.currentPageText);
-      atualizarRascunhoCaderno(overflow.currentPageText);
-      if (!isMobileViewport) {
-        notifyUserTyping();
-      }
-    }
-  };
-
   const handleCadernoTituloChange = (novoTitulo: string) => {
     setCadernoTitulo(novoTitulo);
     atualizarRascunhoCaderno(undefined, novoTitulo);
   };
 
-  const handleCadernoConteudoChange = (
-    e: React.ChangeEvent<HTMLTextAreaElement>
+  const handleRichContentChange = (
+    nextText: string,
+    nextRuns: JournalTextRun[],
+    nextSelection: WritingSelectionRange
   ) => {
-    const novoTexto = e.target.value;
-    const overflow = splitJournalPageOverflow(novoTexto);
-
-    if (overflow.exceeded) {
-      setCadernoConteudo(overflow.currentPageText);
-      atualizarRascunhoCaderno(overflow.currentPageText);
-      avancarParaProximaPaginaComTexto(
-        overflow.overflowText,
-        overflow.currentPageText
-      );
-      return;
-    }
-
-    setCadernoConteudo(overflow.currentPageText);
-    atualizarRascunhoCaderno(overflow.currentPageText);
-    if (isMobileViewport) {
-      requestAnimationFrame(() => syncCursorVisibility());
-    } else {
-      notifyUserTyping();
-    }
-  };
-
-  const handleKeyUp = () => {
-    if (isMobileViewport) {
-      requestAnimationFrame(() => syncCursorVisibility());
-    } else {
-      notifyCaretMove(false);
-    }
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-
-    const texto = normalizeJournalLineEndings(textarea.value);
-    if (!hasMeaningfulJournalText(texto)) {
-      const lines = texto.split("\n");
-      if (lines.length > MAX_LINES_PER_PAGE) {
-        const clamped = lines.slice(0, MAX_LINES_PER_PAGE).join("\n");
-        setCadernoConteudo(clamped);
-        atualizarRascunhoCaderno(clamped);
-      }
-      return;
-    }
-
-    if (textarea.scrollHeight > textarea.clientHeight + 2) {
-      const cursorPos = textarea.selectionStart ?? texto.length;
-      const lines = texto.split("\n");
-      const lastLine = lines[lines.length - 1] ?? "";
-
-      // Absorb trailing empty lines at the bottom before overflowing real text.
-      if (!hasMeaningfulJournalText(lastLine)) {
-        const lastNewlineIdx = texto.lastIndexOf("\n");
-        if (lastNewlineIdx !== -1 && cursorPos <= lastNewlineIdx) {
-          const reduced = texto.slice(0, lastNewlineIdx);
-          setCadernoConteudo(reduced);
-          atualizarRascunhoCaderno(reduced);
-          requestAnimationFrame(() => {
-            if (textareaRef.current) {
-              const safePos = Math.min(cursorPos, reduced.length);
-              textareaRef.current.setSelectionRange(safePos, safePos);
-            }
-          });
-          return;
-        }
-      }
-
-      const lastBreak = Math.max(texto.lastIndexOf(" "), texto.lastIndexOf("\n"));
-      if (lastBreak > 0) {
-        const textoQueCabe = texto.slice(0, lastBreak);
-        const excedente = texto.slice(lastBreak + 1);
-        if (hasMeaningfulJournalText(excedente)) {
-          setCadernoConteudo(textoQueCabe);
-          atualizarRascunhoCaderno(textoQueCabe);
-          avancarParaProximaPaginaComTexto(excedente, textoQueCabe);
-        }
-      }
-    }
-  };
-
-  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
-
-  const handleTextareaMouseDown = (e: React.MouseEvent<HTMLTextAreaElement>) => {
-    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
-  };
-
-  const handleTextareaClick = (e: React.MouseEvent<HTMLTextAreaElement>) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-
-    const down = pointerDownPosRef.current;
-    pointerDownPosRef.current = null;
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) {
-      return;
-    }
-    if (textarea.selectionStart !== textarea.selectionEnd) {
-      return;
-    }
-
-    const rect = textarea.getBoundingClientRect();
-    const scaleX = textarea.clientWidth > 0 ? rect.width / textarea.clientWidth : 1;
-    const scaleY = textarea.clientHeight > 0 ? rect.height / textarea.clientHeight : 1;
-    const localX = (e.clientX - rect.left) / scaleX;
-    const localY = (e.clientY - rect.top) / scaleY;
-
-    const cs = window.getComputedStyle(textarea);
-    const paddingTop = parseFloat(cs.paddingTop) || 0;
-    const paddingLeft = parseFloat(cs.paddingLeft) || 0;
-    const paddingRight = parseFloat(cs.paddingRight) || 0;
-    const fontSize = parseFloat(cs.fontSize) || 18;
-    const lineHeight = parseFloat(cs.lineHeight) || fontSize * 1.5;
-    const contentWidth = Math.max(40, textarea.clientWidth - paddingLeft - paddingRight);
-
-    const clickedLine = Math.max(
-      0,
-      Math.min(
-        MAX_LINES_PER_PAGE - 1,
-        Math.floor((localY - paddingTop + textarea.scrollTop) / lineHeight)
-      )
-    );
-    const clickedX = Math.max(0, localX - paddingLeft);
-
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.font =
-      cs.font && cs.font.trim()
-        ? cs.font
-        : `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-
-    const text = normalizeJournalLineEndings(cadernoConteudo);
-    const visualLines = getVisualLinesForTextarea(text, contentWidth, ctx);
-    const spaceW = Math.max(4, ctx.measureText(" ").width);
-
-    if (clickedLine < visualLines.length) {
-      const target = visualLines[clickedLine];
-      const lineW = ctx.measureText(target.text).width;
-
-      if (isWritingMode) {
-        if (!hasMeaningfulJournalText(text)) {
-          textarea.setSelectionRange(0, 0);
-          return;
-        }
-        if (clickedX > lineW) {
-          textarea.setSelectionRange(target.end, target.end);
-        }
-        return;
-      }
-
-      if (clickedX <= lineW) {
-        let bestIdx = 0;
-        let bestDiff = clickedX;
-        for (let i = 1; i <= target.text.length; i++) {
-          const w = ctx.measureText(target.text.slice(0, i)).width;
-          const diff = Math.abs(w - clickedX);
-          if (diff <= bestDiff) {
-            bestDiff = diff;
-            bestIdx = i;
-          } else {
-            break;
-          }
-        }
-        const pos = target.start + bestIdx;
-        textarea.setSelectionRange(pos, pos);
-        return;
-      }
-
-      // Clicked past the end of an existing line: pad spaces up to clickedX
-      const rawExtra = Math.round((clickedX - lineW) / spaceW);
-      const remainingChars = Math.max(0, MAX_CHARS_PER_PAGE - countNonNewlineChars(text));
-      let spacesCount = Math.min(rawExtra, remainingChars);
-      while (
-        spacesCount > 0 &&
-        ctx.measureText(target.text + " ".repeat(spacesCount)).width > contentWidth - 2
-      ) {
-        spacesCount--;
-      }
-
-      if (spacesCount > 0) {
-        const padding = " ".repeat(spacesCount);
-        const nextText = text.slice(0, target.end) + padding + text.slice(target.end);
-        const nextPos = target.end + spacesCount;
-        setCadernoConteudo(nextText);
-        atualizarRascunhoCaderno(nextText);
-        requestAnimationFrame(() => {
-          textareaRef.current?.setSelectionRange(nextPos, nextPos);
-        });
-      } else {
-        textarea.setSelectionRange(target.end, target.end);
-      }
-      return;
-    }
-
-    // Writing Mode: clicking empty lower area places cursor at end of existing text (or 0 if empty)
-    if (isWritingMode) {
-      const nextPos = hasMeaningfulJournalText(text) ? text.length : 0;
-      textarea.setSelectionRange(nextPos, nextPos);
-      return;
-    }
-
-    // Clicked below the last existing line: add newlines + spaces to reach line & X
-    const linesToAdd = Math.min(
-      MAX_LINES_PER_PAGE - visualLines.length,
-      clickedLine - (visualLines.length - 1)
-    );
-    if (linesToAdd <= 0) {
-      textarea.setSelectionRange(text.length, text.length);
-      return;
-    }
-
-    const remainingChars = Math.max(0, MAX_CHARS_PER_PAGE - countNonNewlineChars(text));
-    let spacesCount = Math.min(Math.max(0, Math.round(clickedX / spaceW)), remainingChars);
-    while (spacesCount > 0 && ctx.measureText(" ".repeat(spacesCount)).width > contentWidth - 2) {
-      spacesCount--;
-    }
-
-    const nextText = text + "\n".repeat(linesToAdd) + " ".repeat(spacesCount);
+    pendingTypingFontPosRef.current = null;
+    latestStateRef.current.cadernoConteudo = nextText;
+    latestStateRef.current.cadernoRichRuns = nextRuns;
     setCadernoConteudo(nextText);
-    atualizarRascunhoCaderno(nextText);
-    requestAnimationFrame(() => {
-      textareaRef.current?.setSelectionRange(nextText.length, nextText.length);
+    setCadernoRichRuns(nextRuns);
+    setWritingSelection(nextSelection);
+    atualizarRascunhoCaderno(nextText, undefined, undefined, {
+      richRuns: nextRuns,
     });
+    if (isMobileViewport) {
+      requestAnimationFrame(() => syncCursorVisibility());
+    }
   };
 
-  const handleTextareaBlur = () => {
-    const cleaned = normalizeJournalContentForStorage(cadernoConteudo);
-    if (cleaned !== cadernoConteudo) {
+  const handleRichOverflow = (
+    overflowText: string,
+    overflowRuns: JournalTextRun[],
+    currentPageText: string,
+    currentPageRuns: JournalTextRun[]
+  ) => {
+    avancarParaProximaPaginaComTexto(
+      overflowText,
+      currentPageText,
+      overflowRuns,
+      currentPageRuns
+    );
+  };
+
+  const handleRichSelectionChange = (sel: WritingSelectionRange) => {
+    setWritingSelection(sel);
+    const curRuns = latestStateRef.current.cadernoRichRuns;
+    const curFont = latestStateRef.current.fontFamilyId;
+
+    if (sel.end > sel.start) {
+      pendingTypingFontPosRef.current = null;
+      const state = getSelectionFontState(curRuns, sel.start, sel.end, curFont);
+      setIsMixedSelectionFont(state.isMixed);
+      if (!state.isMixed && state.fontId) {
+        latestStateRef.current.fontFamilyId = state.fontId;
+        setFontFamilyId(state.fontId);
+      }
+      return;
+    }
+
+    setIsMixedSelectionFont(false);
+    if (
+      pendingTypingFontPosRef.current !== null &&
+      pendingTypingFontPosRef.current === sel.start
+    ) {
+      return;
+    }
+    pendingTypingFontPosRef.current = null;
+    if (curRuns.length > 0) {
+      const state = getSelectionFontState(curRuns, sel.start, sel.end, curFont);
+      if (state.fontId && state.fontId !== curFont) {
+        latestStateRef.current.fontFamilyId = state.fontId;
+        setFontFamilyId(state.fontId);
+      }
+    }
+  };
+
+  const handleEditorBlurNormalize = () => {
+    const cur = latestStateRef.current;
+    const currentRuns = resolvePageRuns(
+      cur.cadernoConteudo,
+      cur.cadernoRichRuns,
+      cur.fontFamilyId
+    );
+    const { conteudo: cleaned, richRuns: cleanedRuns } = normalizeRichRunsForStorage(
+      currentRuns,
+      cur.fontFamilyId
+    );
+    const safeRuns = cleanedRuns ?? [];
+    if (cleaned !== cur.cadernoConteudo) {
+      latestStateRef.current.cadernoConteudo = cleaned;
+      latestStateRef.current.cadernoRichRuns = safeRuns;
       setCadernoConteudo(cleaned);
-      atualizarRascunhoCaderno(cleaned);
+      setCadernoRichRuns(safeRuns);
+      atualizarRascunhoCaderno(cleaned, undefined, undefined, {
+        richRuns: safeRuns,
+      });
     }
   };
 
@@ -3311,7 +3327,11 @@ export default function JournalEditor() {
     const curPage = s.cadernoPaginas[s.currentPageIndex];
     const hasScrapbookMedia =
       Boolean(curPage?.attachments && curPage.attachments.length > 0) ||
-      Boolean(curPage?.stickers && curPage.stickers.length > 0);
+      Boolean(curPage?.stickers && curPage.stickers.length > 0) ||
+      Boolean(
+        curPage?.textBlocks &&
+          curPage.textBlocks.some((tb) => hasMeaningfulJournalText(tb.text))
+      );
 
     if (
       !hasMeaningfulJournalText(s.cadernoConteudo) &&
@@ -3335,7 +3355,13 @@ export default function JournalEditor() {
 
     const tituloFinal =
       s.cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`;
-    const conteudoNormalizado = normalizeJournalContentForStorage(s.cadernoConteudo);
+    const resolvedRuns = resolvePageRuns(
+      s.cadernoConteudo,
+      s.cadernoRichRuns,
+      s.fontFamilyId
+    );
+    const { conteudo: conteudoNormalizado, richRuns: runsNormalizados } =
+      normalizeRichRunsForStorage(resolvedRuns, s.fontFamilyId);
     setCadernoTitulo(tituloFinal);
 
     const paginasAtualizadas = [...s.cadernoPaginas];
@@ -3344,6 +3370,7 @@ export default function JournalEditor() {
         ...paginasAtualizadas[s.currentPageIndex],
         titulo: tituloFinal,
         conteudo: conteudoNormalizado,
+        richRuns: runsNormalizados,
         favoritado: s.cadernoFavoritado,
         atualizadoEm: new Date().toISOString(),
         tipoPapel: s.sheetBgId,
@@ -3353,7 +3380,11 @@ export default function JournalEditor() {
     }
 
     latestStateRef.current.cadernoTitulo = tituloFinal;
+    latestStateRef.current.cadernoConteudo = conteudoNormalizado;
+    latestStateRef.current.cadernoRichRuns = runsNormalizados ?? [];
     latestStateRef.current.cadernoPaginas = paginasAtualizadas;
+    setCadernoConteudo(conteudoNormalizado);
+    setCadernoRichRuns(runsNormalizados ?? []);
     setCadernoPaginas(paginasAtualizadas);
 
     const savedOk = await flushBackendSave(paginasAtualizadas);
@@ -3500,21 +3531,31 @@ export default function JournalEditor() {
             hasMeaningfulJournalText(cur.cadernoTitulo));
 
         const initialPagesForNewNotebook: NotebookPage[] = hasPendingWrittenText
-          ? [
-              {
-                id: "pag-" + Date.now(),
-                titulo:
-                  cur.cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`,
-                conteudo: normalizeJournalContentForStorage(cur.cadernoConteudo),
-                dataFormatada: dataFormatada || "Today",
-                favoritado: cur.cadernoFavoritado,
-                criadoEm: nowIso,
-                atualizadoEm: nowIso,
-                tipoPapel: cur.sheetBgId,
-                corTinta: cur.inkColorId,
-                fonte: cur.fontFamilyId,
-              },
-            ]
+          ? (() => {
+              const resolved = resolvePageRuns(
+                cur.cadernoConteudo,
+                cur.cadernoRichRuns,
+                cur.fontFamilyId
+              );
+              const { conteudo: cleanText, richRuns: cleanRuns } =
+                normalizeRichRunsForStorage(resolved, cur.fontFamilyId);
+              return [
+                {
+                  id: "pag-" + Date.now(),
+                  titulo:
+                    cur.cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`,
+                  conteudo: cleanText,
+                  richRuns: cleanRuns,
+                  dataFormatada: dataFormatada || "Today",
+                  favoritado: cur.cadernoFavoritado,
+                  criadoEm: nowIso,
+                  atualizadoEm: nowIso,
+                  tipoPapel: cur.sheetBgId,
+                  corTinta: cur.inkColorId,
+                  fonte: cur.fontFamilyId,
+                },
+              ];
+            })()
           : [];
 
         const novoCaderno = await createNotebookVolume({
@@ -3539,25 +3580,34 @@ export default function JournalEditor() {
         setCurrentPageIndex(0);
 
         if (hasPendingWrittenText && initialPagesForNewNotebook[0]) {
+          const initialRuns = resolvePageRuns(
+            initialPagesForNewNotebook[0].conteudo,
+            initialPagesForNewNotebook[0].richRuns,
+            initialPagesForNewNotebook[0].fonte
+          );
           latestStateRef.current.cadernoPaginas = initialPagesForNewNotebook;
           latestStateRef.current.cadernoTitulo = initialPagesForNewNotebook[0].titulo;
           latestStateRef.current.cadernoConteudo = initialPagesForNewNotebook[0].conteudo;
+          latestStateRef.current.cadernoRichRuns = initialRuns;
           latestStateRef.current.cadernoFavoritado = initialPagesForNewNotebook[0].favoritado;
 
           setCadernoPaginas(initialPagesForNewNotebook);
           setCadernoTitulo(initialPagesForNewNotebook[0].titulo);
           setCadernoConteudo(initialPagesForNewNotebook[0].conteudo);
+          setCadernoRichRuns(initialRuns);
           setCadernoFavoritado(initialPagesForNewNotebook[0].favoritado);
         } else {
           const blank = createBlankPage();
           latestStateRef.current.cadernoPaginas = [blank];
           latestStateRef.current.cadernoTitulo = "";
           latestStateRef.current.cadernoConteudo = "";
+          latestStateRef.current.cadernoRichRuns = [];
           latestStateRef.current.cadernoFavoritado = false;
 
           setCadernoPaginas([blank]);
           setCadernoTitulo("");
           setCadernoConteudo("");
+          setCadernoRichRuns([]);
           setCadernoFavoritado(false);
         }
 
@@ -3642,14 +3692,14 @@ export default function JournalEditor() {
     handledIncomingSearchRef.current = rawSearch;
 
     if (rawMode === "write" || rawMode === "writing") {
-      setSelectedScrapbookItem(null);
+      clearAllScrapbookSelection();
       setStickerDrawerOpen(false);
       setPhotoModalOpen(false);
       setCustomMenuOpen(false);
       setDesktopEditorMode("writing");
       if (!isMobileViewport) {
         requestAnimationFrame(() => {
-          textareaRef.current?.focus();
+          richEditorRef.current?.focus();
         });
       }
     } else if (rawMode === "edit") {
@@ -3796,9 +3846,9 @@ export default function JournalEditor() {
       handleSwitchDesktopMode("writing");
     }
 
-    if (!pendingPhotoPreviewRef.current) {
+    if (!pendingPhotoPreviewRef.current && isWritingModeRef.current) {
       requestAnimationFrame(() => {
-        textareaRef.current?.focus();
+        richEditorRef.current?.focus();
       });
     }
   };
@@ -3820,9 +3870,44 @@ export default function JournalEditor() {
   };
 
   const handleSelectFontStyle = (fontId: string) => {
-    setFontFamilyId(fontId);
+    const normalizedTarget = normalizeFontId(fontId);
+    const sel = richEditorRef.current?.getSelectionRange() ?? writingSelection;
+    const curRuns = latestStateRef.current.cadernoRichRuns;
+    const curText = latestStateRef.current.cadernoConteudo;
+
+    if (sel.end > sel.start) {
+      const nextRuns = applyFontToRange(curRuns, sel.start, sel.end, normalizedTarget);
+      pendingTypingFontPosRef.current = null;
+      latestStateRef.current.cadernoRichRuns = nextRuns;
+      latestStateRef.current.fontFamilyId = normalizedTarget;
+      setCadernoRichRuns(nextRuns);
+      setFontFamilyId(normalizedTarget);
+      setIsMixedSelectionFont(false);
+      atualizarRascunhoCaderno(curText, undefined, undefined, {
+        fonte: normalizedTarget,
+        richRuns: nextRuns,
+      });
+      requestAnimationFrame(() => {
+        if (isWritingModeRef.current && richEditorRef.current) {
+          richEditorRef.current.focus();
+          richEditorRef.current.setSelectionRange(sel.start, sel.end);
+        }
+      });
+      return;
+    }
+
+    pendingTypingFontPosRef.current = sel.start;
+    latestStateRef.current.fontFamilyId = normalizedTarget;
+    setFontFamilyId(normalizedTarget);
+    setIsMixedSelectionFont(false);
     atualizarRascunhoCaderno(undefined, undefined, undefined, {
-      fonte: fontId,
+      fonte: normalizedTarget,
+    });
+    requestAnimationFrame(() => {
+      if (isWritingModeRef.current && richEditorRef.current) {
+        richEditorRef.current.focus();
+        richEditorRef.current.setSelectionRange(sel.start, sel.start);
+      }
     });
   };
 
@@ -4012,6 +4097,7 @@ export default function JournalEditor() {
               sheetBgId={sheetBgId}
               inkColorId={inkColorId}
               fontFamilyId={fontFamilyId}
+              isMixedFont={isMixedSelectionFont}
               onSelectPaper={handleSelectPaperStyle}
               onSelectInk={handleSelectInkStyle}
               onSelectFont={handleSelectFontStyle}
@@ -4054,6 +4140,8 @@ export default function JournalEditor() {
                     currentPageAttachments.length === 1 ? "" : "s"
                   } · ${currentPageStickers.length} sticker${
                     currentPageStickers.length === 1 ? "" : "s"
+                  } · ${currentPageTextBlocks.length} text block${
+                    currentPageTextBlocks.length === 1 ? "" : "s"
                   }`}
             </span>
           </div>
@@ -4100,13 +4188,12 @@ export default function JournalEditor() {
             photoUploadError={photoLibraryError}
             selectedAttachment={selectedAttachmentObj}
             selectedSticker={selectedStickerObj}
+            selectedTextBlock={selectedTextBlockObj}
             isPendingPhotoPreview={isSelectedAttachmentPending}
             committingPhotoPreview={committingPendingPhoto}
             pendingPhotoError={pendingPhotoError}
             nextZIndex={getNextScrapbookZIndex()}
             sheetBgId={sheetBgId}
-            inkColorId={inkColorId}
-            fontFamilyId={fontFamilyId}
             onSelectTab={handleSelectEditTab}
             onToggleDrawer={() => {
               playPaperSound();
@@ -4123,8 +4210,16 @@ export default function JournalEditor() {
             }}
             onCancelPhotoPreview={discardPendingPhotoInternal}
             onInsertSticker={handleInsertSticker}
+            onStartStickerDrag={startStickerDrag}
+            shouldSuppressStickerClick={shouldSuppressStickerClick}
+            onAddTextBlock={handleAddTextBlock}
+            onRequestEditTextBlock={(id) => {
+              selectScrapbookElement({ kind: "text", id }, { openInspector: true });
+              setEditingTextBlockId(id);
+            }}
             onUpdateAttachment={handleUpdateSelectedAttachment}
             onUpdateSticker={handleUpdateSelectedSticker}
+            onUpdateTextBlock={handleUpdateSelectedTextBlock}
             onShiftZIndex={handleShiftSelectedZIndex}
             onDuplicateElement={handleDuplicateSelectedScrapbookItem}
             onDeleteElement={handleDeleteSelectedScrapbookItem}
@@ -4133,19 +4228,6 @@ export default function JournalEditor() {
               setSheetBgColor(color);
               atualizarRascunhoCaderno(undefined, undefined, undefined, {
                 tipoPapel: paperId,
-              });
-            }}
-            onSelectInk={(inkId, color) => {
-              setInkColorId(inkId);
-              setInkColor(color);
-              atualizarRascunhoCaderno(undefined, undefined, undefined, {
-                corTinta: inkId,
-              });
-            }}
-            onSelectFont={(fontId) => {
-              setFontFamilyId(fontId);
-              atualizarRascunhoCaderno(undefined, undefined, undefined, {
-                fonte: fontId,
               });
             }}
           />
@@ -4196,14 +4278,15 @@ export default function JournalEditor() {
               : ""
           }`}
           onPointerDown={(e) => {
-            if (e.target === e.currentTarget && selectedScrapbookItem) {
+            if (e.target === e.currentTarget) {
+              setEditingTextBlockId(null);
               if (pendingPhotoPreviewRef.current) {
-                setSelectedScrapbookItem({
+                selectScrapbookElement({
                   kind: "attachment",
                   id: pendingPhotoPreviewRef.current.attachment.id,
                 });
               } else {
-                setSelectedScrapbookItem(null);
+                dismissScrapbookCanvasSelection();
               }
             }
           }}
@@ -4305,21 +4388,24 @@ export default function JournalEditor() {
                 }
               >
                 <motion.div
+                  ref={journalSheetCanvasRef}
                   key={`${activeNotebookId}-${currentPageIndex}`}
-                  className="writing-sheet-card mode-caderno"
+                  className={`writing-sheet-card mode-caderno${
+                    isStickerDropOverCanvas ? " is-sticker-drop-active" : ""
+                  }`}
                   style={{
                     backgroundColor: sheetBgColor,
                     color: inkColor,
-                    fontFamily: getFontFamilyById(fontFamilyId),
                   }}
                   onPointerDown={() => {
+                    setEditingTextBlockId(null);
                     if (pendingPhotoPreviewRef.current) {
-                      setSelectedScrapbookItem({
+                      selectScrapbookElement({
                         kind: "attachment",
                         id: pendingPhotoPreviewRef.current.attachment.id,
                       });
-                    } else if (selectedScrapbookItem) {
-                      setSelectedScrapbookItem(null);
+                    } else {
+                      dismissScrapbookCanvasSelection();
                     }
                     if (isMobileViewport && mobileActiveOverlay !== "closed") {
                       closeMobileOverlay();
@@ -4328,18 +4414,18 @@ export default function JournalEditor() {
                   onClick={(e) => {
                     if (!isWritingMode) return;
                     const target = e.target as HTMLElement | null;
-                    if (target?.closest("input, textarea, button, a")) return;
-                    const ta = textareaRef.current;
-                    if (!ta) return;
+                    if (target?.closest("input, textarea, button, a, [contenteditable='true']")) return;
+                    const editor = richEditorRef.current;
+                    if (!editor) return;
                     const rect = e.currentTarget.getBoundingClientRect();
                     const isUpperHalf = e.clientY - rect.top < rect.height * 0.45;
                     const pos =
                       !hasMeaningfulJournalText(cadernoConteudo) || isUpperHalf
                         ? 0
                         : cadernoConteudo.length;
-                    ta.focus();
+                    editor.focus();
                     requestAnimationFrame(() => {
-                      textareaRef.current?.setSelectionRange(pos, pos);
+                      richEditorRef.current?.setSelectionRange(pos, pos);
                     });
                   }}
                   initial={{ opacity: 0.9, scale: 0.99 }}
@@ -4367,32 +4453,40 @@ export default function JournalEditor() {
                       <span className="journal-sheet-border-rule" />
                     </div>
 
-                    {/* Full-Sheet 27-Line Ruled Editable Writing Area (756px = 27 * 28px, y = 32..788px) */}
-                    <textarea
-                      ref={textareaRef}
-                      className="caderno-textarea-ruled"
-                      value={cadernoConteudo}
-                      onChange={handleCadernoConteudoChange}
-                      onKeyDown={handleKeyDown}
-                      onPaste={handlePaste}
-                      onKeyUp={handleKeyUp}
-                      onFocus={() => {
-                        if (isMobileViewport) {
-                          requestAnimationFrame(() => syncCursorVisibility());
-                        }
-                      }}
-                      onMouseDown={handleTextareaMouseDown}
-                      onClick={(e) => {
-                        handleTextareaClick(e);
-                        if (isMobileViewport) {
-                          requestAnimationFrame(() => syncCursorVisibility());
-                        }
-                      }}
-                      onBlur={handleTextareaBlur}
-                      placeholder="Write your journal entry here..."
-                      aria-label="Journal page content"
-                      rows={MAX_LINES_PER_PAGE}
-                    />
+                    {/* Full-Sheet 27-Line Ruled Area: Interactive Rich Editor in Writing Mode; Read-Only Background in Edit Mode */}
+                    {isEditStudio ? (
+                      <RichJournalTextView
+                        className="caderno-rich-readonly"
+                        conteudo={cadernoConteudo}
+                        richRuns={cadernoRichRuns}
+                        fallbackFontId={fontFamilyId}
+                      />
+                    ) : (
+                      <RichJournalEditor
+                        ref={richEditorRef}
+                        pageKey={`${activeNotebookId}-${currentPageIndex}`}
+                        value={cadernoConteudo}
+                        runs={cadernoRichRuns}
+                        activeFontId={fontFamilyId}
+                        placeholder="Write your journal entry here..."
+                        ariaLabel="Journal page content"
+                        onChangeContent={handleRichContentChange}
+                        onOverflow={handleRichOverflow}
+                        onSelectionChange={handleRichSelectionChange}
+                        onTypingActivity={() => {
+                          if (!isMobileViewport) notifyUserTyping();
+                        }}
+                        onCaretMoveActivity={(resumeFromPause) => {
+                          if (!isMobileViewport) notifyCaretMove(resumeFromPause);
+                        }}
+                        onFocusEditor={() => {
+                          if (isMobileViewport) {
+                            requestAnimationFrame(() => syncCursorVisibility());
+                          }
+                        }}
+                        onBlurEditor={handleEditorBlurNormalize}
+                      />
+                    )}
 
                     {/* Bottom Decorative Notebook Border (32px, y = 788..820px) */}
                     <div className="journal-sheet-decorative-border is-bottom" aria-hidden="true">
@@ -4418,14 +4512,22 @@ export default function JournalEditor() {
                     attachments={currentPageAttachments}
                     pendingAttachment={activePendingAttachment}
                     stickers={currentPageStickers}
-                    readonly={isWritingMode}
+                    textBlocks={currentPageTextBlocks}
+                    readonly={isWritingMode || isFocusModeActive}
                     sheetScale={isMobileViewport ? mobileSheetMetrics.scale : sheetScale}
-                    selectedItem={isWritingMode ? null : selectedScrapbookItem}
-                    onSelectItem={setSelectedScrapbookItem}
+                    selectedItem={
+                      isWritingMode || isFocusModeActive ? null : selectedScrapbookItem
+                    }
+                    editingTextBlockId={
+                      isWritingMode || isFocusModeActive ? null : editingTextBlockId
+                    }
+                    onSelectItem={handleSelectCanvasScrapbookItem}
+                    onRequestEditTextBlock={setEditingTextBlockId}
                     onChangeAttachments={handleChangePageAttachments}
                     onChangePendingAttachment={handleUpdatePendingAttachment}
                     onCancelPendingAttachment={discardPendingPhotoInternal}
                     onChangeStickers={handleChangePageStickers}
+                    onChangeTextBlocks={handleChangePageTextBlocks}
                   />
                 </motion.div>
               </div>
@@ -4532,12 +4634,13 @@ export default function JournalEditor() {
                     type="button"
                     className="edit-secondary-btn"
                     onClick={() => {
-                      setSelectedScrapbookItem({
-                        kind: "attachment",
-                        id: pendingPhotoPreview.attachment.id,
-                      });
-                      setEditStudioTab("element");
-                      setEditDrawerOpen(true);
+                      selectScrapbookElement(
+                        {
+                          kind: "attachment",
+                          id: pendingPhotoPreview.attachment.id,
+                        },
+                        { openInspector: true }
+                      );
                     }}
                   >
                     Style
@@ -4602,6 +4705,7 @@ export default function JournalEditor() {
                   sheetBgId={sheetBgId}
                   inkColorId={inkColorId}
                   fontFamilyId={fontFamilyId}
+                  isMixedFont={isMixedSelectionFont}
                   onSelectPaper={handleSelectPaperStyle}
                   onSelectInk={handleSelectInkStyle}
                   onSelectFont={handleSelectFontStyle}
@@ -4745,26 +4849,10 @@ export default function JournalEditor() {
         inkColorId={inkColorId}
         inkColor={inkColor}
         fontFamilyId={fontFamilyId}
-        onSelectPaper={(paperId, color) => {
-          setSheetBgId(paperId);
-          setSheetBgColor(color);
-          atualizarRascunhoCaderno(undefined, undefined, undefined, {
-            tipoPapel: paperId,
-          });
-        }}
-        onSelectInk={(inkId, color) => {
-          setInkColorId(inkId);
-          setInkColor(color);
-          atualizarRascunhoCaderno(undefined, undefined, undefined, {
-            corTinta: inkId,
-          });
-        }}
-        onSelectFont={(fontId) => {
-          setFontFamilyId(fontId);
-          atualizarRascunhoCaderno(undefined, undefined, undefined, {
-            fonte: fontId,
-          });
-        }}
+        isMixedFont={isMixedSelectionFont}
+        onSelectPaper={handleSelectPaperStyle}
+        onSelectInk={handleSelectInkStyle}
+        onSelectFont={handleSelectFontStyle}
       />
 
       {/* Journal Volumes Drawer */}
@@ -4997,6 +5085,13 @@ export default function JournalEditor() {
                     ) {
                       try {
                         const nowIso = new Date().toISOString();
+                        const resolved = resolvePageRuns(
+                          cur.cadernoConteudo,
+                          cur.cadernoRichRuns,
+                          cur.fontFamilyId
+                        );
+                        const { conteudo: cleanText, richRuns: cleanRuns } =
+                          normalizeRichRunsForStorage(resolved, cur.fontFamilyId);
                         window.sessionStorage.setItem(
                           "entre-cartas:pending-first-page-draft",
                           JSON.stringify({
@@ -5004,9 +5099,8 @@ export default function JournalEditor() {
                             titulo:
                               cur.cadernoTitulo.trim() ||
                               `Memory of ${dataFormatada || "Today"}`,
-                            conteudo: normalizeJournalContentForStorage(
-                              cur.cadernoConteudo
-                            ),
+                            conteudo: cleanText,
+                            richRuns: cleanRuns,
                             dataFormatada: dataFormatada || "Today",
                             favoritado: cur.cadernoFavoritado,
                             criadoEm: nowIso,
@@ -5489,6 +5583,7 @@ export default function JournalEditor() {
         </div>
       </div>
     )}
+    {stickerDragPreview}
     </>
   );
 }

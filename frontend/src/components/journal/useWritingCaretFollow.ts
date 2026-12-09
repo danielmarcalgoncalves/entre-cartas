@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 interface UseWritingCaretFollowOptions {
   enabled: boolean;
   isFocusMode: boolean;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  textareaRef: RefObject<HTMLElement | null>;
   focusContainerRef?: RefObject<HTMLElement | null>;
   sheetScale?: number;
 }
@@ -89,35 +89,51 @@ export function useWritingCaretFollow({
       const ta = textareaRef.current;
       if (!ta || document.activeElement !== ta) return;
 
-      const nodes = ensureMirror();
-      if (!nodes) return;
-      const { mirror, marker } = nodes;
-
-      const computed = window.getComputedStyle(ta);
-      mirror.style.width = `${ta.clientWidth}px`;
-
-      for (const prop of MIRROR_STYLE_PROPS) {
-        mirror.style[prop] = computed[prop];
-      }
-
-      const caretIndex = Math.max(0, Math.min(ta.selectionEnd ?? ta.value.length, ta.value.length));
-      const beforeCaret = ta.value.slice(0, caretIndex);
-
-      if (mirror.firstChild && mirror.firstChild !== marker) {
-        mirror.firstChild.textContent = beforeCaret;
-      } else {
-        mirror.insertBefore(document.createTextNode(beforeCaret), marker);
-      }
-
       const taRect = ta.getBoundingClientRect();
       if (taRect.height <= 0) return;
 
       const visualScale = ta.clientHeight > 0 ? taRect.height / ta.clientHeight : sheetScale;
-      const caretOffsetY = Math.max(0, marker.offsetTop - ta.scrollTop);
-      const lineHeightPx = Math.max(marker.offsetHeight || 28, 24);
+      let caretViewportTop = taRect.top;
+      let caretViewportBottom = taRect.top + 28 * visualScale;
 
-      const caretViewportTop = taRect.top + caretOffsetY * visualScale;
-      const caretViewportBottom = caretViewportTop + lineHeightPx * visualScale;
+      if (ta instanceof HTMLTextAreaElement) {
+        const nodes = ensureMirror();
+        if (!nodes) return;
+        const { mirror, marker } = nodes;
+
+        const computed = window.getComputedStyle(ta);
+        mirror.style.width = `${ta.clientWidth}px`;
+
+        for (const prop of MIRROR_STYLE_PROPS) {
+          mirror.style[prop] = computed[prop];
+        }
+
+        const caretIndex = Math.max(0, Math.min(ta.selectionEnd ?? ta.value.length, ta.value.length));
+        const beforeCaret = ta.value.slice(0, caretIndex);
+
+        if (mirror.firstChild && mirror.firstChild !== marker) {
+          mirror.firstChild.textContent = beforeCaret;
+        } else {
+          mirror.insertBefore(document.createTextNode(beforeCaret), marker);
+        }
+
+        const caretOffsetY = Math.max(0, marker.offsetTop - ta.scrollTop);
+        const lineHeightPx = Math.max(marker.offsetHeight || 28, 24);
+        caretViewportTop = taRect.top + caretOffsetY * visualScale;
+        caretViewportBottom = caretViewportTop + lineHeightPx * visualScale;
+      } else {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0).cloneRange();
+          range.collapse(false);
+          const rects = range.getClientRects();
+          const rect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+          if (rect && rect.height > 0) {
+            caretViewportTop = rect.top;
+            caretViewportBottom = rect.bottom;
+          }
+        }
+      }
 
       const prefersReducedMotion =
         typeof window.matchMedia === "function" &&

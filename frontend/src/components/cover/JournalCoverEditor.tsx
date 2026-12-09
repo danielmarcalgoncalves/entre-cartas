@@ -45,6 +45,15 @@ import CoverEditorSidebar, {
   type CoverSidebarTabId,
 } from "@/components/cover/CoverEditorSidebar";
 import type { StickerDefinition } from "@/lib/scrapbook-stickers";
+import { useStickerDragDrop } from "@/components/journal/useStickerDragDrop";
+import {
+  clearInspectorSelection,
+  createEmptyInspectorSelection,
+  dismissCanvasSelection,
+  reconcileInspectorSelection,
+  selectCanvasElement,
+  type InspectorSelectionState,
+} from "@/lib/editor-inspector-selection";
 import "@/components/journal/edit-studio/journal-edit-studio.css";
 import "@/components/cover/cover-editor.css";
 
@@ -137,11 +146,17 @@ export default function JournalCoverEditor({
   const [activeTab, setActiveTab] = useState<CoverSidebarTabId>("photos");
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [coverSelection, setCoverSelection] = useState<
+    InspectorSelectionState<string>
+  >(() => createEmptyInspectorSelection());
+  const selectedElementId = coverSelection.canvasSelected;
+  const inspectedElementId =
+    coverSelection.inspectorTarget ?? coverSelection.canvasSelected;
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
 
   // Bounded canvas scale state measured from workspace container
   const canvasAreaRef = useRef<HTMLElement | null>(null);
+  const coverStageRef = useRef<HTMLDivElement>(null);
   const [canvasScale, setCanvasScale] = useState<number>(0.82);
 
   // Upload & Save state
@@ -244,7 +259,7 @@ export default function JournalCoverEditor({
     setSavedSnapshot(serializeCoverDesignForComparison(initialDesign));
     setUndoStack([]);
     setRedoStack([]);
-    setSelectedElementId(null);
+    setCoverSelection(clearInspectorSelection());
     setEditingTextId(null);
     setSaveFeedback(null);
     setUploadError(null);
@@ -268,7 +283,7 @@ export default function JournalCoverEditor({
       setNewJournalColor(null);
       setUndoStack([]);
       setRedoStack([]);
-      setSelectedElementId(null);
+      setCoverSelection(clearInspectorSelection());
       setEditingTextId(null);
       setSaveFeedback(null);
       setUploadError(null);
@@ -444,7 +459,7 @@ export default function JournalCoverEditor({
     setSavedSnapshot("");
     setUndoStack([]);
     setRedoStack([]);
-    setSelectedElementId(null);
+    setCoverSelection(clearInspectorSelection());
     setEditingTextId(null);
     setSaveFeedback(null);
     setFlowState("edit-new");
@@ -590,7 +605,12 @@ export default function JournalCoverEditor({
         } catch {}
 
         const normalizedDraft = normalizeCoverDesign(
-          draft,
+          {
+            ...draft,
+            elements: draft.elements.filter(
+              (el) => el.kind !== "text" || el.text.trim().length > 0
+            ),
+          },
           draft.backgroundColorId || newJournalColor
         );
 
@@ -725,7 +745,15 @@ export default function JournalCoverEditor({
     // Branch B: Updating an Existing Journal's Cover
     if (!notebook) return false;
 
-    const normalizedToSave = normalizeCoverDesign(draft, draft.backgroundColorId);
+    const normalizedToSave = normalizeCoverDesign(
+      {
+        ...draft,
+        elements: draft.elements.filter(
+          (el) => el.kind !== "text" || el.text.trim().length > 0
+        ),
+      },
+      draft.backgroundColorId
+    );
     const check = validateCoverDesign(normalizedToSave);
     if (!check.valid) {
       setSaveFeedback({
@@ -834,10 +862,12 @@ export default function JournalCoverEditor({
 
   // Element manipulation actions
   const handleSelectElement = useCallback((id: string | null) => {
-    setSelectedElementId(id);
     if (id) {
+      setCoverSelection(selectCanvasElement(id));
       setActiveTab("element");
       setDrawerOpen(true);
+    } else {
+      setCoverSelection((prev) => dismissCanvasSelection(prev));
     }
   }, []);
 
@@ -849,10 +879,12 @@ export default function JournalCoverEditor({
         ...prev,
         elements: prev.elements.filter((el) => el.id !== id),
       }));
-      if (selectedElementId === id) setSelectedElementId(null);
+      setCoverSelection((prev) =>
+        reconcileInspectorSelection(prev, (refId) => refId !== id)
+      );
       if (editingTextId === id) setEditingTextId(null);
     },
-    [commitDesignChange, selectedElementId, editingTextId]
+    [commitDesignChange, editingTextId]
   );
 
   const handleDuplicateElement = useCallback(
@@ -880,7 +912,7 @@ export default function JournalCoverEditor({
         ...prev,
         elements: [...prev.elements, copy],
       }));
-      setSelectedElementId(copy.id);
+      setCoverSelection(selectCanvasElement(copy.id));
     },
     [draft.elements, commitDesignChange]
   );
@@ -1079,7 +1111,7 @@ export default function JournalCoverEditor({
           ...prev,
           elements: [...prev.elements, nextImage],
         }));
-        setSelectedElementId(nextImage.id);
+        setCoverSelection(selectCanvasElement(nextImage.id));
         setActiveTab("element");
         setDrawerOpen(true);
       } catch (err: any) {
@@ -1092,7 +1124,7 @@ export default function JournalCoverEditor({
   );
 
   const handleInsertSticker = useCallback(
-    (sticker: StickerDefinition) => {
+    (sticker: StickerDefinition, dropPos?: { x: number; y: number }) => {
       if (!sticker.url) return;
       if (draft.elements.length >= COVER_MAX_ELEMENTS) {
         setUploadError(`Covers support up to ${COVER_MAX_ELEMENTS} elements.`);
@@ -1116,8 +1148,8 @@ export default function JournalCoverEditor({
         url: sticker.url,
         width: w,
         height: h,
-        x: Math.round(printableCenterX - w / 2 + offset),
-        y: Math.round((COVER_CANVAS_HEIGHT - h) / 2 + offset),
+        x: dropPos ? dropPos.x : Math.round(printableCenterX - w / 2 + offset),
+        y: dropPos ? dropPos.y : Math.round((COVER_CANVAS_HEIGHT - h) / 2 + offset),
         rotation: 0,
         zIndex: getNextZIndex(draft.elements),
         style: "plain",
@@ -1131,11 +1163,33 @@ export default function JournalCoverEditor({
         ...prev,
         elements: [...prev.elements, nextStickerEl],
       }));
-      setSelectedElementId(nextStickerEl.id);
       setEditingTextId(null);
     },
     [draft.elements, commitDesignChange]
   );
+
+  const {
+    isOverCanvas: isStickerDropOverCanvas,
+    startStickerDrag,
+    shouldSuppressStickerClick,
+    stickerDragPreview,
+  } = useStickerDragDrop({
+    enabled:
+      !authLoading &&
+      !loadingNotebook &&
+      Boolean(user) &&
+      !loadError &&
+      (flowState === "edit-existing" || flowState === "edit-new"),
+    getCanvasElement: () => coverStageRef.current,
+    canonicalWidth: COVER_CANVAS_WIDTH,
+    canonicalHeight: COVER_CANVAS_HEIGHT,
+    clampMode: "cover-bleed",
+    requireStickerUrl: true,
+    cancelKey: `${notebook?.id ?? flowState}:${activeTab}:${drawerOpen}:${flowState}`,
+    onDropSticker: (stk, pos) => {
+      handleInsertSticker(stk, pos);
+    },
+  });
 
   const handleAddTextElement = useCallback(
     (preset?: Partial<CoverTextElement>) => {
@@ -1145,7 +1199,7 @@ export default function JournalCoverEditor({
         ...prev,
         elements: [...prev.elements, el],
       }));
-      setSelectedElementId(el.id);
+      setCoverSelection(selectCanvasElement(el.id));
       setEditingTextId(el.id);
       setActiveTab("element");
       setDrawerOpen(true);
@@ -1198,7 +1252,7 @@ export default function JournalCoverEditor({
         if (editingTextId) {
           setEditingTextId(null);
         } else if (selectedElementId) {
-          setSelectedElementId(null);
+          setCoverSelection((prev) => dismissCanvasSelection(prev));
         }
       }
     };
@@ -1216,9 +1270,18 @@ export default function JournalCoverEditor({
   ]);
 
   const selectedElement = useMemo(
-    () => draft.elements.find((el) => el.id === selectedElementId) || null,
-    [draft.elements, selectedElementId]
+    () => draft.elements.find((el) => el.id === inspectedElementId) || null,
+    [draft.elements, inspectedElementId]
   );
+
+  // Ephemeral inspector reconciliation: drop deleted/undone IDs cleanly without persisting selection.
+  useEffect(() => {
+    setCoverSelection((prev) =>
+      reconcileInspectorSelection(prev, (id) =>
+        draft.elements.some((el) => el.id === id)
+      )
+    );
+  }, [draft.elements]);
 
   // Loading & auth gates
   if (authLoading || loadingNotebook) {
@@ -1467,10 +1530,12 @@ export default function JournalCoverEditor({
           onUploadPhotoFile={(file) => void handleUploadPhotoFile(file)}
           onSelectUserPhoto={(photo) => void handleSelectUserPhoto(photo)}
           onInsertSticker={handleInsertSticker}
+          onStartStickerDrag={startStickerDrag}
+          shouldSuppressStickerClick={shouldSuppressStickerClick}
           onAddTextElement={handleAddTextElement}
           onSelectElement={handleSelectElement}
           onRequestEditText={(id) => {
-            setSelectedElementId(id);
+            setCoverSelection(selectCanvasElement(id));
             setEditingTextId(id);
           }}
           onUpdateElement={handleUpdateElement}
@@ -1493,9 +1558,9 @@ export default function JournalCoverEditor({
           ref={canvasAreaRef}
           className="ce-canvas-area"
           aria-label="Journal Cover Canvas"
-          onClick={(e) => {
+          onPointerDown={(e) => {
             if (e.target === e.currentTarget) {
-              setSelectedElementId(null);
+              setCoverSelection((prev) => dismissCanvasSelection(prev));
               setEditingTextId(null);
             }
           }}
@@ -1535,6 +1600,8 @@ export default function JournalCoverEditor({
                     fallbackColorId={draft.backgroundColorId}
                     readonly={false}
                     explicitScale={canvasScale}
+                    stageRef={coverStageRef}
+                    isStickerDropTarget={isStickerDropOverCanvas}
                     selectedElementId={selectedElementId}
                     editingTextId={editingTextId}
                     showBlankHintWhenEmpty
@@ -1925,7 +1992,7 @@ export default function JournalCoverEditor({
                     ...prev,
                     elements: [],
                   }));
-                  setSelectedElementId(null);
+                  setCoverSelection(clearInspectorSelection());
                   setEditingTextId(null);
                   setConfirmResetOpen(false);
                 }}
@@ -1991,6 +2058,7 @@ export default function JournalCoverEditor({
           </div>
         </div>
       )}
+      {stickerDragPreview}
     </div>
   );
 }

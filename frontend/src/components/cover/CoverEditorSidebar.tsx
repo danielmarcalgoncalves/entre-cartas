@@ -44,6 +44,11 @@ export interface CoverEditorSidebarProps {
   onUploadPhotoFile: (file: File) => void;
   onSelectUserPhoto: (photo: UserUploadedPhoto) => void;
   onInsertSticker: (sticker: StickerDefinition) => void;
+  onStartStickerDrag?: (
+    e: React.PointerEvent<HTMLButtonElement>,
+    sticker: StickerDefinition
+  ) => void;
+  shouldSuppressStickerClick?: () => boolean;
   onAddTextElement: (preset?: Partial<CoverTextElement>) => void;
   onSelectElement: (id: string | null) => void;
   onRequestEditText: (id: string) => void;
@@ -156,6 +161,8 @@ export default function CoverEditorSidebar({
   onUploadPhotoFile,
   onSelectUserPhoto,
   onInsertSticker,
+  onStartStickerDrag,
+  shouldSuppressStickerClick,
   onAddTextElement,
   onSelectElement,
   onRequestEditText,
@@ -340,11 +347,13 @@ export default function CoverEditorSidebar({
             key={stk.id}
             type="button"
             className="edit-sticker-card"
+            onPointerDown={(e) => onStartStickerDrag?.(e, stk)}
+            onDragStart={(e) => e.preventDefault()}
             onClick={() => {
+              if (shouldSuppressStickerClick?.()) return;
               onInsertSticker(stk);
-              if (isMobileViewport) onCloseDrawer();
             }}
-            title={`Place ${stk.name} on cover`}
+            title={`Click or drag to place ${stk.name} on cover`}
           >
             <span className="edit-sticker-svg">{renderStickerGraphic(stk.id)}</span>
             <span className="edit-sticker-name">{stk.name}</span>
@@ -367,7 +376,7 @@ export default function CoverEditorSidebar({
               onAddTextElement();
             }}
           >
-            + Add Text Box
+            + Add Text
           </button>
         </div>
         <div className="ce-text-presets-grid">

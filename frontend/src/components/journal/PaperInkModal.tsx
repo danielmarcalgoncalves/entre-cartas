@@ -12,6 +12,7 @@ interface PaperInkModalProps {
   inkColorId: string;
   inkColor: string;
   fontFamilyId: string;
+  isMixedFont?: boolean;
   onSelectPaper: (paperId: string, color: string) => void;
   onSelectInk: (inkId: string, color: string) => void;
   onSelectFont: (fontId: string) => void;
@@ -32,6 +33,7 @@ export default function PaperInkModal({
   inkColorId,
   inkColor,
   fontFamilyId,
+  isMixedFont = false,
   onSelectPaper,
   onSelectInk,
   onSelectFont,
@@ -153,7 +155,7 @@ export default function PaperInkModal({
                 <span aria-hidden="true">·</span>
                 <span>{activeInk?.name}</span>
                 <span aria-hidden="true">·</span>
-                <span>{activeFont?.name}</span>
+                <span>{isMixedFont ? "Mixed fonts" : activeFont?.name}</span>
               </div>
               <p
                 className="paper-ink-specimen-line"
@@ -275,12 +277,14 @@ export default function PaperInkModal({
                   <h3 id="font-section-label" className="paper-ink-section-title">
                     Script &amp; Typography
                   </h3>
-                  <span className="paper-ink-selected-name">{activeFont?.name}</span>
+                  <span className="paper-ink-selected-name">
+                    {isMixedFont ? "Mixed" : activeFont?.name}
+                  </span>
                 </div>
 
                 <div className="paper-ink-font-list" role="radiogroup" aria-label="Writing Typography">
                   {FONT_OPTIONS.map((font) => {
-                    const isSelected = fontFamilyId === font.id;
+                    const isSelected = !isMixedFont && fontFamilyId === font.id;
                     const isItalic = font.id === "literary";
                     return (
                       <button
@@ -289,6 +293,7 @@ export default function PaperInkModal({
                         role="radio"
                         aria-checked={isSelected}
                         className={`font-specimen-btn ${isSelected ? "is-selected" : ""}`}
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           playPaperSound();
                           onSelectFont(font.id);

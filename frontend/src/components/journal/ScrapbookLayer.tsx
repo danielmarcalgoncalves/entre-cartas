@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
+  getFontFamilyById,
   resolveAttachmentFilterCss,
   type JournalAttachment,
   type JournalSticker,
+  type JournalTextBlock,
 } from "@/lib/journal-storage";
 import {
   JOURNAL_PAGE_HEIGHT,
   JOURNAL_PAGE_WIDTH,
+  hasMeaningfulJournalText,
 } from "@/lib/journal-page-layout";
 import {
   getStickerById,
@@ -18,20 +21,25 @@ import {
 export type SelectedScrapbookItem =
   | { kind: "attachment"; id: string }
   | { kind: "sticker"; id: string }
+  | { kind: "text"; id: string }
   | null;
 
 export interface ScrapbookLayerProps {
   attachments?: JournalAttachment[];
   pendingAttachment?: JournalAttachment | null;
   stickers?: JournalSticker[];
+  textBlocks?: JournalTextBlock[];
   readonly?: boolean;
   sheetScale?: number;
   selectedItem?: SelectedScrapbookItem;
+  editingTextBlockId?: string | null;
   onSelectItem?: (item: SelectedScrapbookItem) => void;
+  onRequestEditTextBlock?: (id: string | null) => void;
   onChangeAttachments?: (next: JournalAttachment[], commit?: boolean) => void;
   onChangePendingAttachment?: (next: JournalAttachment) => void;
   onCancelPendingAttachment?: () => void;
   onChangeStickers?: (next: JournalSticker[], commit?: boolean) => void;
+  onChangeTextBlocks?: (next: JournalTextBlock[], commit?: boolean) => void;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -51,17 +59,44 @@ function computeResizedBox(params: {
   rotationDeg: number;
   minW: number;
   minH: number;
+  lockAspect?: boolean;
 }): { x: number; y: number; width: number; height: number } {
-  const { corner, dx, dy, origX, origY, origW, origH, rotationDeg, minW, minH } = params;
+  const {
+    corner,
+    dx,
+    dy,
+    origX,
+    origY,
+    origW,
+    origH,
+    rotationDeg,
+    minW,
+    minH,
+    lockAspect = true,
+  } = params;
   const aspect = origH > 0 ? origW / origH : 1;
   const rad = (rotationDeg * Math.PI) / 180;
   const localDx = dx * Math.cos(rad) + dy * Math.sin(rad);
+  const localDy = -dx * Math.sin(rad) + dy * Math.cos(rad);
   const growsRight = corner === "se" || corner === "ne";
   const growsDown = corner === "se" || corner === "sw";
 
   const widthDelta = growsRight ? localDx : -localDx;
+  const heightDelta = growsDown ? localDy : -localDy;
   const maxW = growsRight ? JOURNAL_PAGE_WIDTH - origX : origX + origW;
   const maxH = growsDown ? JOURNAL_PAGE_HEIGHT - origY : origY + origH;
+
+  if (!lockAspect) {
+    const finalW = Math.round(clamp(origW + widthDelta, minW, Math.max(minW, maxW)));
+    const finalH = Math.round(clamp(origH + heightDelta, minH, Math.max(minH, maxH)));
+    const x = growsRight
+      ? origX
+      : Math.round(clamp(origX + (origW - finalW), 0, JOURNAL_PAGE_WIDTH - finalW));
+    const y = growsDown
+      ? origY
+      : Math.round(clamp(origY + (origH - finalH), 0, JOURNAL_PAGE_HEIGHT - finalH));
+    return { x, y, width: finalW, height: finalH };
+  }
 
   let nextW = clamp(origW + widthDelta, minW, Math.max(minW, maxW));
   let nextH = clamp(nextW / aspect, minH, Math.max(minH, maxH));
@@ -321,23 +356,35 @@ export function ScrapbookLayer({
   attachments = [],
   pendingAttachment = null,
   stickers = [],
+  textBlocks = [],
   readonly = false,
   sheetScale = 1,
   selectedItem = null,
+  editingTextBlockId = null,
   onSelectItem,
+  onRequestEditTextBlock,
   onChangeAttachments,
   onChangePendingAttachment,
   onCancelPendingAttachment,
   onChangeStickers,
+  onChangeTextBlocks,
 }: ScrapbookLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
+  const inlineTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInteracting, setIsInteracting] = useState(false);
   const [activeDragInfo, setActiveDragInfo] = useState<{
-    kind: "attachment" | "sticker";
+    kind: "attachment" | "sticker" | "text";
     id: string;
     mode: "move" | "resize" | "rotate";
   } | null>(null);
   const contourFilterId = `paper-contour-${useId().replace(/:/g, "")}`;
+
+  useEffect(() => {
+    if (!readonly && editingTextBlockId && inlineTextareaRef.current) {
+      inlineTextareaRef.current.focus();
+      inlineTextareaRef.current.select();
+    }
+  }, [readonly, editingTextBlockId]);
 
   const safeScale = sheetScale > 0 ? sheetScale : 1;
   const renderedAttachments =
@@ -542,12 +589,118 @@ export function ScrapbookLayer({
     window.addEventListener("pointercancel", handleUp);
   };
 
+  const startDragTextBlock = (
+    e: React.PointerEvent,
+    item: JournalTextBlock,
+    mode: "move" | "resize" | "rotate",
+    corner: ResizeCorner = "se"
+  ) => {
+    if (readonly) return;
+    if (mode === "move" && editingTextBlockId === item.id) {
+      return;
+    }
+    e.stopPropagation();
+    e.preventDefault();
+    onSelectItem?.({ kind: "text", id: item.id });
+    if (editingTextBlockId && editingTextBlockId !== item.id) {
+      onRequestEditTextBlock?.(null);
+    }
+    setIsInteracting(true);
+    setActiveDragInfo({ kind: "text", id: item.id, mode });
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origX = item.x;
+    const origY = item.y;
+    const origW = item.width;
+    const origH = item.height;
+    const rect = layerRef.current?.getBoundingClientRect();
+    const centerX = rect ? rect.left + (origX + origW / 2) * safeScale : startClientX;
+    const centerY = rect ? rect.top + (origY + origH / 2) * safeScale : startClientY;
+    const startAngle = Math.atan2(startClientY - centerY, startClientX - centerX);
+    const origRot = item.rotation || 0;
+
+    let latestList = textBlocks;
+
+    const handleMove = (mv: PointerEvent) => {
+      const dx = (mv.clientX - startClientX) / safeScale;
+      const dy = (mv.clientY - startClientY) / safeScale;
+
+      latestList = textBlocks.map((tb) => {
+        if (tb.id !== item.id) return tb;
+        if (mode === "move") {
+          return {
+            ...tb,
+            x: Math.round(clamp(origX + dx, -Math.floor(origW * 0.4), JOURNAL_PAGE_WIDTH - 24)),
+            y: Math.round(clamp(origY + dy, -Math.floor(origH * 0.4), JOURNAL_PAGE_HEIGHT - 24)),
+          };
+        }
+        if (mode === "resize") {
+          const resized = computeResizedBox({
+            corner,
+            dx,
+            dy,
+            origX,
+            origY,
+            origW,
+            origH,
+            rotationDeg: origRot,
+            minW: 64,
+            minH: 32,
+            lockAspect: mv.shiftKey,
+          });
+          return {
+            ...tb,
+            x: resized.x,
+            y: resized.y,
+            width: resized.width,
+            height: resized.height,
+          };
+        }
+        const curAngle = Math.atan2(mv.clientY - centerY, mv.clientX - centerX);
+        const degDelta = ((curAngle - startAngle) * 180) / Math.PI;
+        let nextRot = Math.round(clamp(origRot + degDelta, -180, 180));
+        if (mv.shiftKey) {
+          nextRot = Math.round(nextRot / 15) * 15;
+        } else if (Math.abs(nextRot) <= 3) {
+          nextRot = 0;
+        }
+        return {
+          ...tb,
+          rotation: nextRot,
+        };
+      });
+
+      onChangeTextBlocks?.(latestList, false);
+    };
+
+    const handleUp = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
+      setIsInteracting(false);
+      setActiveDragInfo(null);
+      onChangeTextBlocks?.(latestList, true);
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
+  };
+
   const handleItemKeyDown = (
     e: React.KeyboardEvent,
-    kind: "attachment" | "sticker",
+    kind: "attachment" | "sticker" | "text",
     id: string
   ) => {
     if (readonly) return;
+    if (kind === "text" && editingTextBlockId === id) return;
+    if (kind === "text" && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      onRequestEditTextBlock?.(id);
+      return;
+    }
     const editingPending = kind === "attachment" && isPendingAttachment(id);
     const step = e.shiftKey ? 10 : 2;
     if (e.key === "Escape") {
@@ -566,8 +719,10 @@ export function ScrapbookLayer({
       }
       if (kind === "attachment") {
         onChangeAttachments?.(attachments.filter((a) => a.id !== id), true);
-      } else {
+      } else if (kind === "sticker") {
         onChangeStickers?.(stickers.filter((s) => s.id !== id), true);
+      } else {
+        onChangeTextBlocks?.(textBlocks.filter((t) => t.id !== id), true);
       }
       onSelectItem?.(null);
       return;
@@ -598,7 +753,7 @@ export function ScrapbookLayer({
           ),
           true
         );
-      } else {
+      } else if (kind === "sticker") {
         onChangeStickers?.(
           stickers.map((s) => {
             if (s.id !== id) return s;
@@ -611,6 +766,19 @@ export function ScrapbookLayer({
               y: Math.round(clamp(s.y + dy, 0, JOURNAL_PAGE_HEIGHT - h)),
             };
           }),
+          true
+        );
+      } else {
+        onChangeTextBlocks?.(
+          textBlocks.map((tb) =>
+            tb.id === id
+              ? {
+                  ...tb,
+                  x: Math.round(clamp(tb.x + dx, 0, JOURNAL_PAGE_WIDTH - tb.width)),
+                  y: Math.round(clamp(tb.y + dy, 0, JOURNAL_PAGE_HEIGHT - tb.height)),
+                }
+              : tb
+          ),
           true
         );
       }
@@ -852,6 +1020,133 @@ export function ScrapbookLayer({
           </div>
         );
       })}
+
+      {/* Independent Text Blocks (Edit Mode composition & read-only display) */}
+      {(readonly ? textBlocks.filter((tb) => hasMeaningfulJournalText(tb.text)) : textBlocks).map(
+        (tb) => {
+          const isEditing = !readonly && editingTextBlockId === tb.id;
+          const isSelected =
+            !readonly && selectedItem?.kind === "text" && selectedItem.id === tb.id;
+          const fontFamily = getFontFamilyById(tb.fontFamilyId);
+
+          return (
+            <div
+              key={tb.id}
+              className="scrapbook-text-node"
+              role={readonly ? undefined : "button"}
+              tabIndex={readonly ? undefined : 0}
+              aria-label={readonly ? undefined : `Text block: ${tb.text || "Empty text"}`}
+              onPointerDown={(e) => startDragTextBlock(e, tb, "move")}
+              onClick={(e) => {
+                if (readonly) return;
+                e.stopPropagation();
+                onSelectItem?.({ kind: "text", id: tb.id });
+              }}
+              onDoubleClick={(e) => {
+                if (readonly) return;
+                e.stopPropagation();
+                onSelectItem?.({ kind: "text", id: tb.id });
+                onRequestEditTextBlock?.(tb.id);
+              }}
+              onKeyDown={(e) => handleItemKeyDown(e, "text", tb.id)}
+              style={{
+                position: "absolute",
+                left: `${tb.x}px`,
+                top: `${tb.y}px`,
+                width: `${tb.width}px`,
+                height: `${tb.height}px`,
+                transform: `rotate(${tb.rotation || 0}deg)`,
+                transformOrigin: "center center",
+                zIndex: tb.zIndex || 3,
+                pointerEvents: readonly ? "none" : "auto",
+                cursor: readonly ? "default" : isEditing ? "text" : "grab",
+                touchAction: isEditing ? "auto" : "none",
+                userSelect: isEditing ? "text" : "none",
+                fontFamily,
+                fontSize: `${tb.fontSize}px`,
+                color: tb.color,
+                textAlign: tb.align,
+                fontWeight: tb.fontWeight ?? 400,
+                fontStyle: tb.italic || tb.fontFamilyId === "literary" ? "italic" : "normal",
+              }}
+            >
+              {isEditing ? (
+                <textarea
+                  ref={inlineTextareaRef}
+                  className="scrapbook-text-inline-editor"
+                  value={tb.text}
+                  maxLength={1200}
+                  aria-label="Edit text block"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const next = textBlocks.map((item) =>
+                      item.id === tb.id ? { ...item, text: val } : item
+                    );
+                    onChangeTextBlocks?.(next, false);
+                  }}
+                  onBlur={() => {
+                    if (!hasMeaningfulJournalText(tb.text)) {
+                      onChangeTextBlocks?.(
+                        textBlocks.filter((item) => item.id !== tb.id),
+                        true
+                      );
+                      onSelectItem?.(null);
+                    } else {
+                      onChangeTextBlocks?.(textBlocks, true);
+                    }
+                    onRequestEditTextBlock?.(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      if (!hasMeaningfulJournalText(tb.text)) {
+                        onChangeTextBlocks?.(
+                          textBlocks.filter((item) => item.id !== tb.id),
+                          true
+                        );
+                        onSelectItem?.(null);
+                      } else {
+                        onChangeTextBlocks?.(textBlocks, true);
+                      }
+                      onRequestEditTextBlock?.(null);
+                    }
+                  }}
+                />
+              ) : (
+                <p className="scrapbook-text-display">
+                  {tb.text || (readonly ? "" : "Double-click to edit")}
+                </p>
+              )}
+
+              {isSelected && !isEditing && (
+                <SelectionOverlay
+                  label="text block"
+                  rotation={tb.rotation || 0}
+                  isRotating={
+                    activeDragInfo?.kind === "text" &&
+                    activeDragInfo.id === tb.id &&
+                    activeDragInfo.mode === "rotate"
+                  }
+                  onStartRotate={(e) => startDragTextBlock(e, tb, "rotate")}
+                  onStartResize={(e, corner) =>
+                    startDragTextBlock(e, tb, "resize", corner)
+                  }
+                  onDelete={(e) => {
+                    e.stopPropagation();
+                    onChangeTextBlocks?.(
+                      textBlocks.filter((item) => item.id !== tb.id),
+                      true
+                    );
+                    onSelectItem?.(null);
+                  }}
+                />
+              )}
+            </div>
+          );
+        }
+      )}
     </div>
   );
 }

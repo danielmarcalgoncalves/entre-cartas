@@ -2,9 +2,18 @@
 
 import { api } from "@/services/api";
 import {
+  JOURNAL_PAGE_HEIGHT,
+  JOURNAL_PAGE_WIDTH,
+  hasMeaningfulJournalText,
   isJournalPageMeaningful,
   normalizeJournalContentForStorage,
 } from "@/lib/journal-page-layout";
+import {
+  normalizeFontId,
+  normalizeRichRunsForStorage,
+  resolvePageRuns,
+  type JournalTextRun,
+} from "@/lib/journal-rich-text";
 import {
   normalizeCoverDesign,
   type NotebookCoverDesign,
@@ -78,10 +87,30 @@ export interface JournalSticker {
   zIndex: number;
 }
 
+export type { JournalTextRun };
+
+export interface JournalTextBlock {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  zIndex: number;
+  fontFamilyId: string;
+  fontSize: number;
+  color: string;
+  align: "left" | "center" | "right";
+  fontWeight?: 400 | 600 | 700;
+  italic?: boolean;
+}
+
 export interface NotebookPage {
   id: string;
   titulo: string;
   conteudo: string;
+  richRuns?: JournalTextRun[];
   dataFormatada: string;
   favoritado: boolean;
   criadoEm: string;
@@ -91,6 +120,7 @@ export interface NotebookPage {
   fonte?: string;
   attachments?: JournalAttachment[];
   stickers?: JournalSticker[];
+  textBlocks?: JournalTextBlock[];
   inspirationPromptId?: number;
 }
 
@@ -362,6 +392,39 @@ export function dispatchJournalUpdated(source?: string) {
   }
 }
 
+export function createJournalTextBlock(
+  zIndex: number,
+  overrides?: Partial<JournalTextBlock>
+): JournalTextBlock {
+  const width = overrides?.width ?? 248;
+  const height = overrides?.height ?? 68;
+  return {
+    id: `jtxt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    text: overrides?.text ?? "Your text",
+    x:
+      overrides?.x ??
+      Math.round((JOURNAL_PAGE_WIDTH - width) / 2),
+    y:
+      overrides?.y ??
+      Math.round(JOURNAL_PAGE_HEIGHT * 0.32 - height / 2),
+    width,
+    height,
+    rotation: overrides?.rotation ?? 0,
+    zIndex,
+    fontFamilyId: normalizeFontId(overrides?.fontFamilyId ?? "cormorant"),
+    fontSize: overrides?.fontSize ?? 24,
+    color: overrides?.color ?? "#262626",
+    align: overrides?.align ?? "center",
+    fontWeight: overrides?.fontWeight ?? 400,
+    italic: overrides?.italic ?? false,
+  };
+}
+
+function clampPageCoord(val: number, min: number, max: number): number {
+  if (!Number.isFinite(val)) return min;
+  return Math.min(max, Math.max(min, val));
+}
+
 export function normalizeNotebookPageForStorage(page: NotebookPage): NotebookPage {
   const safeAttachments = Array.isArray(page.attachments)
     ? page.attachments.filter(
@@ -377,14 +440,70 @@ export function normalizeNotebookPageForStorage(page: NotebookPage): NotebookPag
     ? page.stickers.filter((s) => s && typeof s.stickerId === "string" && s.stickerId.length > 0)
     : undefined;
 
+  const safeTextBlocks = Array.isArray(page.textBlocks)
+    ? page.textBlocks
+        .filter(
+          (tb): tb is JournalTextBlock =>
+            Boolean(tb) &&
+            typeof tb.id === "string" &&
+            tb.id.length > 0 &&
+            typeof tb.text === "string" &&
+            hasMeaningfulJournalText(tb.text)
+        )
+        .map((tb, idx) => {
+          const width = Math.round(clampPageCoord(Number(tb.width) || 248, 48, JOURNAL_PAGE_WIDTH));
+          const height = Math.round(clampPageCoord(Number(tb.height) || 64, 28, JOURNAL_PAGE_HEIGHT));
+          const align: "left" | "center" | "right" =
+            tb.align === "left" || tb.align === "right" ? tb.align : "center";
+          const weightNum = Number(tb.fontWeight);
+          const fontWeight: 400 | 600 | 700 =
+            weightNum === 700 ? 700 : weightNum === 600 ? 600 : 400;
+          const color =
+            typeof tb.color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(tb.color.trim())
+              ? tb.color.trim()
+              : "#262626";
+          return {
+            id: tb.id.slice(0, 80),
+            text: tb.text.slice(0, 1200),
+            x: Math.round(clampPageCoord(Number(tb.x) || 0, -160, JOURNAL_PAGE_WIDTH + 80)),
+            y: Math.round(clampPageCoord(Number(tb.y) || 0, -160, JOURNAL_PAGE_HEIGHT + 80)),
+            width,
+            height,
+            rotation: Math.round(clampPageCoord(Number(tb.rotation) || 0, -360, 360)),
+            zIndex: Math.round(clampPageCoord(Number(tb.zIndex) || idx + 1, 1, 999)),
+            fontFamilyId: normalizeFontId(tb.fontFamilyId),
+            fontSize: Math.round(clampPageCoord(Number(tb.fontSize) || 24, 10, 96)),
+            color,
+            align,
+            fontWeight,
+            italic: Boolean(tb.italic),
+          };
+        })
+    : undefined;
+
   const validPrompt = getPromptById(page.inspirationPromptId);
+  const fallbackFont = normalizeFontId(page.fonte);
+  const hasRichRuns = Array.isArray(page.richRuns) && page.richRuns.length > 0;
+  let normalizedContent = normalizeJournalContentForStorage(page.conteudo || "");
+  let normalizedRichRuns: JournalTextRun[] | undefined = undefined;
+
+  if (hasRichRuns) {
+    const resolved = resolvePageRuns(page.conteudo || "", page.richRuns, fallbackFont);
+    const normalizedPair = normalizeRichRunsForStorage(resolved, fallbackFont);
+    normalizedContent = normalizedPair.conteudo;
+    normalizedRichRuns = normalizedPair.richRuns;
+  }
 
   return {
     ...page,
     titulo: (page.titulo || "").trim(),
-    conteudo: normalizeJournalContentForStorage(page.conteudo || ""),
+    conteudo: normalizedContent,
+    ...(normalizedRichRuns && normalizedRichRuns.length > 0
+      ? { richRuns: normalizedRichRuns }
+      : { richRuns: undefined }),
     ...(safeAttachments && safeAttachments.length > 0 ? { attachments: safeAttachments } : { attachments: undefined }),
     ...(safeStickers && safeStickers.length > 0 ? { stickers: safeStickers } : { stickers: undefined }),
+    ...(safeTextBlocks && safeTextBlocks.length > 0 ? { textBlocks: safeTextBlocks } : { textBlocks: undefined }),
     ...(validPrompt ? { inspirationPromptId: validPrompt.id } : { inspirationPromptId: undefined }),
   };
 }

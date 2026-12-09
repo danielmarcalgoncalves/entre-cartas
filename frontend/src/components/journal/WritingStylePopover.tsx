@@ -12,6 +12,7 @@ interface WritingStylePopoverProps {
   sheetBgId: string;
   inkColorId: string;
   fontFamilyId: string;
+  isMixedFont?: boolean;
   onSelectPaper: (paperId: string, color: string) => void;
   onSelectInk: (inkId: string, color: string) => void;
   onSelectFont: (fontId: string) => void;
@@ -36,6 +37,7 @@ export function WritingStylePopover({
   sheetBgId,
   inkColorId,
   fontFamilyId,
+  isMixedFont = false,
   onSelectPaper,
   onSelectInk,
   onSelectFont,
@@ -96,6 +98,7 @@ export function WritingStylePopover({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={popoverId}
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           playPaperSound();
           setOpen((prev) => !prev);
@@ -138,6 +141,7 @@ export function WritingStylePopover({
           role="dialog"
           aria-label="Writing Style options"
           className="writing-style-popover"
+          onMouseDown={(e) => e.preventDefault()}
         >
           <section className="writing-style-section" aria-label="Paper Appearance">
             <div className="writing-style-section-head">
@@ -156,6 +160,7 @@ export function WritingStylePopover({
                     aria-label={`Paper: ${paper.name}`}
                     aria-pressed={isSelected}
                     title={paper.name}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       playPaperSound();
                       onSelectPaper(paper.id, paper.color);
@@ -169,7 +174,13 @@ export function WritingStylePopover({
           <section className="writing-style-section" aria-label="Ink & Typography">
             <div className="writing-style-section-head">
               <span className="writing-style-section-title">Ink &amp; Typography</span>
-              <span className="writing-style-section-value">{activeInk.name}</span>
+              {isMixedFont ? (
+                <span className="writing-style-mixed-badge" title="Selected text contains multiple fonts">
+                  Mixed
+                </span>
+              ) : (
+                <span className="writing-style-section-value">{activeInk.name}</span>
+              )}
             </div>
 
             <div className="writing-style-swatches">
@@ -184,6 +195,7 @@ export function WritingStylePopover({
                     aria-label={`Ink: ${ink.name}`}
                     aria-pressed={isSelected}
                     title={ink.name}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       playPaperSound();
                       onSelectInk(ink.id, ink.color);
@@ -195,7 +207,7 @@ export function WritingStylePopover({
 
             <div className="writing-style-font-grid">
               {CANONICAL_FONTS.map((font) => {
-                const isSelected = font.id === normalizedFontId;
+                const isSelected = !isMixedFont && font.id === normalizedFontId;
                 return (
                   <button
                     key={font.id}
@@ -204,6 +216,7 @@ export function WritingStylePopover({
                     style={{ fontFamily: font.styleFamily }}
                     aria-pressed={isSelected}
                     title={font.previewText}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       playPaperSound();
                       onSelectFont(font.id);

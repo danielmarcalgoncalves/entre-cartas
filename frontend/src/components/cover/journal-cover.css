@@ -36,6 +36,12 @@
   overflow: visible;
 }
 
+.jcover-stage.is-sticker-drop-active {
+  outline: 2px dashed rgba(207, 169, 111, 0.78);
+  outline-offset: -3px;
+  box-shadow: 0 0 0 4px rgba(207, 169, 111, 0.16);
+}
+
 .jcover-viewport.is-readonly .jcover-stage {
   border-radius: inherit;
   overflow: hidden;

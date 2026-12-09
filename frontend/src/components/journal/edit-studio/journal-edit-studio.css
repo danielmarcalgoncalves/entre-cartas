@@ -752,8 +752,15 @@
   background: transparent;
   box-shadow: none;
   color: #e6dac4;
-  cursor: pointer;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: pan-y;
   transition: transform 0.16s ease, color 0.15s ease;
+}
+
+.edit-sticker-card:active {
+  cursor: grabbing;
 }
 
 .edit-sticker-card:hover {
@@ -1783,4 +1790,184 @@
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* Independent Edit Mode Text Blocks & Controls */
+.scrapbook-text-node {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  line-height: 1.24;
+}
+
+.scrapbook-text-display {
+  width: 100%;
+  line-height: 1.24;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.scrapbook-text-inline-editor {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: rgba(252, 248, 240, 0.72);
+  border-radius: 3px;
+  padding: 2px 4px;
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  text-align: inherit;
+  line-height: 1.24;
+  box-shadow: inset 0 0 0 1px rgba(173, 91, 48, 0.55);
+}
+
+.edit-text-presets-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.edit-text-preset-btn {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  background: rgba(34, 26, 20, 0.84);
+  color: #f4ead6;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.edit-text-preset-btn:hover {
+  border-color: rgba(207, 169, 111, 0.55);
+  background: rgba(48, 36, 27, 0.96);
+}
+
+[data-theme="light"] .edit-text-preset-btn {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.3);
+  color: #35281c;
+}
+
+[data-theme="light"] .edit-text-preset-btn:hover {
+  background: #f3ead8;
+  border-color: rgba(173, 91, 48, 0.45);
+}
+
+.edit-text-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 169, 111, 0.28);
+  background: rgba(20, 15, 11, 0.72);
+  color: #f6ebd5;
+  font-family: var(--sans, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+[data-theme="light"] .edit-text-textarea {
+  background: #ffffff;
+  border-color: rgba(138, 131, 95, 0.34);
+  color: #2f2317;
+}
+
+.edit-text-align-group {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.edit-text-align-btn {
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  background: rgba(34, 26, 20, 0.85);
+  color: #d7c7ad;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit-text-align-btn.is-active {
+  background: rgba(173, 91, 48, 0.28);
+  border-color: rgba(207, 169, 111, 0.55);
+  color: #fbf1de;
+}
+
+[data-theme="light"] .edit-text-align-btn {
+  background: #fdf9f0;
+  border-color: rgba(138, 131, 95, 0.28);
+  color: #4d3d2c;
+}
+
+[data-theme="light"] .edit-text-align-btn.is-active {
+  background: rgba(173, 91, 48, 0.16);
+  border-color: rgba(173, 91, 48, 0.55);
+  color: #7c3510;
+}
+
+.edit-text-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.edit-text-color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.edit-text-color-swatch.is-active {
+  transform: scale(1.12);
+  border-color: #ead0a1;
+  box-shadow: 0 0 0 2px rgba(173, 91, 48, 0.65);
+}
+
+.edit-text-custom-color {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(207, 169, 111, 0.35);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Native Sticker Drag & Drop Feedback */
+body.is-sticker-dragging,
+body.is-sticker-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+body.is-sticker-dragging-over-canvas,
+body.is-sticker-dragging-over-canvas * {
+  cursor: copy !important;
+}
+
+.writing-sheet-card.mode-caderno.is-sticker-drop-active {
+  outline: 2px dashed rgba(207, 169, 111, 0.78);
+  outline-offset: -3px;
 }

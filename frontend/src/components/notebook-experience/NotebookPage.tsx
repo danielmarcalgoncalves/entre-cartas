@@ -18,6 +18,7 @@ import {
   isJournalPageMeaningful,
 } from "@/lib/journal-page-layout";
 import { ScrapbookLayer } from "@/components/journal/ScrapbookLayer";
+import { RichJournalTextView } from "@/components/journal/RichJournalTextView";
 
 import React, { memo, type ReactNode } from "react";
 
@@ -651,7 +652,13 @@ export function JournalUserPage({
               </div>
             )}
 
-            {hasContent ? cleanContent : null}
+            {hasContent ? (
+              <RichJournalTextView
+                conteudo={cleanContent}
+                richRuns={page.richRuns}
+                fallbackFontId={page.fonte || "caveat"}
+              />
+            ) : null}
           </div>
         </div>
 
@@ -680,6 +687,7 @@ export function JournalUserPage({
       <ScrapbookLayer
         attachments={page.attachments}
         stickers={page.stickers}
+        textBlocks={page.textBlocks}
         readonly
         sheetScale={1}
       />

@@ -337,6 +337,8 @@ export interface JournalCoverSurfaceProps {
   explicitScale?: number;
   selectedElementId?: string | null;
   editingTextId?: string | null;
+  stageRef?: React.Ref<HTMLDivElement>;
+  isStickerDropTarget?: boolean;
   showSpineStitching?: boolean;
   showBlankHintWhenEmpty?: boolean;
   onSelectElement?: (id: string | null) => void;
@@ -352,6 +354,8 @@ export default function JournalCoverSurface({
   explicitScale,
   selectedElementId = null,
   editingTextId = null,
+  stageRef,
+  isStickerDropTarget = false,
   showSpineStitching = true,
   showBlankHintWhenEmpty = false,
   onSelectElement,
@@ -576,7 +580,10 @@ export default function JournalCoverSurface({
       }}
     >
       <div
-        className={`jcover-stage jcover-stage--${normalized.backgroundColorId}`}
+        ref={stageRef}
+        className={`jcover-stage jcover-stage--${normalized.backgroundColorId}${
+          isStickerDropTarget ? " is-sticker-drop-active" : ""
+        }`}
         style={{
           transform: `scale(${resolvedScale})`,
         }}
@@ -626,7 +633,7 @@ export default function JournalCoverSurface({
             <div className="jcover-blank-studio-hint">
               <strong>Blank Journal Cover</strong>
               <span>
-                Add photographs or type directly on your cover using the tools on the left.
+                Add photographs, stickers, or text blocks using the tools on the left.
               </span>
             </div>
           )}
@@ -824,14 +831,22 @@ export default function JournalCoverSurface({
                       );
                       onChangeElements?.(next, false);
                     }}
-                    onBlur={() => {
-                      onChangeElements?.(elements, true);
+                    onBlur={(e) => {
+                      if (!e.currentTarget.value.trim()) {
+                        onDeleteElement?.(txtEl.id);
+                      } else {
+                        onChangeElements?.(elements, true);
+                      }
                       onRequestEditText?.(null);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Escape") {
                         e.stopPropagation();
-                        onChangeElements?.(elements, true);
+                        if (!e.currentTarget.value.trim()) {
+                          onDeleteElement?.(txtEl.id);
+                        } else {
+                          onChangeElements?.(elements, true);
+                        }
                         onRequestEditText?.(null);
                       }
                     }}

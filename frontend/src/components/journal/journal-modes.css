@@ -153,7 +153,10 @@
 }
 
 /* 4. Full-Sheet 27-Line Ruled Editable Writing Region (756px = 27 * 28px) */
-.writing-sheet-card.mode-caderno .caderno-textarea-ruled {
+.writing-sheet-card.mode-caderno .caderno-textarea-ruled,
+.writing-sheet-card.mode-caderno .caderno-rich-editor,
+.writing-sheet-card.mode-caderno .caderno-rich-readonly {
+  position: relative;
   width: 100% !important;
   flex: 0 0 756px !important;
   height: 756px !important;
@@ -165,8 +168,14 @@
   border: none !important;
   outline: none !important;
   resize: none !important;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
   font-size: 19px !important;
   line-height: 28px !important;
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+  white-space: pre-wrap !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
   overflow-y: hidden !important;
   background-color: transparent !important;
   background-image: repeating-linear-gradient(
@@ -177,6 +186,39 @@
     rgba(100, 120, 145, 0.16) 28px
   ) !important;
   background-position: 0 0 !important;
+}
+
+.writing-sheet-card.mode-caderno .caderno-rich-editor {
+  cursor: text;
+}
+
+.writing-sheet-card.mode-caderno .caderno-rich-editor[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  left: 20px;
+  top: 0;
+  color: #a89c8a;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: 18px;
+  font-style: italic;
+  line-height: 28px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.writing-sheet-card.mode-caderno .caderno-rich-readonly {
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: default !important;
+}
+
+.journal-rich-run {
+  font-size: 19px;
+  line-height: 20px;
+  letter-spacing: normal;
+  word-spacing: normal;
+  vertical-align: baseline;
 }
 
 /* Narrower Desktop & Tablet Breakpoint (769px..1210px):
@@ -1613,6 +1655,26 @@
   font-family: var(--sans, sans-serif);
   font-size: 11px;
   color: rgba(236, 225, 201, 0.72);
+}
+
+.writing-style-mixed-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--sans, sans-serif);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #ead0a1;
+  background: rgba(207, 169, 111, 0.14);
+  border: 1px solid rgba(207, 169, 111, 0.35);
+}
+
+[data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-mixed-badge {
+  color: #8c4824;
+  background: rgba(140, 72, 36, 0.1);
+  border-color: rgba(140, 72, 36, 0.3);
 }
 
 [data-theme="light"] .writing-style-popover-wrap:not(.variant--focus-topbar) .writing-style-section-value {

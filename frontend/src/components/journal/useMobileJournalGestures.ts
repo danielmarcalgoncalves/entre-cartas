@@ -7,7 +7,7 @@ export type MobileOverlayState = "closed" | "nav" | "tools" | "save";
 interface UseMobileJournalGesturesOptions {
   enabled: boolean;
   isMediaSelected: boolean;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  textareaRef: React.RefObject<HTMLElement | null>;
   titleInputRef?: React.RefObject<HTMLInputElement | null>;
   minSwipePx?: number;
 }
@@ -100,22 +100,38 @@ export function useMobileJournalGestures({
     const visualLineHeight = canonicalLineHeight * scaleFactor;
     const visualPaddingTop = canonicalPaddingTop * scaleFactor;
 
-    const textBeforeCaret = ta.value.slice(0, ta.selectionStart ?? ta.value.length);
-    // Calculate line wrapping in the canonical 580x820 coordinate system (ta.clientWidth ~ 488px)
-    const canonicalWidth = ta.clientWidth || 488;
-    const avgCharsPerLine = Math.max(24, Math.floor((canonicalWidth - 8) / 9.2));
-    const linesBeforeCaret = textBeforeCaret.split("\n").reduce((acc, seg) => {
-      return acc + Math.max(1, Math.ceil((seg.length || 1) / avgCharsPerLine));
-    }, 0);
-
     const currentOffset = cursorOffsetRef.current;
-    const naturalTextareaTop = rect.top + currentOffset;
-    const caretBottomY =
-      naturalTextareaTop +
-      visualPaddingTop +
-      linesBeforeCaret * visualLineHeight -
-      ta.scrollTop * scaleFactor;
-    const caretTopY = caretBottomY - visualLineHeight;
+    let caretTopY = rect.top + currentOffset + visualPaddingTop;
+    let caretBottomY = caretTopY + visualLineHeight;
+
+    if (ta instanceof HTMLTextAreaElement) {
+      const textBeforeCaret = ta.value.slice(0, ta.selectionStart ?? ta.value.length);
+      const canonicalWidth = ta.clientWidth || 488;
+      const avgCharsPerLine = Math.max(24, Math.floor((canonicalWidth - 8) / 9.2));
+      const linesBeforeCaret = textBeforeCaret.split("\n").reduce((acc, seg) => {
+        return acc + Math.max(1, Math.ceil((seg.length || 1) / avgCharsPerLine));
+      }, 0);
+
+      const naturalTextareaTop = rect.top + currentOffset;
+      caretBottomY =
+        naturalTextareaTop +
+        visualPaddingTop +
+        linesBeforeCaret * visualLineHeight -
+        ta.scrollTop * scaleFactor;
+      caretTopY = caretBottomY - visualLineHeight;
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0).cloneRange();
+        range.collapse(false);
+        const rects = range.getClientRects();
+        const cRect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+        if (cRect && cRect.height > 0) {
+          caretTopY = cRect.top + currentOffset;
+          caretBottomY = cRect.bottom + currentOffset;
+        }
+      }
+    }
 
     const safeBottom = visibleH - 28;
     const safeTop = 24;
@@ -171,7 +187,10 @@ export function useMobileJournalGestures({
       const ta = textareaRef.current;
       const titleEl = titleInputRef?.current;
       const hasTextareaSelection = Boolean(
-        ta && ta.selectionStart !== ta.selectionEnd
+        ta &&
+          (ta instanceof HTMLTextAreaElement
+            ? ta.selectionStart !== ta.selectionEnd
+            : false)
       );
       const hasTitleSelection = Boolean(
         titleEl && titleEl.selectionStart !== titleEl.selectionEnd
@@ -221,7 +240,9 @@ export function useMobileJournalGestures({
       const ta = textareaRef.current;
       const titleEl = titleInputRef?.current;
       if (
-        (ta && ta.selectionStart !== ta.selectionEnd) ||
+        (ta &&
+          ta instanceof HTMLTextAreaElement &&
+          ta.selectionStart !== ta.selectionEnd) ||
         (titleEl && titleEl.selectionStart !== titleEl.selectionEnd) ||
         (typeof window !== "undefined" && Boolean(window.getSelection()?.toString().length))
       ) {
@@ -240,7 +261,7 @@ export function useMobileJournalGestures({
       // Re-check text selection at touchend (user may have dragged to select text)
       const ta = textareaRef.current;
       const titleEl = titleInputRef?.current;
-      if (ta && ta.selectionStart !== ta.selectionEnd) return;
+      if (ta && ta instanceof HTMLTextAreaElement && ta.selectionStart !== ta.selectionEnd) return;
       if (titleEl && titleEl.selectionStart !== titleEl.selectionEnd) return;
       if (typeof window !== "undefined" && window.getSelection()?.toString().length) return;
 
