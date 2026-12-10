@@ -1,101 +1,409 @@
-.bl-session-loading-screen {
+/* ==========================================================================
+   Between Letters — Theatrical Handwritten Signature, B.L Seal & Curtain Overlay
+   ========================================================================== */
+
+.bl-loading-overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100vh;
+  overflow: visible;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  background-color: #140f0c;
-  color: #f4ead7;
+  padding: clamp(20px, 5vw, 48px);
+  box-sizing: border-box;
+  /* Exact application Dark Mode brown token from globals.css */
+  background-color: var(--bg-canvas, #1e1813);
+  background-image:
+    radial-gradient(
+      ellipse 74% 60% at 50% 48%,
+      rgba(207, 169, 111, 0.04) 0%,
+      rgba(25, 19, 14, 0.22) 65%,
+      rgba(25, 19, 14, 0.52) 100%
+    );
+  transform: translateY(0);
+  opacity: 1;
+  touch-action: none;
+  overscroll-behavior: none;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
 
-.bl-session-loading-brand {
-  display: inline-flex;
+/* Subtle physical lower sheet edge attached to the bottom of the curtain */
+.bl-loading-overlay::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    180deg,
+    rgba(25, 19, 14, 0) 0%,
+    rgba(16, 12, 9, 0.42) 72%,
+    rgba(10, 7, 5, 0.64) 100%
+  );
+  border-bottom: 1px solid rgba(207, 169, 111, 0.14);
+  box-shadow:
+    0 4px 14px rgba(8, 5, 3, 0.45),
+    0 12px 26px rgba(8, 5, 3, 0.24);
+}
+
+.bl-loading-overlay.is-erasing,
+.bl-loading-overlay.is-curtain-lifting {
+  will-change: transform;
+}
+
+.bl-loading-overlay.is-curtain-lifting {
+  transform: translateY(-100%);
+  transition: transform 500ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+/* Pure CSS vintage leather & aged paper grain (no external image requests) */
+.bl-loading-texture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.042;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.95'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+
+.bl-loading-vignette {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 110px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(236, 225, 201, 0.04);
+}
+
+.bl-signature-stage {
+  position: relative;
+  z-index: 1;
+  width: min(92vw, 720px);
+  max-width: 100%;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(12px, 2.2vw, 18px);
-  max-width: 100%;
-  animation: blBrandFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.bl-session-loading-icon {
-  flex-shrink: 0;
-  width: clamp(36px, 5vw, 46px);
-  height: clamp(36px, 5vw, 46px);
+.bl-signature-lockup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.4vw, 24px);
+  width: 100%;
+}
+
+/* ==========================================================================
+   Vintage Aged Burgundy B.L Ink Stamp (positioned left of signature)
+   ========================================================================== */
+
+.bl-stamp-slot {
+  --bl-stamp-ink: #9b2f2f;
+  --bl-stamp-ink-deep: #8b2626;
+  flex: 0 0 auto;
+  width: clamp(48px, 9.5vw, 84px);
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+}
+
+.bl-stamp-slot--stamped,
+.bl-stamp-slot--erasing {
+  will-change: transform, opacity;
+}
+
+.bl-stamp-slot--hidden {
+  opacity: 0;
+  transform: scale(1.4) rotate(-10deg);
+}
+
+/* Shares identical class across holding & waiting so impact never restarts */
+.bl-stamp-slot--stamped {
+  opacity: 1;
+  transform: scale(1) rotate(-10deg);
+  animation: blStampImpact 200ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.bl-stamp-slot--erasing {
+  opacity: 0;
+  transform: scale(1) rotate(-10deg);
+  animation: blStampErase 400ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.bl-stamp-svg {
   display: block;
-  color: #c9a86a;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.bl-seal-monogram-text {
-  fill: #f4ead7;
+.bl-stamp-ring {
+  fill: none;
+  stroke: var(--bl-stamp-ink, #9b2f2f);
 }
 
-.bl-session-loading-text-wrap {
-  display: inline-flex;
-  align-items: baseline;
-  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
-  font-size: clamp(1.7rem, 4.2vw, 2.65rem);
-  font-weight: 400;
-  font-style: italic;
-  line-height: 1.1;
-  letter-spacing: 0.04em;
-  color: #f4ead7;
-  white-space: nowrap;
+.bl-stamp-initials {
+  fill: var(--bl-stamp-ink, #9b2f2f);
+  stroke: var(--bl-stamp-ink-deep, #8b2626);
+  stroke-width: 0.35px;
+  font-family: var(--serif-title, "Cormorant Garamond", "EB Garamond", Georgia, serif);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
-.bl-session-loading-cursor {
-  display: inline-block;
-  width: 1.5px;
-  height: 0.92em;
-  margin-left: 3px;
-  background-color: #d1b679;
-  transform: translateY(0.06em);
-  animation: blCaretBlink 0.9s ease-in-out infinite;
+@keyframes blStampImpact {
+  0% {
+    opacity: 0;
+    transform: scale(1.4) rotate(-10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
 }
 
-.bl-session-loading-cursor.is-complete {
-  opacity: 0.45;
-  animation: blCaretSoftFade 1.4s ease-in-out infinite;
+@keyframes blStampErase {
+  0% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.985) rotate(-10deg);
+    filter: blur(0.6px);
+  }
 }
 
-@keyframes blBrandFadeIn {
+/* ==========================================================================
+   Handwritten "Between Letters" Signature
+   ========================================================================== */
+
+.bl-signature-wordmark {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 610px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bl-signature-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 28vh;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px rgba(239, 227, 202, 0.14));
+}
+
+.bl-signature-path {
+  fill: none;
+  stroke: #efe3ca;
+  stroke-dasharray: 1.02;
+  stroke-dashoffset: 1.02;
+  opacity: 0;
+}
+
+/* Keep the same class across drawing, holding, and waiting so the path never restarts */
+.bl-signature-svg--drawn .bl-signature-path {
+  animation-name: blSignatureDraw;
+  animation-duration: var(--draw-duration, 400ms);
+  animation-delay: var(--draw-delay, 0ms);
+  animation-timing-function: cubic-bezier(0.37, 0, 0.22, 1);
+  animation-fill-mode: both;
+}
+
+.bl-signature-svg--erasing .bl-signature-path {
+  animation-name: blSignatureErase;
+  animation-duration: var(--erase-duration, 150ms);
+  animation-delay: var(--erase-delay, 0ms);
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+
+/* Restrained signature waiting presence (stamp stays steady with zero pulse) */
+.bl-loading-overlay.is-waiting .bl-signature-wordmark {
+  animation: blSignatureWaitingBreath 2.8s ease-in-out infinite;
+}
+
+@keyframes blSignatureDraw {
+  0% {
+    stroke-dashoffset: 1.02;
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes blSignatureErase {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  96% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 1.02;
+    opacity: 0;
+  }
+}
+
+@keyframes blSignatureWaitingBreath {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.91;
+  }
+}
+
+@keyframes blReducedFadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-@keyframes blCaretBlink {
-  0%, 49% {
-    opacity: 0.9;
-  }
-  50%, 100% {
-    opacity: 0.15;
-  }
+/* Reduced motion: skip drawing & stamp scale impact, show minimal reveal */
+.bl-loading-overlay[data-reduced-motion="true"] .bl-signature-stage {
+  animation: blReducedFadeIn 220ms ease-out both;
 }
 
-@keyframes blCaretSoftFade {
-  0%, 100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.12;
-  }
+.bl-loading-overlay[data-reduced-motion="true"].is-waiting .bl-signature-wordmark {
+  animation: none;
+  opacity: 1;
+}
+
+.bl-loading-overlay[data-reduced-motion="true"] .bl-stamp-slot--stamped {
+  animation: none;
+  opacity: 1;
+  transform: scale(1) rotate(-10deg);
+}
+
+.bl-loading-overlay[data-reduced-motion="true"] .bl-stamp-slot--erasing {
+  animation: none;
+  transform: scale(1) rotate(-10deg);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.bl-loading-overlay[data-reduced-motion="true"] .bl-signature-svg--drawn .bl-signature-path {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.bl-loading-overlay[data-reduced-motion="true"] .bl-signature-svg--erasing .bl-signature-path {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.bl-loading-overlay[data-reduced-motion="true"].is-curtain-lifting {
+  transform: translateY(0);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.bl-loading-overlay[data-reduced-motion="true"]::after {
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bl-session-loading-brand {
-    animation: none;
+  .bl-loading-overlay .bl-signature-stage {
+    animation: blReducedFadeIn 220ms ease-out both;
   }
-  .bl-session-loading-cursor {
+
+  .bl-loading-overlay.is-waiting .bl-signature-wordmark {
     animation: none;
-    opacity: 0.5;
+    opacity: 1;
   }
+
+  .bl-loading-overlay .bl-stamp-slot--stamped {
+    animation: none;
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
+
+  .bl-loading-overlay .bl-stamp-slot--erasing {
+    animation: none;
+    transform: scale(1) rotate(-10deg);
+    opacity: 0;
+    transition: opacity 250ms ease-out;
+  }
+
+  .bl-loading-overlay .bl-signature-svg--drawn .bl-signature-path {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .bl-loading-overlay .bl-signature-svg--erasing .bl-signature-path {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 0;
+    transition: opacity 250ms ease-out;
+  }
+
+  .bl-loading-overlay.is-curtain-lifting {
+    transform: translateY(0);
+    opacity: 0;
+    transition: opacity 250ms ease-out;
+  }
+
+  .bl-loading-overlay::after {
+    box-shadow: none;
+  }
+}
+
+/* Stable underlay wrapper and redirect backdrop */
+.bl-app-shell-underlay {
+  min-height: 100%;
+}
+
+.bl-entry-redirect-placeholder {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg-canvas, #1e1813);
+}
+
+.bl-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Kept for BetweenLettersSealIcon callers in JournalEditor and GuestModeWelcomeScreen */
+.bl-seal-monogram-text {
+  fill: #f4ead7;
 }

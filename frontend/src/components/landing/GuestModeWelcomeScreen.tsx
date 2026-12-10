@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { BetweenLettersSealIcon } from "@/components/auth/AuthSessionLoadingScreen";
 import "./guest-welcome.css";
 
@@ -8,26 +8,44 @@ export interface GuestModeWelcomeScreenProps {
   onContinueAsGuest: () => void;
   onLogin: () => void;
   onSignUp: () => void;
+  isRevealingUnderCurtain?: boolean;
+  onMounted?: () => void;
 }
 
 export function GuestModeWelcomeScreen({
   onContinueAsGuest,
   onLogin,
   onSignUp,
+  isRevealingUnderCurtain = false,
+  onMounted,
 }: GuestModeWelcomeScreenProps) {
   const [navigating, setNavigating] = useState(false);
+  const primaryButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    onMounted?.();
+  }, [onMounted]);
+
+  useEffect(() => {
+    if (!isRevealingUnderCurtain) {
+      primaryButtonRef.current?.focus();
+    }
+  }, [isRevealingUnderCurtain]);
 
   const handleAction = (cb: () => void) => {
-    if (navigating) return;
+    if (navigating || isRevealingUnderCurtain) return;
     setNavigating(true);
     cb();
   };
 
   return (
     <div
-      className="bl-guest-welcome-backdrop"
+      className={`bl-guest-welcome-backdrop${
+        isRevealingUnderCurtain ? " is-under-curtain" : " is-curtain-revealed"
+      }`}
       role="dialog"
       aria-modal="true"
+      aria-hidden={isRevealingUnderCurtain || undefined}
       aria-labelledby="bl-guest-welcome-title"
     >
       <div className="bl-guest-welcome-card">
@@ -70,10 +88,10 @@ export function GuestModeWelcomeScreen({
 
         <div className="bl-guest-welcome-actions">
           <button
+            ref={primaryButtonRef}
             type="button"
             className="bl-guest-welcome-primary"
-            autoFocus
-            disabled={navigating}
+            disabled={navigating || isRevealingUnderCurtain}
             onClick={() => handleAction(onContinueAsGuest)}
           >
             Continue as Guest
@@ -83,7 +101,7 @@ export function GuestModeWelcomeScreen({
             <button
               type="button"
               className="bl-guest-welcome-secondary"
-              disabled={navigating}
+              disabled={navigating || isRevealingUnderCurtain}
               onClick={() => handleAction(onLogin)}
             >
               Log In
@@ -91,7 +109,7 @@ export function GuestModeWelcomeScreen({
             <button
               type="button"
               className="bl-guest-welcome-secondary"
-              disabled={navigating}
+              disabled={navigating || isRevealingUnderCurtain}
               onClick={() => handleAction(onSignUp)}
             >
               Sign Up

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
-import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
 import AvatarPickerModal, { type DefaultAvatarItem } from "@/components/my-desk/AvatarPickerModal";
 import DailyPromptCard from "@/components/my-desk/DailyPromptCard";
 import QuickNotesPad from "@/components/my-desk/QuickNotesPad";
@@ -70,7 +69,7 @@ function formatPolaroidCaption(rawName: string): string {
 
 export default function MyDeskPage() {
   const router = useRouter();
-  const { user, loading, restoringSession, refreshUser } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
 
   // DOM Refs for GSAP physical hover & entrance animations
   const stageRef = useRef<HTMLDivElement>(null);
@@ -712,10 +711,6 @@ export default function MyDeskPage() {
   }, [activePhotoUrl]);
   const fullUserName = user?.nome || nameValue || "NAME";
   const polaroidCaptionText = formatPolaroidCaption(fullUserName);
-
-  if (restoringSession) {
-    return <AuthSessionLoadingScreen />;
-  }
 
   if (loading || !user) {
     return (

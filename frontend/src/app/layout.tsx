@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import SiteShell from "@/components/SiteShell";
 import { AuthProvider } from "@/hooks/useAuth";
+import { AppLoadingProvider } from "@/components/auth/AppLoadingProvider";
 import { GuestDemoProvider } from "@/hooks/useGuestDemo";
 import { ArchiveProvider } from "@/components/archive-store";
 import { ThemeProvider } from "@/hooks/useTheme";
@@ -26,13 +27,15 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body>
         <ThemeProvider>
           <AuthProvider>
-            <GuestDemoProvider>
-              <ArchiveProvider>
-                <SaveDestinationProvider>
-                  <SiteShell>{children}</SiteShell>
-                </SaveDestinationProvider>
-              </ArchiveProvider>
-            </GuestDemoProvider>
+            <AppLoadingProvider>
+              <GuestDemoProvider>
+                <ArchiveProvider>
+                  <SaveDestinationProvider>
+                    <SiteShell>{children}</SiteShell>
+                  </SaveDestinationProvider>
+                </ArchiveProvider>
+              </GuestDemoProvider>
+            </AppLoadingProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

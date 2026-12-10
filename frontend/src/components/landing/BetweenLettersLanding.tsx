@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { useAuth } from "@/hooks/useAuth";
 import { useGuestDemo } from "@/hooks/useGuestDemo";
-import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
+import { useAppLoading } from "@/components/auth/AppLoadingProvider";
 import LandingBackground from "./LandingBackground";
 import LandingTitle from "./LandingTitle";
 import NotebookDisplay from "./NotebookDisplay";
@@ -42,9 +42,9 @@ export function BetweenLettersLanding({
   const router = useRouter();
   const { user, loading, restoringSession } = useAuth();
   const { resetGuestDemo } = useGuestDemo();
+  const { beginGuestEntry, markGuestTargetMounted, cancelGuestEntry } = useAppLoading();
   const [activeTheme, setActiveTheme] = useState<"sunset" | "meadow">(initialBackground);
   const [guestEntryPhase, setGuestEntryPhase] = useState<"idle" | "loading" | "welcome">("idle");
-  const guestTimerRef = useRef<number | null>(null);
   const isEnteringRef = useRef(false);
   const heroRef = useRef<HTMLElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
@@ -138,20 +138,17 @@ export function BetweenLettersLanding({
     return () => ctx.revert();
   }, []);
 
-  // Clean up any pending guest loading timer on unmount
+  // Clean up any in-flight guest entry on unmount
   useEffect(() => {
     return () => {
-      if (guestTimerRef.current !== null) {
-        window.clearTimeout(guestTimerRef.current);
-        guestTimerRef.current = null;
-      }
+      cancelGuestEntry();
       isEnteringRef.current = false;
     };
-  }, []);
+  }, [cancelGuestEntry]);
 
-  // Lock background page scroll while guest loading or welcome overlay is open
+  // Lock background page scroll once the Guest Welcome screen is revealed
   useEffect(() => {
-    if (guestEntryPhase === "idle" || typeof document === "undefined") return;
+    if (guestEntryPhase !== "welcome" || typeof document === "undefined") return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -159,38 +156,31 @@ export function BetweenLettersLanding({
     };
   }, [guestEntryPhase]);
 
-  const clearGuestEntryTimer = () => {
-    if (guestTimerRef.current !== null) {
-      window.clearTimeout(guestTimerRef.current);
-      guestTimerRef.current = null;
-    }
-    isEnteringRef.current = false;
-  };
-
   const handleTryItNowClick = () => {
     if (isEnteringRef.current || guestEntryPhase !== "idle") return;
     isEnteringRef.current = true;
     setGuestEntryPhase("loading");
-    guestTimerRef.current = window.setTimeout(() => {
-      guestTimerRef.current = null;
-      isEnteringRef.current = false;
-      setGuestEntryPhase("welcome");
-    }, 2000);
+    beginGuestEntry({
+      onComplete: () => {
+        isEnteringRef.current = false;
+        setGuestEntryPhase("welcome");
+      },
+    });
   };
 
   const handleContinueAsGuest = () => {
-    clearGuestEntryTimer();
+    isEnteringRef.current = false;
     resetGuestDemo();
     router.push("/journal");
   };
 
   const handleGuestLogin = () => {
-    clearGuestEntryTimer();
+    isEnteringRef.current = false;
     router.push("/login");
   };
 
   const handleGuestSignUp = () => {
-    clearGuestEntryTimer();
+    isEnteringRef.current = false;
     router.push("/login?mode=register");
   };
 
@@ -244,16 +234,11 @@ export function BetweenLettersLanding({
     </main>
 
     {typeof document !== "undefined" &&
-      guestEntryPhase === "loading" &&
-      createPortal(
-        <AuthSessionLoadingScreen ariaLabel="Opening Between Letters" />,
-        document.body
-      )}
-
-    {typeof document !== "undefined" &&
-      guestEntryPhase === "welcome" &&
+      (guestEntryPhase === "loading" || guestEntryPhase === "welcome") &&
       createPortal(
         <GuestModeWelcomeScreen
+          isRevealingUnderCurtain={guestEntryPhase === "loading"}
+          onMounted={markGuestTargetMounted}
           onContinueAsGuest={handleContinueAsGuest}
           onLogin={handleGuestLogin}
           onSignUp={handleGuestSignUp}

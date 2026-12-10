@@ -3,7 +3,6 @@
 import React, { ReactNode, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import AuthSessionLoadingScreen from "@/components/auth/AuthSessionLoadingScreen";
 
 export default function LandingEntryGate({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -24,7 +23,13 @@ export default function LandingEntryGate({ children }: { children: ReactNode }) 
   }, [loading, user, router]);
 
   if (restoringSession || (!loading && user)) {
-    return <AuthSessionLoadingScreen />;
+    return (
+      <div
+        className="bl-entry-redirect-placeholder"
+        data-theme="dark"
+        aria-hidden="true"
+      />
+    );
   }
 
   return <>{children}</>;

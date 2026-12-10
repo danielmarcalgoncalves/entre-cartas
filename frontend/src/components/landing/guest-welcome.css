@@ -1,7 +1,7 @@
 .bl-guest-welcome-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 9990;
   display: grid;
   place-items: center;
   padding: 20px 16px;
@@ -15,6 +15,15 @@
     ),
     #140f0c;
   -webkit-font-smoothing: antialiased;
+}
+
+.bl-guest-welcome-backdrop.is-under-curtain {
+  pointer-events: none;
+}
+
+.bl-guest-welcome-backdrop.is-under-curtain .bl-guest-welcome-card,
+.bl-guest-welcome-backdrop.is-curtain-revealed .bl-guest-welcome-card {
+  animation: none;
 }
 
 .bl-guest-welcome-card {

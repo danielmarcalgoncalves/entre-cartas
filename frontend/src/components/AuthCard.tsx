@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { useAppLoading } from "@/components/auth/AppLoadingProvider";
 import { api } from "@/services/api";
 import "@/app/login/auth-paper.css";
 
@@ -48,6 +49,7 @@ export default function AuthCard({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, login, register, applyTokenSession, refreshUser, logout } = useAuth();
+  const { beginAuthEntry, failAuthEntry } = useAppLoading();
 
   const resolvedInitialMode: AuthMode =
     initialMode === "choice" ? "login" : (initialMode as AuthMode);
@@ -88,17 +90,25 @@ export default function AuthCard({
     if (oauthStatus === "success") {
       setLoading(true);
       setSuccess("Authenticated with Google. Opening your desk...");
+      beginAuthEntry("oauth");
       if (typeof window !== "undefined") {
         try {
           window.history.replaceState({}, document.title, window.location.pathname);
         } catch {}
       }
       refreshUser()
-        .then(() => {
-          if (onSuccess) onSuccess();
-          else router.replace("/my-desk");
+        .then((resolvedUser) => {
+          if (resolvedUser) {
+            if (onSuccess) onSuccess();
+            else router.replace("/my-desk");
+          } else {
+            failAuthEntry("oauth-failed");
+            setError("Could not finalize your Google session. Please try signing in again.");
+            setLoading(false);
+          }
         })
         .catch(() => {
+          failAuthEntry("oauth-failed");
           setError("Could not finalize your Google session. Please try signing in again.");
           setLoading(false);
         });

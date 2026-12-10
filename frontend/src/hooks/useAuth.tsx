@@ -27,6 +27,25 @@ import {
   type MyCollectionSaveAnimationState,
   type UserUiPreferences,
 } from "@/lib/save-destination-animation";
+import {
+  APP_ENTRY_LOADING_FAIL_EVENT,
+  APP_ENTRY_LOADING_START_EVENT,
+  type LoadingEntryKind,
+} from "@/lib/loading-screen-controller";
+
+function emitAppEntryStart(kind: LoadingEntryKind) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(APP_ENTRY_LOADING_START_EVENT, { detail: { kind } })
+  );
+}
+
+function emitAppEntryFail(reason: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(APP_ENTRY_LOADING_FAIL_EVENT, { detail: { reason } })
+  );
+}
 
 export interface User {
   id: number;
@@ -53,7 +72,7 @@ interface AuthContextType {
   register: (nome: string, email: string, senha: string) => Promise<any>;
   applyTokenSession: (token: string, persist?: boolean) => Promise<void>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  refreshUser: () => Promise<User | null>;
   patchUserUiPreferences: (patch: Partial<MyCollectionSaveAnimationState>) => void;
 }
 
@@ -67,7 +86,7 @@ const AuthContext = createContext<AuthContextType>({
   register: async () => {},
   applyTokenSession: async () => {},
   logout: async () => {},
-  refreshUser: async () => {},
+  refreshUser: async () => null,
   patchUserUiPreferences: () => {},
 });
 
@@ -115,17 +134,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await hydrateUserDataFromBackend(authenticatedUser.id);
   };
 
-  const refreshUser = async () => {
+  const refreshUser = async (): Promise<User | null> => {
     try {
       const data = await api.auth.me();
       if (data && data.usuario) {
         await syncUserAccountScope(data.usuario);
         setHasSessionHint(true);
         setUser(data.usuario);
+        return data.usuario as User;
       } else {
         clearSession();
         setHasSessionHint(false);
         setUser(null);
+        return null;
       }
     } catch (err: any) {
       if (err?.status === 401) {
@@ -137,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setHasSessionHint(false);
         setUser(null);
       }
+      return null;
     } finally {
       setLoading(false);
     }
@@ -186,18 +208,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, senha: string, rememberMe = true) => {
     setLoading(true);
+    let entryStarted = false;
     try {
       // Ensure clean slate before hydrating newly signed-in account
       await clearAllPrivateBrowserData();
       clearSession();
       const res = await api.auth.login(email, senha, rememberMe);
+      emitAppEntryStart("login");
+      entryStarted = true;
       if (res.usuario) {
         await syncUserAccountScope(res.usuario);
         setUser(res.usuario);
       } else {
-        await refreshUser();
+        const resolved = await refreshUser();
+        if (!resolved) {
+          throw new Error("Could not restore your session after sign-in.");
+        }
       }
       return res;
+    } catch (err) {
+      if (entryStarted) {
+        emitAppEntryFail("login-hydration-failed");
+      }
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -206,20 +239,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (nome: string, email: string, senha: string) => {
     const res = await api.auth.register(nome, email, senha);
     if (!res.requireVerification && res.usuario) {
-      await clearAllPrivateBrowserData();
-      clearSession();
-      await syncUserAccountScope(res.usuario);
-      setUser(res.usuario);
+      setLoading(true);
+      emitAppEntryStart("register");
+      try {
+        await clearAllPrivateBrowserData();
+        clearSession();
+        await syncUserAccountScope(res.usuario);
+        setUser(res.usuario);
+      } catch (err) {
+        emitAppEntryFail("register-hydration-failed");
+        throw err;
+      } finally {
+        setLoading(false);
+      }
     }
     return res;
   };
 
   const applyTokenSession = async (_token: string, _persist = true) => {
     setLoading(true);
+    emitAppEntryStart("login");
     try {
       await clearAllPrivateBrowserData();
       clearSession();
-      await refreshUser();
+      const resolved = await refreshUser();
+      if (!resolved) {
+        emitAppEntryFail("token-session-failed");
+      }
+    } catch (err) {
+      emitAppEntryFail("token-session-failed");
+      throw err;
     } finally {
       setLoading(false);
     }
