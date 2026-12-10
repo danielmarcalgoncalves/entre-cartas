@@ -12,6 +12,20 @@ const { pool } = require('../config/database');
 const { uploadFile, getFileStream, deleteFile } = require('../services/minioClient');
 const { listDefaultAvatars, getDefaultAvatarById } = require('../services/avatarCatalog');
 const { sendLog } = require('../services/logClient');
+const {
+  parseUiPreferences,
+  validateSaveAnimationPatch,
+  mergeUiPreferences,
+} = require('../utils/uiPreferences');
+
+function formatProfileUsuario(row) {
+  if (!row) return null;
+  const { ui_preferences_json, ...rest } = row;
+  return {
+    ...rest,
+    ui_preferences: parseUiPreferences(ui_preferences_json),
+  };
+}
 
 /**
  * GET /api/profile
@@ -20,13 +34,13 @@ const { sendLog } = require('../services/logClient');
 async function getProfile(req, res) {
   try {
     const [rows] = await pool.query(
-      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido, criado_em FROM usuarios WHERE id = ?',
+      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido, ui_preferences_json, criado_em FROM usuarios WHERE id = ?',
       [req.usuarioId]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'User profile not found.' });
     }
-    return res.json({ usuario: rows[0] });
+    return res.json({ usuario: formatProfileUsuario(rows[0]) });
   } catch (err) {
     console.error('[profileController] getProfile error:', err.message);
     return res.status(500).json({ error: 'Failed to retrieve profile data.' });
@@ -69,9 +83,15 @@ async function updateProfile(req, res) {
       });
     }
 
-    const { nome, bio, onboarding_concluido } = req.body;
+    const { nome, bio, onboarding_concluido, myCollectionSaveAnimation, ui_preferences } = req.body;
+    const rawSaveAnimPatch =
+      myCollectionSaveAnimation !== undefined
+        ? myCollectionSaveAnimation
+        : ui_preferences && typeof ui_preferences === 'object'
+        ? ui_preferences.myCollectionSaveAnimation
+        : undefined;
 
-    if (!nome && bio === undefined && onboarding_concluido === undefined) {
+    if (!nome && bio === undefined && onboarding_concluido === undefined && rawSaveAnimPatch === undefined) {
       return res.status(400).json({ error: 'No fields provided for profile update.' });
     }
 
@@ -96,16 +116,36 @@ async function updateProfile(req, res) {
       values.push(Boolean(onboarding_concluido) ? 1 : 0);
     }
 
+    if (rawSaveAnimPatch !== undefined) {
+      const validation = validateSaveAnimationPatch(rawSaveAnimPatch);
+      if (!validation.valid) {
+        return res.status(400).json({ error: validation.error });
+      }
+      const [currentPrefRows] = await pool.query(
+        'SELECT ui_preferences_json FROM usuarios WHERE id = ?',
+        [req.usuarioId]
+      );
+      if (currentPrefRows.length === 0) {
+        return res.status(404).json({ error: 'User profile not found.' });
+      }
+      const merged = mergeUiPreferences(
+        currentPrefRows[0]?.ui_preferences_json,
+        validation.sanitized
+      );
+      fields.push('ui_preferences_json = ?');
+      values.push(JSON.stringify(merged));
+    }
+
     values.push(req.usuarioId);
     await pool.query('UPDATE usuarios SET ' + fields.join(', ') + ' WHERE id = ?', values);
 
     const [rows] = await pool.query(
-      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido FROM usuarios WHERE id = ?',
+      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido, ui_preferences_json FROM usuarios WHERE id = ?',
       [req.usuarioId]
     );
 
     sendLog('PERFIL_ATUALIZADO', req, { usuario_id: req.usuarioId });
-    return res.json({ message: 'Profile updated successfully.', usuario: rows[0] });
+    return res.json({ message: 'Profile updated successfully.', usuario: formatProfileUsuario(rows[0]) });
   } catch (err) {
     console.error('[profileController] updateProfile error:', err.message);
     return res.status(500).json({ error: 'Failed to update profile.' });
@@ -196,7 +236,7 @@ async function uploadAvatar(req, res) {
 
     // 4. Retrieve complete updated user profile for synchronized frontend state
     const [updatedRows] = await pool.query(
-      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido FROM usuarios WHERE id = ?',
+      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido, ui_preferences_json FROM usuarios WHERE id = ?',
       [req.usuarioId]
     );
 
@@ -205,7 +245,7 @@ async function uploadAvatar(req, res) {
     return res.json({
       message: 'Profile photograph updated successfully.',
       foto_url: url,
-      usuario: updatedRows[0] || null
+      usuario: formatProfileUsuario(updatedRows[0]) || null
     });
   } catch (err) {
     console.error('[profileController] uploadAvatar error:', err.message);
@@ -303,7 +343,7 @@ async function selectDefaultAvatar(req, res) {
     await pool.query('UPDATE usuarios SET foto_url = ? WHERE id = ?', [avatar.url, req.usuarioId]);
 
     const [updatedRows] = await pool.query(
-      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido FROM usuarios WHERE id = ?',
+      'SELECT id, nome, email, papel, foto_url, bio, onboarding_concluido, ui_preferences_json FROM usuarios WHERE id = ?',
       [req.usuarioId]
     );
 
@@ -317,7 +357,7 @@ async function selectDefaultAvatar(req, res) {
       message: 'Profile avatar updated successfully.',
       foto_url: avatar.url,
       avatarId: avatar.id,
-      usuario: updatedRows[0] || null
+      usuario: formatProfileUsuario(updatedRows[0]) || null
     });
   } catch (err) {
     console.error('[profileController] selectDefaultAvatar error:', err.message);

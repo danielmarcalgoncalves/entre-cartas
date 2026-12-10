@@ -1,0 +1,1 @@
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ui_preferences_json TEXT DEFAULT NULL;

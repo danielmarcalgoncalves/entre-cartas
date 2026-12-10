@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { useSaveDestination } from "@/components/SaveDestinationProvider";
 import { api } from "@/services/api";
 import {
   mergeUserUploadedPhotos,
@@ -107,6 +108,8 @@ export default function JournalCoverEditor({
 }: JournalCoverEditorProps) {
   const router = useRouter();
   const { user, loading: authLoading, isPro } = useAuth();
+  const { captureSaveOrigin, triggerPersistedSaveFeedback } =
+    useSaveDestination();
 
   const [allNotebooks, setAllNotebooks] = useState<Notebook[]>([]);
   const [notebook, setNotebook] = useState<Notebook | null>(null);
@@ -157,6 +160,8 @@ export default function JournalCoverEditor({
   // Bounded canvas scale state measured from workspace container
   const canvasAreaRef = useRef<HTMLElement | null>(null);
   const coverStageRef = useRef<HTMLDivElement>(null);
+  const journalCoverSaveRef = useRef<HTMLButtonElement | null>(null);
+  const coverSaveInFlightRef = useRef(false);
   const [canvasScale, setCanvasScale] = useState<number>(0.82);
 
   // Upload & Save state
@@ -215,7 +220,7 @@ export default function JournalCoverEditor({
       const availW = node.clientWidth || window.innerWidth;
       const availH = node.clientHeight || window.innerHeight - 110;
       const padX = window.innerWidth <= 768 ? 36 : 96;
-      const padY = window.innerWidth <= 768 ? 48 : 64;
+      const padY = window.innerWidth <= 768 ? 72 : 84;
       const maxW = Math.max(180, availW - padX);
       const maxH = Math.max(250, availH - padY);
       const nextScale = Math.min(
@@ -566,8 +571,9 @@ export default function JournalCoverEditor({
   );
 
   const handleSaveCover = useCallback(async (): Promise<boolean> => {
-    if (!user?.id || saving) return false;
+    if (!user?.id || saving || coverSaveInFlightRef.current) return false;
     setEditingTextId(null);
+    const capturedOrigin = captureSaveOrigin(journalCoverSaveRef.current);
 
     // Branch A: Completing Creation of a New Journal
     if (flowState === "edit-new") {
@@ -582,6 +588,7 @@ export default function JournalCoverEditor({
       const resolvedTitle =
         newJournalTitle.trim() || `Journal Volume ${allNotebooks.length + 1}`;
 
+      coverSaveInFlightRef.current = true;
       setSaving(true);
       setSaveFeedback(null);
 
@@ -724,9 +731,14 @@ export default function JournalCoverEditor({
         ) {
           router.push(resolveReturnDestination(createdNb.id));
         } else {
-          setSaveFeedback({
-            type: "success",
-            message: `Journal "${createdNb.nome}" created and cover saved.`,
+          triggerPersistedSaveFeedback({
+            context: "journalCoverEditMode",
+            contentType: "cover",
+            journalId: createdNb.id,
+            journalName: createdNb.nome,
+            sourceOrigin:
+              capturedOrigin ?? captureSaveOrigin(journalCoverSaveRef.current),
+            sourceButtonRef: journalCoverSaveRef,
           });
         }
         return true;
@@ -738,6 +750,7 @@ export default function JournalCoverEditor({
         });
         return false;
       } finally {
+        coverSaveInFlightRef.current = false;
         setSaving(false);
       }
     }
@@ -763,6 +776,7 @@ export default function JournalCoverEditor({
       return false;
     }
 
+    coverSaveInFlightRef.current = true;
     setSaving(true);
     setSaveFeedback(null);
 
@@ -792,9 +806,14 @@ export default function JournalCoverEditor({
       setDraft(savedDesign);
       setSavedSnapshot(serializeCoverDesignForComparison(savedDesign));
       playPaperSound();
-      setSaveFeedback({
-        type: "success",
-        message: "Cover saved. Your Desk, Collection, and 3D Journal now show this cover.",
+      triggerPersistedSaveFeedback({
+        context: "journalCoverEditMode",
+        contentType: "cover",
+        journalId: notebook.id,
+        journalName: notebook.nome,
+        sourceOrigin:
+          capturedOrigin ?? captureSaveOrigin(journalCoverSaveRef.current),
+        sourceButtonRef: journalCoverSaveRef,
       });
       return true;
     } catch (err: any) {
@@ -804,6 +823,7 @@ export default function JournalCoverEditor({
       });
       return false;
     } finally {
+      coverSaveInFlightRef.current = false;
       setSaving(false);
     }
   }, [
@@ -819,6 +839,8 @@ export default function JournalCoverEditor({
     router,
     resolveReturnDestination,
     notebook,
+    captureSaveOrigin,
+    triggerPersistedSaveFeedback,
   ]);
 
   // Warn user on browser close/reload when unsaved changes exist
@@ -1482,25 +1504,27 @@ export default function JournalCoverEditor({
 
           <button
             type="button"
-            className="edit-topbar-icon-btn"
+            className="edit-topbar-icon-btn ce-clear-cover-btn"
             onClick={() => setConfirmResetOpen(true)}
             disabled={!isEditingCanvasActive || draft.elements.length === 0}
             title="Clear all elements back to a blank cover"
           >
-            Clear Cover
-          </button>
-
-          <button
-            type="button"
-            className="edit-topbar-save-btn"
-            onClick={() => void handleSaveCover()}
-            disabled={!isEditingCanvasActive || saving || uploadingPhoto}
-          >
-            {saving
-              ? "Saving..."
-              : flowState === "edit-new"
-              ? "Save Cover"
-              : "Save Cover"}
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+            </svg>
+            <span>Clear Cover</span>
           </button>
         </div>
       </div>
@@ -1620,6 +1644,38 @@ export default function JournalCoverEditor({
           )}
         </section>
       </div>
+
+      {isEditingCanvasActive && (
+        <div className="edit-studio-floating-save-anchor">
+          <button
+            ref={journalCoverSaveRef}
+            type="button"
+            className="edit-studio-save-btn"
+            onClick={() => void handleSaveCover()}
+            disabled={!isEditingCanvasActive || saving || uploadingPhoto}
+            title="Save your journal cover design (Ctrl+S)"
+            aria-label="Save Cover"
+          >
+            <svg
+              className="edit-studio-save-btn__icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+            </svg>
+            <span>{saving ? "Saving..." : "Save Cover"}</span>
+          </button>
+        </div>
+      )}
 
       {/* ====================================================================
           STATE 1: "CHOOSE A JOURNAL TO EDIT" SELECTION MODAL

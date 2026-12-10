@@ -5092,8 +5092,9 @@ body,
   text-transform: uppercase;
   font-weight: 500;
   transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
+    background-color 0.24s ease,
+    color 0.24s ease,
+    box-shadow 0.24s ease,
     transform 0.2s ease;
   white-space: nowrap;
 }
@@ -7920,5 +7921,218 @@ body,
   .site-header--edit-topbar .nav-submenu {
     left: auto;
     right: 0;
+  }
+}
+
+/* ==================================================================== */
+/* SAVE-TO-MY-COLLECTION DESTINATION PARTICLE, REACTION & TOASTS         */
+/* ==================================================================== */
+
+.bl-save-flight-particle {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform, opacity;
+  background: radial-gradient(circle at 35% 35%, #f7f1db 0%, #9fd4ad 52%, #3a754e 100%);
+  box-shadow:
+    0 0 0 2px rgba(236, 225, 201, 0.38),
+    0 4px 12px rgba(31, 66, 44, 0.45);
+}
+
+[data-theme="light"] .bl-save-flight-particle {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #63a476 55%, #234930 100%);
+  box-shadow:
+    0 0 0 2px rgba(35, 73, 48, 0.28),
+    0 4px 12px rgba(35, 73, 48, 0.32);
+}
+
+@keyframes blMyCollectionWiggle {
+  0% {
+    transform: scale(1) translateX(0);
+  }
+  26% {
+    transform: scale(1.14) translateX(-3px);
+  }
+  56% {
+    transform: scale(1.13) translateX(3px);
+  }
+  80% {
+    transform: scale(1.06) translateX(-1.5px);
+  }
+  100% {
+    transform: scale(1) translateX(0);
+  }
+}
+
+.site-header--vertical .nav-link.is-my-collection-save-wiggle {
+  transform-origin: center center;
+  animation: blMyCollectionWiggle 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Opposite-theme My Collection destination highlight (maintained for 2000ms) */
+.site-header--vertical .nav-link.is-my-collection-save-highlighted,
+.site-header--vertical .nav-link.is-my-collection-save-highlighted:hover,
+.site-header--vertical .nav-link.is-my-collection-save-highlighted.active {
+  background-color: #ece1c9;
+  color: #241c15;
+  box-shadow:
+    0 0 0 1px rgba(252, 248, 238, 0.72),
+    0 6px 20px rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="light"] .site-header--vertical .nav-link.is-my-collection-save-highlighted,
+[data-theme="light"] .site-header--vertical .nav-link.is-my-collection-save-highlighted:hover,
+[data-theme="light"] .site-header--vertical .nav-link.is-my-collection-save-highlighted.active {
+  background-color: #3c2818;
+  color: #f6eedc;
+  box-shadow:
+    0 0 0 1px rgba(207, 169, 111, 0.55),
+    0 6px 18px rgba(42, 28, 16, 0.26);
+}
+
+.site-header--vertical .nav-link.is-my-collection-save-highlighted .nav-link-symbol,
+.site-header--vertical .nav-link.is-my-collection-save-highlighted .nav-link-label {
+  color: inherit;
+}
+
+/* Confirmation & Error Toast Viewport (Never overlaps bottom-right Save button or editor sheets) */
+.bl-save-toast-viewport {
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 9995;
+  max-width: min(430px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.site-wrap.site-wrap--journal-edit-mode ~ .bl-save-toast-viewport {
+  top: 58px;
+}
+
+.bl-save-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  font-family: var(--sans, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: blSaveToastIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes blSaveToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bl-save-toast.is-success {
+  background: rgba(24, 48, 33, 0.96);
+  border: 1px solid rgba(142, 198, 156, 0.44);
+  color: #edf6ee;
+}
+
+.bl-save-toast.is-error {
+  background: rgba(82, 22, 26, 0.96);
+  border: 1px solid rgba(224, 114, 118, 0.48);
+  color: #fce6e6;
+}
+
+[data-theme="light"] .bl-save-toast.is-success {
+  background: rgba(245, 250, 244, 0.98);
+  border-color: rgba(47, 94, 62, 0.42);
+  color: #1f3b28;
+  box-shadow: 0 12px 28px rgba(35, 58, 40, 0.16);
+}
+
+[data-theme="light"] .bl-save-toast.is-error {
+  background: rgba(253, 244, 244, 0.98);
+  border-color: rgba(143, 45, 52, 0.45);
+  color: #6b1d23;
+  box-shadow: 0 12px 28px rgba(82, 22, 26, 0.15);
+}
+
+.bl-save-toast__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: #9ad1a8;
+}
+
+.bl-save-toast.is-error .bl-save-toast__icon {
+  color: #f09e9e;
+}
+
+[data-theme="light"] .bl-save-toast.is-success .bl-save-toast__icon {
+  color: #2f5e3e;
+}
+
+[data-theme="light"] .bl-save-toast.is-error .bl-save-toast__icon {
+  color: #8f2d34;
+}
+
+.bl-save-toast__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.bl-save-toast__close {
+  background: transparent;
+  border: none;
+  padding: 2px;
+  margin: -1px -2px 0 2px;
+  border-radius: 6px;
+  color: inherit;
+  opacity: 0.68;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bl-save-toast__close:hover {
+  opacity: 1;
+}
+
+@media (max-width: 768px) {
+  .bl-save-toast-viewport {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(420px, calc(100vw - 24px));
+  }
+
+  .site-wrap.site-wrap--journal-edit-mode ~ .bl-save-toast-viewport {
+    top: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header--vertical .nav-link.is-my-collection-save-wiggle {
+    animation: none !important;
+  }
+
+  .bl-save-toast {
+    animation: none;
   }
 }

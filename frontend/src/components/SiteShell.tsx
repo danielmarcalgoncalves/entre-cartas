@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import AuthModal from "@/components/AuthModal";
+import { useSaveDestination } from "@/components/SaveDestinationProvider";
 import { guardJournalNavigation } from "@/lib/journal-navigation-guard";
 import { JOURNAL_EDIT_MODE_EVENT } from "@/lib/journal-storage";
 import { ADMIN_ROUTE_PATH, isAuthorizedAdminUser } from "@/lib/admin-config";
@@ -89,9 +90,14 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   const headerRef = useRef<HTMLElement | null>(null);
+  const myCollectionLinkRef = useRef<HTMLAnchorElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const isSidebarExpanded = isHovered || isFocusedInside || isPinnedOpen;
+  const isSidebarExpandedRef = useRef(isSidebarExpanded);
+  isSidebarExpandedRef.current = isSidebarExpanded;
+
+  const { myCollectionReaction, registerMyCollectionTarget } = useSaveDestination();
 
   // Authoritative single profile photo from the authenticated user context
   const profilePhotoUrl = user?.foto_url || null;
@@ -143,6 +149,17 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       setIsJournalEditMode(false);
     }
   }, [pathname]);
+
+  // Register real My Collection navigation target and sidebar expansion control
+  useEffect(() => {
+    if (!user) return;
+    return registerMyCollectionTarget({
+      getLinkElement: () => myCollectionLinkRef.current,
+      getHeaderElement: () => headerRef.current,
+      isSidebarExpanded: () => isSidebarExpandedRef.current,
+      openSidebar: () => setIsPinnedOpen(true),
+    });
+  }, [user, registerMyCollectionTarget]);
 
   const isPresentationPage =
     pathname === "/" ||
@@ -249,7 +266,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             </nav>
           </header>
-        ) : showAuthenticatedSidebar && !isStudioEditLayout && !isMyShelfPage ? (
+        ) : showAuthenticatedSidebar && !isStudioEditLayout && !isMyShelfPage && !isJournalPage ? (
           <div className="top-note">
             An intimate digital journal to write your day and cherish memories
             {isPro && (
@@ -398,13 +415,28 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                 item.href === "/"
                   ? pathname === "/"
                   : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const isMyCollection = item.href === "/my-shelf";
+              const reactionClass =
+                isMyCollection && myCollectionReaction.highlighted
+                  ? ` is-my-collection-save-highlighted${
+                      myCollectionReaction.wiggling && !myCollectionReaction.reduced
+                        ? " is-my-collection-save-wiggle"
+                        : ""
+                    }`
+                  : "";
               return (
                 <Link
                   key={item.href}
+                  ref={isMyCollection ? myCollectionLinkRef : undefined}
                   href={item.href}
-                  className={`nav-link${active ? " active" : ""}`}
+                  className={`nav-link${active ? " active" : ""}${reactionClass}`}
                   aria-current={active ? "page" : undefined}
                   title={item.label}
+                  data-save-reaction-token={
+                    isMyCollection && myCollectionReaction.highlighted
+                      ? myCollectionReaction.token
+                      : undefined
+                  }
                 >
                   <span className="nav-link-symbol" aria-hidden="true">
                     {item.icon}

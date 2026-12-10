@@ -119,8 +119,56 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px 24px 22px;
+  padding: 14px 24px 68px;
   overflow: auto;
+}
+
+/* Destructive Clear Cover Button — Restrained Dark Red / Muted Burgundy */
+.edit-topbar-icon-btn.ce-clear-cover-btn {
+  background: rgba(116, 33, 40, 0.86);
+  border-color: rgba(196, 94, 102, 0.46);
+  color: #f8e1e1;
+}
+
+.edit-topbar-icon-btn.ce-clear-cover-btn:hover:not(:disabled) {
+  background: rgba(140, 41, 49, 0.96);
+  border-color: rgba(219, 118, 126, 0.68);
+  color: #fff3f3;
+}
+
+.edit-topbar-icon-btn.ce-clear-cover-btn:active:not(:disabled) {
+  background: rgba(96, 26, 32, 0.96);
+  transform: translateY(0.5px);
+}
+
+.edit-topbar-icon-btn.ce-clear-cover-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.edit-topbar-icon-btn.ce-clear-cover-btn:focus-visible {
+  outline: 2px solid rgba(219, 118, 126, 0.85);
+  outline-offset: 2px;
+}
+
+[data-theme="light"] .edit-topbar-icon-btn.ce-clear-cover-btn {
+  background: #8f2d34;
+  border-color: #752229;
+  color: #fcf7f5;
+}
+
+[data-theme="light"] .edit-topbar-icon-btn.ce-clear-cover-btn:hover:not(:disabled) {
+  background: #a3353d;
+  border-color: #631b21;
+  color: #ffffff;
+}
+
+[data-theme="light"] .edit-topbar-icon-btn.ce-clear-cover-btn:active:not(:disabled) {
+  background: #78232a;
+}
+
+[data-theme="light"] .edit-topbar-icon-btn.ce-clear-cover-btn:focus-visible {
+  outline-color: #8f2d34;
 }
 
 .ce-canvas-book-wrap {
@@ -847,7 +895,7 @@
   }
 
   .ce-canvas-area {
-    padding: 12px 12px 20px;
+    padding: 12px 12px 68px;
   }
 
   .ce-new-color-grid {

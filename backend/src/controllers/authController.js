@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const { pool } = require('../config/database');
 const { sendLog, getAuditLogs } = require('../services/logClient');
 const { isAuthorizedAdminEmail } = require('../utils/entitlement');
+const { getDefaultUiPreferences, parseUiPreferences } = require('../utils/uiPreferences');
 
 const PRIMARY_AUTH_URL = process.env.AUTH_SERVICE_URL || 'http://auth-service:3000';
 const FALLBACK_LOCAL_AUTH_URL = 'http://127.0.0.1:3001';
@@ -162,6 +163,7 @@ async function register(req, res) {
           : response.data.usuario.papel || 'usuario';
         response.data.usuario.papel = effectiveRole;
         response.data.usuario.role = effectiveRole;
+        response.data.usuario.ui_preferences = getDefaultUiPreferences();
       }
     }
 
@@ -197,14 +199,24 @@ async function login(req, res) {
           : response.data.usuario.papel || 'usuario';
         response.data.usuario.papel = effectiveRole;
         response.data.usuario.role = effectiveRole;
-        if (!response.data.usuario.foto_url) {
-          try {
-            const [rows] = await pool.query('SELECT foto_url, bio FROM usuarios WHERE id = ?', [response.data.usuario.id]);
-            if (rows.length > 0) {
+        try {
+          const [rows] = await pool.query(
+            'SELECT foto_url, bio, ui_preferences_json FROM usuarios WHERE id = ?',
+            [response.data.usuario.id]
+          );
+          if (rows.length > 0) {
+            if (!response.data.usuario.foto_url) {
               response.data.usuario.foto_url = rows[0].foto_url || null;
+            }
+            if (!response.data.usuario.bio) {
               response.data.usuario.bio = rows[0].bio || null;
             }
-          } catch (e) {}
+            response.data.usuario.ui_preferences = parseUiPreferences(rows[0].ui_preferences_json);
+          } else {
+            response.data.usuario.ui_preferences = getDefaultUiPreferences();
+          }
+        } catch (e) {
+          response.data.usuario.ui_preferences = getDefaultUiPreferences();
         }
       }
       sendLog('LOGIN_SUCESSO', req, {
@@ -341,6 +353,7 @@ async function me(req, res) {
       response.data.usuario.role = effectiveRole;
       response.data.usuario.foto_url = response.data.usuario.foto_url || req.usuario?.foto_url || null;
       response.data.usuario.bio = response.data.usuario.bio || req.usuario?.bio || null;
+      response.data.usuario.ui_preferences = req.usuario?.ui_preferences || getDefaultUiPreferences();
       if (req.entitlement?.subscription) {
         response.data.usuario.subscriptionStatus = req.entitlement.subscription.status || null;
         response.data.usuario.isPastDue = Boolean(req.entitlement.isPastDue);
@@ -615,6 +628,7 @@ async function verifyCode(req, res) {
           : response.data.usuario.papel || 'usuario';
         response.data.usuario.papel = effectiveRole;
         response.data.usuario.role = effectiveRole;
+        response.data.usuario.ui_preferences = getDefaultUiPreferences();
       }
     }
     const { token: _t, refreshToken: _rt, ...safeResponse } = response.data || {};

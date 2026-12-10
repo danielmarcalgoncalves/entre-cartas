@@ -22,6 +22,11 @@ import {
   hydrateUserDataFromBackend,
 } from "@/lib/journal-storage";
 import { isAuthorizedAdminUser } from "@/lib/admin-config";
+import {
+  normalizeSaveAnimationState,
+  type MyCollectionSaveAnimationState,
+  type UserUiPreferences,
+} from "@/lib/save-destination-animation";
 
 export interface User {
   id: number;
@@ -33,6 +38,7 @@ export interface User {
   foto_url?: string | null;
   bio?: string | null;
   onboarding_concluido?: boolean | number;
+  ui_preferences?: UserUiPreferences;
   subscriptionStatus?: string | null;
   isPastDue?: boolean;
 }
@@ -48,6 +54,7 @@ interface AuthContextType {
   applyTokenSession: (token: string, persist?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  patchUserUiPreferences: (patch: Partial<MyCollectionSaveAnimationState>) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -61,6 +68,7 @@ const AuthContext = createContext<AuthContextType>({
   applyTokenSession: async () => {},
   logout: async () => {},
   refreshUser: async () => {},
+  patchUserUiPreferences: () => {},
 });
 
 const LAST_USER_MARKER_KEY = "entre-cartas:last-uid";
@@ -245,6 +253,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isPro = user?.papel === "premium" || user?.papel === "admin";
   const isAdmin = isAuthorizedAdminUser(user);
 
+  const patchUserUiPreferences = (patch: Partial<MyCollectionSaveAnimationState>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const current = normalizeSaveAnimationState(
+        prev.ui_preferences?.myCollectionSaveAnimation
+      );
+      return {
+        ...prev,
+        ui_preferences: {
+          myCollectionSaveAnimation: {
+            ...current,
+            ...patch,
+          },
+        },
+      };
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -258,6 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         applyTokenSession,
         logout,
         refreshUser,
+        patchUserUiPreferences,
       }}
     >
       {children}

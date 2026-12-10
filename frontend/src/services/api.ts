@@ -248,7 +248,16 @@ export const api = {
 
   profile: {
     get: () => apiRequest('/profile'),
-    update: (dados: { nome?: string; bio?: string | null; onboarding_concluido?: boolean }) =>
+    update: (dados: {
+      nome?: string;
+      bio?: string | null;
+      onboarding_concluido?: boolean;
+      myCollectionSaveAnimation?: Partial<{
+        journalPageEditMode: boolean;
+        journalWritingMode: boolean;
+        journalCoverEditMode: boolean;
+      }>;
+    }) =>
       apiRequest('/profile', {
         method: 'PUT',
         body: JSON.stringify(dados),

@@ -5,6 +5,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { GuestDemoProvider } from "@/hooks/useGuestDemo";
 import { ArchiveProvider } from "@/components/archive-store";
 import { ThemeProvider } from "@/hooks/useTheme";
+import { SaveDestinationProvider } from "@/components/SaveDestinationProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <AuthProvider>
             <GuestDemoProvider>
               <ArchiveProvider>
-                <SiteShell>{children}</SiteShell>
+                <SaveDestinationProvider>
+                  <SiteShell>{children}</SiteShell>
+                </SaveDestinationProvider>
               </ArchiveProvider>
             </GuestDemoProvider>
           </AuthProvider>

@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { sendLog } = require('../services/logClient');
+const { parseUiPreferences } = require('../utils/uiPreferences');
 const {
   AUTHORIZED_ADMIN_EMAIL,
   isAuthorizedAdminEmail,
@@ -70,7 +71,7 @@ async function authMiddleware(req, res, next) {
 
     // Consulta no MariaDB para validar em tempo real (Defesa Anti-IDOR e Anti-Privilege Escalation)
     const [rows] = await pool.query(
-      'SELECT id, nome, email, papel, token_version, email_verificado, foto_url, bio, onboarding_concluido FROM usuarios WHERE id = ?',
+      'SELECT id, nome, email, papel, token_version, email_verificado, foto_url, bio, onboarding_concluido, ui_preferences_json FROM usuarios WHERE id = ?',
       [decoded.id]
     );
 
@@ -125,7 +126,8 @@ async function authMiddleware(req, res, next) {
       email_verificado: !!usuarioDb.email_verificado,
       foto_url: usuarioDb.foto_url || null,
       bio: usuarioDb.bio || null,
-      onboarding_concluido: usuarioDb.onboarding_concluido === 1 || usuarioDb.onboarding_concluido === true
+      onboarding_concluido: usuarioDb.onboarding_concluido === 1 || usuarioDb.onboarding_concluido === true,
+      ui_preferences: parseUiPreferences(usuarioDb.ui_preferences_json)
     };
 
     next();

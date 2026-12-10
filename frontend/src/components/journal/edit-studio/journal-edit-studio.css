@@ -5,6 +5,7 @@
    ========================================================================== */
 
 .writing-desk-wrap.is-edit-studio {
+  position: relative;
   flex: 1 1 0;
   width: 100%;
   height: 100%;
@@ -1598,7 +1599,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 20px 24px 44px;
+  padding: 20px 24px 80px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1611,6 +1612,106 @@
   justify-content: center;
   gap: 12px;
   margin: auto 0;
+}
+
+/* Anchored Bottom-Right Primary Save Action (Page Edit Mode & Cover Edit Mode) */
+.edit-studio-floating-save-anchor {
+  position: absolute;
+  right: 24px;
+  bottom: 22px;
+  z-index: 42;
+  pointer-events: auto;
+}
+
+.edit-studio-save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(142, 198, 156, 0.42);
+  background: linear-gradient(145deg, #2d5a3d 0%, #1f422c 100%);
+  color: #f4f8f1;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.44),
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(215, 240, 220, 0.16);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.16s ease,
+    box-shadow 0.18s ease,
+    opacity 0.16s ease;
+}
+
+.edit-studio-save-btn:hover:not(:disabled) {
+  background: linear-gradient(145deg, #356847 0%, #254f35 100%);
+  border-color: rgba(164, 218, 176, 0.62);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.48),
+    0 4px 10px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(225, 246, 229, 0.2);
+}
+
+.edit-studio-save-btn:active:not(:disabled) {
+  background: linear-gradient(145deg, #244a32 0%, #1a3825 100%);
+  transform: translateY(0.5px);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.36),
+    inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.edit-studio-save-btn:disabled {
+  opacity: 0.62;
+  cursor: wait;
+  transform: none;
+}
+
+.edit-studio-save-btn:focus-visible {
+  outline: 2px solid #9ad1a8;
+  outline-offset: 3px;
+}
+
+.edit-studio-save-btn__icon {
+  flex-shrink: 0;
+  color: #cde8d2;
+}
+
+[data-theme="light"] .edit-studio-save-btn {
+  background: linear-gradient(145deg, #2f5e3e 0%, #234930 100%);
+  border-color: rgba(35, 73, 48, 0.48);
+  color: #fbfaf5;
+  box-shadow:
+    0 10px 24px rgba(35, 58, 40, 0.22),
+    0 2px 6px rgba(35, 58, 40, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="light"] .edit-studio-save-btn:hover:not(:disabled) {
+  background: linear-gradient(145deg, #376d49 0%, #295538 100%);
+  border-color: rgba(30, 66, 42, 0.68);
+  box-shadow:
+    0 14px 28px rgba(35, 58, 40, 0.26),
+    0 4px 10px rgba(35, 58, 40, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+[data-theme="light"] .edit-studio-save-btn:active:not(:disabled) {
+  background: linear-gradient(145deg, #275035 0%, #1c3b27 100%);
+}
+
+[data-theme="light"] .edit-studio-save-btn:focus-visible {
+  outline-color: #2f5e3e;
 }
 
 /* --------------------------------------------------------------------------
@@ -1646,7 +1747,13 @@
   }
 
   .desk-center-col.is-edit-studio-canvas {
-    padding: 16px 14px 32px;
+    padding: 16px 14px 78px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .edit-canvas-preview-bar {
+    bottom: 66px;
   }
 }
 
@@ -1745,7 +1852,19 @@
   }
 
   .desk-center-col.is-edit-studio-canvas {
-    padding: 12px 10px 28px;
+    padding: 12px 10px 76px;
+  }
+
+  .edit-studio-floating-save-anchor {
+    right: 14px;
+    bottom: 14px;
+    z-index: 30;
+  }
+
+  .edit-studio-save-btn {
+    height: 38px;
+    padding: 0 15px;
+    font-size: 11.5px;
   }
 
   .desk-center-col.is-edit-studio-canvas .sheet-stage-wrapper {
@@ -1763,7 +1882,7 @@
 
   .edit-canvas-preview-bar {
     position: sticky;
-    bottom: 12px;
+    bottom: 62px;
     max-width: calc(100% - 12px);
     border-radius: 12px;
     justify-content: space-between;
@@ -1786,6 +1905,7 @@
   .edit-content-drawer,
   .edit-rail-btn,
   .edit-rail-collapse-btn,
+  .edit-studio-save-btn,
   .scrapbook-att-node.is-pending-preview {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;

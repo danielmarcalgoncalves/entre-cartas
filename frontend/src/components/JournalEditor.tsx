@@ -10,6 +10,11 @@ import PullInspirationModal from "@/components/journal/PullInspirationModal";
 import { getPromptById, getRandomPrompt, type JournalPrompt } from "@/lib/prompts";
 import { useAuth } from "@/hooks/useAuth";
 import { useGuestDemo } from "@/hooks/useGuestDemo";
+import { useSaveDestination } from "@/components/SaveDestinationProvider";
+import {
+  type Point2D,
+  type SaveAnimationContext,
+} from "@/lib/save-destination-animation";
 import { api } from "@/services/api";
 import GuestSavePromptModal, { type GuestPromptVariant } from "@/components/GuestSavePromptModal";
 import {
@@ -289,6 +294,11 @@ export default function JournalEditor() {
   const { user, loading: authLoading, isPro } = useAuth();
   const isGuestMode = !authLoading && !user;
   const {
+    captureSaveOrigin,
+    triggerPersistedSaveFeedback,
+    showSaveErrorToast,
+  } = useSaveDestination();
+  const {
     guestNotebooks,
     setGuestNotebooks,
     guestActiveNotebookId,
@@ -415,6 +425,10 @@ export default function JournalEditor() {
   const rightColRef = useRef<HTMLElement>(null);
   const sheetCardRef = useRef<HTMLDivElement>(null);
   const journalSheetCanvasRef = useRef<HTMLDivElement>(null);
+  const journalPageSaveRef = useRef<HTMLButtonElement | null>(null);
+  const journalWritingSaveRef = useRef<HTMLButtonElement | null>(null);
+  const manualSaveInFlightRef = useRef(false);
+  const lastSaveErrorRef = useRef<string | null>(null);
 
   // Dedicated mobile-first Journal state (<= 768px) and unified Edit / Writing Mode
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -1433,6 +1447,7 @@ export default function JournalEditor() {
           const nextSnapshot = buildSnapshotFromWrittenPages(paginasParaPersistir);
 
           setAutosaveStatus("saving");
+          lastSaveErrorRef.current = null;
           setSaveErrorMessage(null);
 
           try {
@@ -1453,12 +1468,14 @@ export default function JournalEditor() {
             }
 
             setAutosaveStatus("saved");
+            lastSaveErrorRef.current = null;
             setSaveErrorMessage(null);
             return true;
           } catch (err: any) {
             const msg =
               err?.message || "Unable to save your latest journal changes to the server.";
             setAutosaveStatus("error");
+            lastSaveErrorRef.current = msg;
             setSaveErrorMessage(msg);
             return false;
           }
@@ -3322,7 +3339,13 @@ export default function JournalEditor() {
     atualizarRascunhoCaderno(undefined, undefined, novoStatus);
   };
 
-  const executeSavePage = async () => {
+  const executeSavePage = async (
+    context: SaveAnimationContext,
+    capturedOrigin: Point2D | null,
+    btnRef?: React.RefObject<HTMLButtonElement | null>
+  ) => {
+    if (manualSaveInFlightRef.current) return;
+
     const s = latestStateRef.current;
     const curPage = s.cadernoPaginas[s.currentPageIndex];
     const hasScrapbookMedia =
@@ -3350,60 +3373,92 @@ export default function JournalEditor() {
       return;
     }
 
+    manualSaveInFlightRef.current = true;
     setSalvando(true);
     playPaperSound();
 
-    const tituloFinal =
-      s.cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`;
-    const resolvedRuns = resolvePageRuns(
-      s.cadernoConteudo,
-      s.cadernoRichRuns,
-      s.fontFamilyId
-    );
-    const { conteudo: conteudoNormalizado, richRuns: runsNormalizados } =
-      normalizeRichRunsForStorage(resolvedRuns, s.fontFamilyId);
-    setCadernoTitulo(tituloFinal);
-
-    const paginasAtualizadas = [...s.cadernoPaginas];
-    if (paginasAtualizadas[s.currentPageIndex]) {
-      paginasAtualizadas[s.currentPageIndex] = {
-        ...paginasAtualizadas[s.currentPageIndex],
-        titulo: tituloFinal,
-        conteudo: conteudoNormalizado,
-        richRuns: runsNormalizados,
-        favoritado: s.cadernoFavoritado,
-        atualizadoEm: new Date().toISOString(),
-        tipoPapel: s.sheetBgId,
-        corTinta: s.inkColorId,
-        fonte: s.fontFamilyId,
-      };
-    }
-
-    latestStateRef.current.cadernoTitulo = tituloFinal;
-    latestStateRef.current.cadernoConteudo = conteudoNormalizado;
-    latestStateRef.current.cadernoRichRuns = runsNormalizados ?? [];
-    latestStateRef.current.cadernoPaginas = paginasAtualizadas;
-    setCadernoConteudo(conteudoNormalizado);
-    setCadernoRichRuns(runsNormalizados ?? []);
-    setCadernoPaginas(paginasAtualizadas);
-
-    const savedOk = await flushBackendSave(paginasAtualizadas);
-
-    setSalvando(false);
-    if (savedOk) {
-      setMensagemSucesso(
-        `Page saved in journal "${s.activeNotebook.nome}".`
+    try {
+      const tituloFinal =
+        s.cadernoTitulo.trim() || `Memory of ${dataFormatada || "Today"}`;
+      const resolvedRuns = resolvePageRuns(
+        s.cadernoConteudo,
+        s.cadernoRichRuns,
+        s.fontFamilyId
       );
-      setTimeout(() => setMensagemSucesso(""), 3000);
+      const { conteudo: conteudoNormalizado, richRuns: runsNormalizados } =
+        normalizeRichRunsForStorage(resolvedRuns, s.fontFamilyId);
+      setCadernoTitulo(tituloFinal);
+
+      const paginasAtualizadas = [...s.cadernoPaginas];
+      if (paginasAtualizadas[s.currentPageIndex]) {
+        paginasAtualizadas[s.currentPageIndex] = {
+          ...paginasAtualizadas[s.currentPageIndex],
+          titulo: tituloFinal,
+          conteudo: conteudoNormalizado,
+          richRuns: runsNormalizados,
+          favoritado: s.cadernoFavoritado,
+          atualizadoEm: new Date().toISOString(),
+          tipoPapel: s.sheetBgId,
+          corTinta: s.inkColorId,
+          fonte: s.fontFamilyId,
+        };
+      }
+
+      latestStateRef.current.cadernoTitulo = tituloFinal;
+      latestStateRef.current.cadernoConteudo = conteudoNormalizado;
+      latestStateRef.current.cadernoRichRuns = runsNormalizados ?? [];
+      latestStateRef.current.cadernoPaginas = paginasAtualizadas;
+      setCadernoConteudo(conteudoNormalizado);
+      setCadernoRichRuns(runsNormalizados ?? []);
+      setCadernoPaginas(paginasAtualizadas);
+
+      const savedOk = await flushBackendSave(paginasAtualizadas);
+
+      if (savedOk) {
+        triggerPersistedSaveFeedback({
+          context,
+          contentType: "page",
+          journalId: s.activeNotebook.id,
+          journalName: s.activeNotebook.nome,
+          sourceOrigin:
+            capturedOrigin ?? captureSaveOrigin(btnRef?.current ?? null),
+          sourceButtonRef: btnRef,
+        });
+      } else {
+        showSaveErrorToast(
+          lastSaveErrorRef.current ||
+            "Unable to save your journal page. Please try again."
+        );
+      }
+    } finally {
+      manualSaveInFlightRef.current = false;
+      setSalvando(false);
     }
   };
 
-  const salvarPagina = async () => {
+  const salvarPagina = async (
+    explicitContext?: SaveAnimationContext,
+    explicitBtnRef?: React.RefObject<HTMLButtonElement | null>
+  ) => {
     if (isGuestMode) {
       playPaperSound();
       openGuestPrompt("save");
       return;
     }
+
+    if (salvando || manualSaveInFlightRef.current) {
+      return;
+    }
+
+    const context: SaveAnimationContext =
+      explicitContext ??
+      (isEditStudioRef.current ? "journalPageEditMode" : "journalWritingMode");
+    const btnRef =
+      explicitBtnRef ??
+      (context === "journalPageEditMode"
+        ? journalPageSaveRef
+        : journalWritingSaveRef);
+    const capturedOrigin = captureSaveOrigin(btnRef.current);
 
     if (pendingPhotoPreviewRef.current) {
       guardPendingPhotoPreview(
@@ -3414,12 +3469,12 @@ export default function JournalEditor() {
           discardLabel: "Discard Preview & Save Page",
           stayLabel: "Keep Previewing",
         },
-        executeSavePage
+        () => executeSavePage(context, capturedOrigin, btnRef)
       );
       return;
     }
 
-    await executeSavePage();
+    await executeSavePage(context, capturedOrigin, btnRef);
   };
 
   const applyNotebookSelection = (nb: Notebook) => {
@@ -4160,16 +4215,6 @@ export default function JournalEditor() {
                   : "Unsaved"}
               </span>
             )}
-            <button
-              type="button"
-              className="edit-topbar-save-btn"
-              onClick={salvarPagina}
-              disabled={salvando}
-              title="Save current page in your active journal"
-            >
-              <SaveIcon className="save-btn-icon" />
-              <span>{salvando ? "Saving..." : "Save Journal Page"}</span>
-            </button>
           </div>
         </header>
       )}
@@ -4797,9 +4842,12 @@ export default function JournalEditor() {
                 </button>
 
                 <button
+                  ref={journalWritingSaveRef}
                   type="button"
                   className="sober-save-btn writing-wing-save-btn"
-                  onClick={salvarPagina}
+                  onClick={() =>
+                    void salvarPagina("journalWritingMode", journalWritingSaveRef)
+                  }
                   disabled={salvando}
                   title="Save current page in your active journal"
                 >
@@ -4839,6 +4887,25 @@ export default function JournalEditor() {
           </aside>
         )}
       </div>
+
+      {isEditStudio && (
+        <div className="edit-studio-floating-save-anchor">
+          <button
+            ref={journalPageSaveRef}
+            type="button"
+            className="edit-studio-save-btn"
+            onClick={() =>
+              void salvarPagina("journalPageEditMode", journalPageSaveRef)
+            }
+            disabled={salvando}
+            title="Save current page in your active journal"
+            aria-label="Save Page"
+          >
+            <SaveIcon className="edit-studio-save-btn__icon" />
+            <span>{salvando ? "Saving..." : "Save Page"}</span>
+          </button>
+        </div>
+      )}
 
       {/* Paper & Ink Customization Modal */}
       <PaperInkModal
@@ -5406,7 +5473,9 @@ export default function JournalEditor() {
           onOpenPhotos={() => {
             handleOpenPhotoUpload();
           }}
-          onSavePage={salvarPagina}
+          onSavePage={() => {
+            void salvarPagina();
+          }}
           saving={salvando}
           autosaveStatus={autosaveStatus}
           onNavigate={handleMobileNavigate}

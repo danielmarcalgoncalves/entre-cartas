@@ -44,6 +44,7 @@ async function initDb(retries = 15, delay = 2000) {
         ultimo_login TIMESTAMP NULL DEFAULT NULL,
         status_conta VARCHAR(30) DEFAULT 'ativo',
         onboarding_concluido BOOLEAN DEFAULT FALSE,
+        ui_preferences_json TEXT DEFAULT NULL,
         criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
@@ -96,6 +97,10 @@ async function initDb(retries = 15, delay = 2000) {
 
     try {
       await connection.query(`ALTER TABLE usuarios ADD COLUMN onboarding_concluido BOOLEAN DEFAULT FALSE;`);
+    } catch (e) {}
+
+    try {
+      await connection.query(`ALTER TABLE usuarios ADD COLUMN ui_preferences_json TEXT DEFAULT NULL;`);
     } catch (e) {}
 
     try {
