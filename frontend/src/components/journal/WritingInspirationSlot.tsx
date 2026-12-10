@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { getCategoryMeta } from "@/lib/prompts";
+import PromptCategoryEmblem from "@/components/inspiration/PromptCategoryEmblem";
+import {
+  getPromptCategoryCssVars,
+  getPromptCategoryVisual,
+} from "@/lib/prompt-category-visuals";
 import {
   CUSTOM_PROMPT_MAX_LENGTH,
   CUSTOM_PROMPT_WARN_THRESHOLD,
@@ -208,13 +212,13 @@ export function WritingInspirationSlot({
     }
 
     const isCustom = activePrompt.kind === "custom";
+    const categorySlug = isCustom ? null : activePrompt.prompt.slug;
+    const visual = getPromptCategoryVisual(categorySlug);
+    const categoryVars = getPromptCategoryCssVars(categorySlug);
     const categoryLabel = isCustom ? "Personal Prompt" : activePrompt.prompt.category;
     const badgeLabel = isCustom
       ? "Custom"
       : `#${String(activePrompt.prompt.id).padStart(2, "0")}`;
-    const accentColor = isCustom
-      ? "#ad5b30"
-      : getCategoryMeta(activePrompt.prompt.slug)?.accent ?? "#cfa96f";
     const promptBody = isCustom ? activePrompt.text : activePrompt.prompt.prompt;
 
     return (
@@ -222,17 +226,26 @@ export function WritingInspirationSlot({
         className={`writing-inspiration-card is-focus-surface ${
           compact ? "is-compact" : ""
         }`.trim()}
+        style={categoryVars as React.CSSProperties}
+        data-prompt-category={visual.slug}
         aria-label={`Active inspiration prompt: ${categoryLabel}`}
       >
         <div className="writing-inspiration-card-head">
-          <span className="writing-inspiration-kicker">{categoryLabel}</span>
+          <span className="writing-inspiration-kicker-wrap">
+            <PromptCategoryEmblem
+              slug={categorySlug}
+              size={15}
+              className="writing-inspiration-emblem"
+            />
+            <span className="writing-inspiration-kicker">{categoryLabel}</span>
+          </span>
           <span className="writing-inspiration-number">{badgeLabel}</span>
         </div>
 
         <div className="writing-inspiration-rule" aria-hidden="true">
           <span
             className="writing-inspiration-dot"
-            style={{ backgroundColor: accentColor }}
+            style={{ backgroundColor: visual.accentColor }}
           />
         </div>
 
@@ -243,6 +256,10 @@ export function WritingInspirationSlot({
 
   // State: Collapsed / Hidden via upper-right arrow (preserves active & editor state)
   if (isHidden) {
+    const hiddenSlug =
+      activePrompt?.kind === "random" ? activePrompt.prompt.slug : null;
+    const hiddenVisual = activePrompt ? getPromptCategoryVisual(hiddenSlug) : null;
+
     return (
       <div
         key="hidden"
@@ -262,6 +279,11 @@ export function WritingInspirationSlot({
             className={`writing-inspiration-restore-dot ${
               activePrompt ? "has-active" : ""
             }`.trim()}
+            style={
+              hiddenVisual
+                ? { backgroundColor: hiddenVisual.accentColor }
+                : undefined
+            }
             aria-hidden="true"
           />
           <span>{activePrompt ? "Show Prompt" : "Inspiration"}</span>
@@ -384,13 +406,13 @@ export function WritingInspirationSlot({
   // State: Active Prompt (Unified layout for both random from prompts.json and custom)
   if (hasActivePrompt && activePrompt) {
     const isCustom = activePrompt.kind === "custom";
+    const categorySlug = isCustom ? null : activePrompt.prompt.slug;
+    const visual = getPromptCategoryVisual(categorySlug);
+    const categoryVars = getPromptCategoryCssVars(categorySlug);
     const categoryLabel = isCustom ? "Personal Prompt" : activePrompt.prompt.category;
     const badgeLabel = isCustom
       ? "Custom"
       : `#${String(activePrompt.prompt.id).padStart(2, "0")}`;
-    const accentColor = isCustom
-      ? "#ad5b30"
-      : getCategoryMeta(activePrompt.prompt.slug)?.accent ?? "#cfa96f";
     const promptBody = isCustom ? activePrompt.text : activePrompt.prompt.prompt;
 
     return (
@@ -400,12 +422,21 @@ export function WritingInspirationSlot({
       >
         <section
           className={`writing-inspiration-card ${compact ? "is-compact" : ""}`.trim()}
+          style={categoryVars as React.CSSProperties}
           aria-label={`Active inspiration prompt: ${categoryLabel}`}
+          data-prompt-category={visual.slug}
           data-prompt-kind={activePrompt.kind}
           data-prompt-id={isCustom ? undefined : activePrompt.prompt.id}
         >
           <div className="writing-inspiration-card-head">
-            <span className="writing-inspiration-kicker">{categoryLabel}</span>
+            <span className="writing-inspiration-kicker-wrap">
+              <PromptCategoryEmblem
+                slug={categorySlug}
+                size={15}
+                className="writing-inspiration-emblem"
+              />
+              <span className="writing-inspiration-kicker">{categoryLabel}</span>
+            </span>
             <div className="writing-inspiration-head-right">
               <span className="writing-inspiration-number">{badgeLabel}</span>
               <button
@@ -424,7 +455,7 @@ export function WritingInspirationSlot({
           <div className="writing-inspiration-rule" aria-hidden="true">
             <span
               className="writing-inspiration-dot"
-              style={{ backgroundColor: accentColor }}
+              style={{ backgroundColor: visual.accentColor }}
             />
           </div>
 

@@ -1,40 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#352417"/>
-      <stop offset="55%" stop-color="#24170e"/>
-      <stop offset="100%" stop-color="#160e08"/>
+    <linearGradient id="bg-daily" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4b6150"/>
+      <stop offset="56%" stop-color="#2e3f33"/>
+      <stop offset="100%" stop-color="#1d2921"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
-      <stop offset="0%" stop-color="#cfa96f" stop-opacity="0.34"/>
-      <stop offset="65%" stop-color="#ad5b30" stop-opacity="0.1"/>
-      <stop offset="100%" stop-color="#160e08" stop-opacity="0"/>
+    <radialGradient id="glow-daily" cx="50%" cy="40%" r="48%">
+      <stop offset="0%" stop-color="#dce4d6" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7f9972" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#1d2921" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
-  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
-  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.52" stroke-width="1.8"/>
-  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#cfa96f" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="6 6"/>
-  <g stroke="#cfa96f" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round">
-    <path d="M54 96V54H96"/><path d="M586 96V54H544"/>
-    <path d="M54 724V766H96"/><path d="M586 724V766H544"/>
+  <rect width="640" height="820" rx="26" fill="url(#bg-daily)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow-daily)"/>
+  <!-- Subtle morning ledger texture lines -->
+  <g stroke="#dce4d6" stroke-opacity="0.08" stroke-width="1">
+    <path d="M72 170H568"/><path d="M72 226H568"/><path d="M72 282H568"/>
+    <path d="M72 544H568"/><path d="M72 600H568"/><path d="M72 656H568"/>
   </g>
-  <circle cx="320" cy="360" r="158" stroke="#cfa96f" stroke-opacity="0.25" stroke-width="1.4"/>
-  <circle cx="320" cy="360" r="128" stroke="#cfa96f" stroke-opacity="0.48" stroke-width="1.2" stroke-dasharray="3 5"/>
-  <!-- Rising Sun & Ledger Horizon -->
-  <path d="M168 410H472" stroke="#ece1c9" stroke-opacity="0.82" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M196 442H444" stroke="#cfa96f" stroke-opacity="0.42" stroke-width="1.4" stroke-linecap="round"/>
-  <path d="M224 472H416" stroke="#cfa96f" stroke-opacity="0.28" stroke-width="1.2" stroke-linecap="round"/>
-  <path d="M236 410C236 363.6 273.6 326 320 326C366.4 326 404 363.6 404 410" fill="#cfa96f" fill-opacity="0.16" stroke="#cfa96f" stroke-width="2.4"/>
-  <circle cx="320" cy="410" r="46" fill="#cfa96f" fill-opacity="0.24" stroke="#ece1c9" stroke-width="2"/>
-  <g stroke="#cfa96f" stroke-width="2" stroke-linecap="round">
-    <path d="M320 238V282"/>
-    <path d="M232 272L258 304"/>
-    <path d="M408 272L382 304"/>
-    <path d="M190 342L224 358"/>
-    <path d="M450 342L416 358"/>
+  <!-- Double archival cover border -->
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#dce4d6" stroke-opacity="0.54" stroke-width="1.8"/>
+  <rect x="40" y="40" width="560" height="740" rx="12" stroke="#dce4d6" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="5 6"/>
+  <!-- Corner botanical brackets -->
+  <g stroke="#f6f4ec" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round">
+    <path d="M56 100V56H100"/><path d="M584 100V56H540"/>
+    <path d="M56 720V764H100"/><path d="M584 720V764H540"/>
   </g>
-  <!-- Bottom Ornamental Rule -->
-  <path d="M200 610H292M348 610H440" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
-  <path d="M320 598L328 610L320 622L312 610Z" fill="#cfa96f" fill-opacity="0.8"/>
+  <!-- Morning light aura -->
+  <circle cx="320" cy="364" r="158" stroke="#dce4d6" stroke-opacity="0.26" stroke-width="1.3"/>
+  <circle cx="320" cy="364" r="126" stroke="#f6f4ec" stroke-opacity="0.34" stroke-width="1.1" stroke-dasharray="3 5"/>
+  <!-- Quiet dawn horizon & soft sun rays -->
+  <path d="M160 448H480" stroke="#f6f4ec" stroke-opacity="0.72" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M226 448C226 396 268 354 320 354C372 354 414 396 414 448" fill="#dce4d6" fill-opacity="0.14" stroke="#dce4d6" stroke-opacity="0.6" stroke-width="1.6"/>
+  <g stroke="#dce4d6" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round">
+    <path d="M320 198V224"/><path d="M230 232L246 254"/><path d="M410 232L394 254"/>
+    <path d="M178 302L204 314"/><path d="M462 302L436 314"/>
+  </g>
+  <!-- Eucalyptus sprig centerpiece -->
+  <path d="M320 448V244" stroke="#f6f4ec" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M320 404C274 398 242 368 248 338C280 338 312 368 320 404Z" fill="#7f9972" fill-opacity="0.48" stroke="#f6f4ec" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M320 374C366 368 398 338 392 308C360 308 328 338 320 374Z" fill="#dce4d6" fill-opacity="0.32" stroke="#f6f4ec" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M320 334C282 328 256 302 262 276C290 278 314 304 320 334Z" fill="#dce4d6" fill-opacity="0.28" stroke="#f6f4ec" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M320 300C354 294 378 272 374 248C348 250 326 274 320 300Z" fill="#7f9972" fill-opacity="0.48" stroke="#f6f4ec" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M320 244C307 224 312 206 320 198C328 206 333 224 320 244Z" fill="#f6f4ec" fill-opacity="0.28" stroke="#f6f4ec" stroke-width="1.6"/>
+  <!-- Minimalist handwritten marginalia marks -->
+  <g stroke="#dce4d6" stroke-opacity="0.62" stroke-width="1.4" stroke-linecap="round">
+    <path d="M214 584H294"/><path d="M346 584H426"/>
+    <circle cx="320" cy="584" r="5" fill="#7f9972" fill-opacity="0.7" stroke="#f6f4ec"/>
+    <path d="M262 620H378" stroke-opacity="0.35"/>
+  </g>
 </svg>

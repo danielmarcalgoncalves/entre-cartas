@@ -3,6 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import FlipCard from "@/components/inspiration/FlipCard";
+import PromptCategoryEmblem from "@/components/inspiration/PromptCategoryEmblem";
+import {
+  getPromptCategoryCssVars,
+  getPromptCategoryVisual,
+} from "@/lib/prompt-category-visuals";
 import { getCategoryMeta, type JournalPrompt } from "@/lib/prompts";
 import "./journal-inspiration.css";
 
@@ -65,6 +70,8 @@ export default function PullInspirationModal({
   }, [isOpen, onClose]);
 
   const categoryMeta = candidatePrompt ? getCategoryMeta(candidatePrompt.slug) : null;
+  const visual = getPromptCategoryVisual(candidatePrompt?.slug);
+  const categoryVars = getPromptCategoryCssVars(candidatePrompt?.slug);
   const isCurrentSaved = Boolean(candidatePrompt && savedPromptId === candidatePrompt.id);
   const willReplaceExisting = Boolean(
     candidatePrompt && savedPromptId !== null && savedPromptId !== candidatePrompt.id
@@ -78,11 +85,11 @@ export default function PullInspirationModal({
             className="journal-inspire-cat-pill"
             style={
               {
-                "--prompt-accent": categoryMeta?.accent || "#ad5b30",
+                "--prompt-accent": visual.accentColor,
               } as React.CSSProperties
             }
           >
-            <span className="journal-inspire-cat-dot" aria-hidden="true" />
+            <PromptCategoryEmblem slug={candidatePrompt.slug} size={13} />
             <span>{candidatePrompt.category}</span>
           </span>
           <span className="journal-inspire-card-num">
@@ -185,7 +192,12 @@ export default function PullInspirationModal({
             </p>
 
             <div className="journal-inspire-card-stage">
-              <div className="journal-inspire-flip-slot">
+              <div
+                className="journal-inspire-flip-slot"
+                style={categoryVars as React.CSSProperties}
+                data-prompt-category={visual.slug}
+                data-cover-tone={visual.isDarkCover ? "dark" : "light"}
+              >
                 <FlipCard
                   front={promptFace}
                   back={coverFace}
@@ -204,8 +216,8 @@ export default function PullInspirationModal({
                   width="100%"
                   height="100%"
                   radius={22}
-                  background="#24150c"
-                  color="#f4e9d6"
+                  background={visual.primaryColor}
+                  color={visual.coverTextColor}
                   shadow
                   shadowColor="#050200"
                   shadowOpacity={0.55}

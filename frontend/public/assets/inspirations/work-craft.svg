@@ -1,26 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2c261d"/>
-      <stop offset="55%" stop-color="#1d1913"/>
-      <stop offset="100%" stop-color="#120f0b"/>
+    <linearGradient id="bg-craft" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5c462e"/>
+      <stop offset="56%" stop-color="#3a2d1c"/>
+      <stop offset="100%" stop-color="#241b10"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="44%">
-      <stop offset="0%" stop-color="#cfa96f" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#120f0b" stop-opacity="0"/>
+    <radialGradient id="glow-craft" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#c7ae63" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#6e7340" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#241b10" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
-  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
-  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.8"/>
-  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#8c7a5b" stroke-opacity="0.38" stroke-width="1.2"/>
-  <!-- Drafting Grid & Fountain Pen Nib -->
-  <rect x="180" y="210" width="280" height="310" rx="8" stroke="#cfa96f" stroke-opacity="0.32" stroke-width="1.4"/>
-  <path d="M180 272H460M180 334H460M180 396H460M180 458H460" stroke="#cfa96f" stroke-opacity="0.16" stroke-width="1"/>
-  <path d="M320 210L376 348L348 456H292L264 348L320 210Z" fill="#cfa96f" fill-opacity="0.2" stroke="#ece1c9" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M320 210V336" stroke="#ece1c9" stroke-width="1.8"/>
-  <circle cx="320" cy="346" r="10" fill="#1d1913" stroke="#cfa96f" stroke-width="2"/>
-  <rect x="280" y="456" width="80" height="24" rx="4" fill="#cfa96f" fill-opacity="0.4" stroke="#cfa96f" stroke-width="1.6"/>
-  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
-  <rect x="315" y="607" width="10" height="10" stroke="#cfa96f" stroke-width="1.5"/>
+  <rect width="640" height="820" rx="26" fill="url(#bg-craft)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow-craft)"/>
+  <!-- Kraft & olive workshop framing -->
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#c7ae63" stroke-opacity="0.54" stroke-width="1.8"/>
+  <rect x="42" y="42" width="556" height="736" rx="12" stroke="#f6efe0" stroke-opacity="0.25" stroke-width="1"/>
+  <!-- Drafting ruler tick marks along left & top inside margin -->
+  <g stroke="#c7ae63" stroke-opacity="0.48" stroke-width="1.4" stroke-linecap="round">
+    <path d="M54 140H74"/><path d="M54 180H66"/><path d="M54 220H74"/><path d="M54 260H66"/>
+    <path d="M54 300H74"/><path d="M54 340H66"/><path d="M54 380H74"/><path d="M54 420H66"/>
+    <path d="M54 460H74"/><path d="M54 500H66"/><path d="M54 540H74"/>
+    <path d="M160 54V72"/><path d="M240 54V66"/><path d="M320 54V72"/><path d="M400 54V66"/><path d="M480 54V72"/>
+  </g>
+  <!-- Workshop paper label card -->
+  <rect x="148" y="216" width="344" height="296" rx="14" fill="#6e7340" fill-opacity="0.2" stroke="#c7ae63" stroke-opacity="0.62" stroke-width="1.6"/>
+  <rect x="164" y="232" width="312" height="264" rx="9" stroke="#f6efe0" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 5"/>
+  <!-- Technical drafting dividers & artisan nib -->
+  <circle cx="320" cy="364" r="108" stroke="#c7ae63" stroke-opacity="0.34" stroke-width="1.2"/>
+  <path d="M372 254L426 308L340 432L242 456L266 358L372 254Z" fill="#c7ae63" fill-opacity="0.18" stroke="#f6efe0" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M242 456L324 374" stroke="#f6efe0" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="334" cy="364" r="12" fill="#241b10" stroke="#c7ae63" stroke-width="2"/>
+  <path d="M214 270L248 270M214 286H236" stroke="#c7ae63" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- Bottom typewriter-style index dashes -->
+  <g stroke="#c7ae63" stroke-opacity="0.58" stroke-width="1.5" stroke-linecap="round">
+    <path d="M204 606H292"/><path d="M348 606H436"/>
+    <rect x="311" y="597" width="18" height="18" rx="3" fill="#6e7340" fill-opacity="0.45" stroke="#f6efe0"/>
+  </g>
 </svg>

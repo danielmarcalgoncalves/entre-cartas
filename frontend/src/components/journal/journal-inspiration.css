@@ -121,26 +121,30 @@
 }
 
 .journal-inspire-card-face--prompt {
-  background-color: #f6ede0;
+  background-color: var(--pc-surface-start, #f6ede0);
   background-image:
-    linear-gradient(180deg, rgba(255, 252, 245, 0.8) 0%, rgba(236, 222, 198, 0.68) 100%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pc-surface-start, #fffcf5) 90%, transparent) 0%,
+      color-mix(in srgb, var(--pc-surface-end, #ecdec6) 86%, transparent) 100%
+    ),
     url("/images/nova-ui/auth-paper-texture.jpg");
   background-size: cover;
-  color: #24160a;
-  border: 1px solid rgba(145, 114, 78, 0.72);
+  color: var(--pc-surface-text, #24160a);
+  border: 1px solid var(--pc-surface-border, rgba(145, 114, 78, 0.72));
 }
 
 .journal-inspire-card-border {
   width: 100%;
   height: 100%;
-  border: 1px solid rgba(132, 100, 66, 0.42);
+  border: 1px solid var(--pc-surface-border, rgba(132, 100, 66, 0.42));
   border-radius: 14px;
   padding: 16px 16px 14px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: inset 0 0 0 3px rgba(252, 247, 238, 0.52);
+  box-shadow: inset 0 0 0 3px rgba(255, 253, 248, 0.56);
 }
 
 .journal-inspire-card-top {
@@ -153,31 +157,37 @@
 .journal-inspire-cat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(140, 72, 36, 0.1);
-  border: 1px solid rgba(140, 72, 36, 0.28);
+  background: var(--pc-pill-bg, rgba(140, 72, 36, 0.1));
+  border: 1px solid var(--pc-pill-border, rgba(140, 72, 36, 0.28));
   font-family: var(--sans, sans-serif);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: #7b3b18;
+  color: var(--pc-pill-text, #7b3b18);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .journal-inspire-cat-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--prompt-accent, #ad5b30);
+  background: var(--pc-accent, var(--prompt-accent, #ad5b30));
+  flex-shrink: 0;
 }
 
 .journal-inspire-card-num {
   font-family: var(--sans, monospace);
   font-size: 10.5px;
   font-weight: 600;
-  color: #7b5f41;
+  color: var(--pc-surface-muted, #7b5f41);
+  flex-shrink: 0;
 }
 
 .journal-inspire-card-body {
@@ -195,7 +205,7 @@
   font-size: clamp(19px, 2vw, 22px);
   font-weight: 600;
   line-height: 1.38;
-  color: #211309;
+  color: var(--pc-surface-text, #211309);
   text-align: center;
 }
 
@@ -205,7 +215,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px dashed rgba(132, 100, 66, 0.35);
+  border-top: 1px dashed var(--pc-surface-border, rgba(132, 100, 66, 0.35));
   font-family: var(--sans, sans-serif);
   font-size: 9.5px;
   text-transform: uppercase;
@@ -213,26 +223,34 @@
 }
 
 .journal-inspire-card-status {
-  color: #6b4a2b;
+  color: var(--pc-surface-muted, #6b4a2b);
   font-weight: 600;
 }
 
 .journal-inspire-card-flip-cue {
-  color: #8c4824;
+  color: var(--pc-pill-text, #8c4824);
   font-weight: 700;
 }
 
 /* Reverse cover face inside Pull Inspiration FlipCard */
 .journal-inspire-card-face--cover {
-  background: linear-gradient(148deg, #352113 0%, #22130a 58%, #140b05 100%);
-  color: #f3e6d0;
-  border: 1px solid rgba(222, 184, 116, 0.42);
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--pc-tertiary, #cfa96f) 24%, transparent) 0%, transparent 66%),
+    linear-gradient(150deg, var(--pc-primary, #352113) 0%, var(--pc-secondary, #22130a) 62%, color-mix(in srgb, var(--pc-secondary, #140b05) 75%, #000) 100%);
+  color: var(--pc-cover-text, #f3e6d0);
+  border: 1px solid var(--pc-border, rgba(222, 184, 116, 0.42));
+}
+
+[data-cover-tone="light"] .journal-inspire-card-face--cover {
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--pc-tertiary, #fdf5db) 60%, transparent) 0%, transparent 66%),
+    linear-gradient(155deg, var(--pc-primary, #e7c873) 0%, var(--pc-secondary, #c99b44) 100%);
 }
 
 .journal-inspire-cover-border {
   width: 100%;
   height: 100%;
-  border: 1px solid rgba(222, 184, 116, 0.48);
+  border: 1px solid var(--pc-border, rgba(222, 184, 116, 0.48));
   border-radius: 14px;
   padding: 14px;
   box-sizing: border-box;
@@ -248,7 +266,7 @@
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: #d8b578;
+  color: var(--pc-cover-muted, #d8b578);
 }
 
 .journal-inspire-cover-artwork {
@@ -256,8 +274,8 @@
   height: 144px;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid rgba(222, 184, 116, 0.35);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--pc-border, rgba(222, 184, 116, 0.35));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
 }
 
 .journal-inspire-cover-img {
@@ -277,7 +295,7 @@
   font-family: var(--serif, Georgia, serif);
   font-size: 16px;
   font-weight: 600;
-  color: #f6e7cb;
+  color: var(--pc-cover-text, #f6e7cb);
 }
 
 .journal-inspire-cover-hint {
@@ -285,7 +303,7 @@
   font-size: 9.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(235, 206, 152, 0.78);
+  color: var(--pc-cover-muted, rgba(235, 206, 152, 0.78));
 }
 
 /* Modal Action Buttons */
@@ -533,5 +551,13 @@
   .journal-inspire-actions {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-inspire-close,
+  .journal-inspire-secondary-btn,
+  .journal-inspire-primary-btn {
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,29 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1c272e"/>
-      <stop offset="55%" stop-color="#141c21"/>
-      <stop offset="100%" stop-color="#0c1114"/>
+    <linearGradient id="bg-curiosity" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1d5459"/>
+      <stop offset="56%" stop-color="#113438"/>
+      <stop offset="100%" stop-color="#092023"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
-      <stop offset="0%" stop-color="#7a98a8" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#0c1114" stop-opacity="0"/>
+    <radialGradient id="glow-curiosity" cx="50%" cy="42%" r="46%">
+      <stop offset="0%" stop-color="#d59268" stop-opacity="0.3"/>
+      <stop offset="60%" stop-color="#689e9a" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#092023" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
-  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
-  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.8"/>
-  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#7a98a8" stroke-opacity="0.38" stroke-width="1.2"/>
-  <!-- Celestial Armillary Sphere & Constellation -->
-  <circle cx="320" cy="356" r="144" stroke="#7a98a8" stroke-opacity="0.58" stroke-width="2"/>
-  <ellipse cx="320" cy="356" rx="144" ry="54" transform="rotate(-24 320 356)" stroke="#cfa96f" stroke-opacity="0.72" stroke-width="1.8"/>
-  <ellipse cx="320" cy="356" rx="144" ry="54" transform="rotate(28 320 356)" stroke="#ece1c9" stroke-opacity="0.52" stroke-width="1.6"/>
-  <ellipse cx="320" cy="356" rx="54" ry="144" stroke="#7a98a8" stroke-opacity="0.45" stroke-width="1.4"/>
-  <circle cx="320" cy="356" r="18" fill="#cfa96f" fill-opacity="0.88"/>
-  <circle cx="222" cy="242" r="4" fill="#ece1c9"/>
-  <circle cx="436" cy="254" r="3.5" fill="#cfa96f"/>
-  <circle cx="446" cy="458" r="4" fill="#ece1c9"/>
-  <circle cx="196" cy="442" r="3.5" fill="#7a98a8"/>
-  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
-  <path d="M320 600L323 609L332 612L323 615L320 624L317 615L308 612L317 609Z" fill="#ece1c9"/>
+  <rect width="640" height="820" rx="26" fill="url(#bg-curiosity)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow-curiosity)"/>
+  <!-- Antique copper double border -->
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#d59268" stroke-opacity="0.56" stroke-width="1.8"/>
+  <rect x="40" y="40" width="560" height="740" rx="12" stroke="#cde0de" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 6"/>
+  <!-- Corner astronomical crosshairs -->
+  <g stroke="#d59268" stroke-opacity="0.7" stroke-width="1.4" stroke-linecap="round">
+    <path d="M58 76H94M76 58V94"/><path d="M546 76H582M564 58V94"/>
+    <path d="M58 744H94M76 726V762"/><path d="M546 744H582M564 726V762"/>
+  </g>
+  <!-- Antique Armillary Sphere & Astronomical Orbits -->
+  <circle cx="320" cy="364" r="164" stroke="#d59268" stroke-opacity="0.34" stroke-width="1.4"/>
+  <circle cx="320" cy="364" r="136" stroke="#f4f3ec" stroke-opacity="0.72" stroke-width="1.8"/>
+  <circle cx="320" cy="364" r="102" stroke="#689e9a" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="3 4"/>
+  <ellipse cx="320" cy="364" rx="154" ry="56" transform="rotate(-28 320 364)" stroke="#d59268" stroke-width="2"/>
+  <ellipse cx="320" cy="364" rx="154" ry="56" transform="rotate(28 320 364)" stroke="#f4f3ec" stroke-opacity="0.82" stroke-width="1.7"/>
+  <path d="M320 184V544M140 364H500" stroke="#d59268" stroke-opacity="0.32" stroke-width="1.2"/>
+  <!-- Illuminated celestial core & orbital moons -->
+  <circle cx="320" cy="364" r="24" fill="#d59268" fill-opacity="0.28" stroke="#f4f3ec" stroke-width="2"/>
+  <circle cx="320" cy="364" r="8" fill="#f4f3ec"/>
+  <circle cx="436" cy="284" r="11" fill="#c47a4b" stroke="#f4f3ec" stroke-width="1.6"/>
+  <circle cx="204" cy="444" r="8" fill="#689e9a" stroke="#f4f3ec" stroke-width="1.4"/>
+  <path d="M472 214L477 226L489 231L477 236L472 248L467 236L455 231L467 226Z" fill="#f4f3ec"/>
+  <path d="M164 226L168 236L178 240L168 244L164 254L160 244L150 240L160 236Z" fill="#d59268"/>
+  <!-- Bottom observatory rule -->
+  <path d="M204 606H294M346 606H436" stroke="#d59268" stroke-opacity="0.58" stroke-width="1.4"/>
+  <circle cx="320" cy="606" r="7" stroke="#f4f3ec" stroke-width="1.4" fill="#c47a4b"/>
 </svg>

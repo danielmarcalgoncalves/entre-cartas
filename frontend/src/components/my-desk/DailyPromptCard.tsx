@@ -3,9 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import FlipCard from "@/components/inspiration/FlipCard";
+import PromptCategoryEmblem from "@/components/inspiration/PromptCategoryEmblem";
+import {
+  getPromptCategoryCssVars,
+  getPromptCategoryVisual,
+} from "@/lib/prompt-category-visuals";
 import {
   buildJournalWritePromptHref,
-  getCategoryMeta,
   getDailyPrompt,
   type JournalPrompt,
 } from "@/lib/prompts";
@@ -61,37 +65,24 @@ export default function DailyPromptCard() {
     };
   }, []);
 
-  const categoryMeta = dailyPrompt ? getCategoryMeta(dailyPrompt.slug) : null;
+  const visual = getPromptCategoryVisual(dailyPrompt?.slug);
+  const categoryVars = getPromptCategoryCssVars(dailyPrompt?.slug);
 
   const frontFace = (
     <div className="daily-prompt-face daily-prompt-face--front">
       <div className="daily-prompt-frame">
         <div className="daily-prompt-top-meta">
           <span className="daily-prompt-kicker">{dateBadge}</span>
+          {mounted && dailyPrompt && (
+            <span className="daily-prompt-front-cat-pill">
+              <span className="daily-prompt-front-cat-dot" aria-hidden="true" />
+              <span>{dailyPrompt.category}</span>
+            </span>
+          )}
         </div>
 
         <div className="daily-prompt-emblem" aria-hidden="true">
-          <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
-            <circle
-              cx="32"
-              cy="32"
-              r="28"
-              stroke="currentColor"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-              opacity="0.65"
-            />
-            <circle cx="32" cy="32" r="21" stroke="currentColor" strokeWidth="1.2" opacity="0.88" />
-            <path
-              d="M32 16L35.2 28.8L48 32L35.2 35.2L32 48L28.8 35.2L16 32L28.8 28.8Z"
-              fill="currentColor"
-              fillOpacity="0.2"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinejoin="round"
-            />
-            <circle cx="32" cy="32" r="2.8" fill="currentColor" />
-          </svg>
+          <PromptCategoryEmblem slug={dailyPrompt?.slug} size={56} />
         </div>
 
         <div className="daily-prompt-front-copy">
@@ -116,7 +107,8 @@ export default function DailyPromptCard() {
       <div className="daily-prompt-back-frame">
         <div className="daily-prompt-back-head">
           <span className="daily-prompt-back-category">
-            {dailyPrompt ? dailyPrompt.category : "Today's Prompt"}
+            <PromptCategoryEmblem slug={dailyPrompt?.slug} size={13} />
+            <span>{dailyPrompt ? dailyPrompt.category : "Today's Prompt"}</span>
           </span>
           {dailyPrompt && (
             <span className="daily-prompt-back-id">
@@ -128,7 +120,7 @@ export default function DailyPromptCard() {
         <div className="daily-prompt-back-rule" aria-hidden="true">
           <span
             className="daily-prompt-back-dot"
-            style={{ backgroundColor: categoryMeta?.accent || "#ad5b30" }}
+            style={{ backgroundColor: visual.accentColor }}
           />
         </div>
 
@@ -168,7 +160,12 @@ export default function DailyPromptCard() {
   );
 
   return (
-    <div className="desk-daily-prompt-wrap">
+    <div
+      className="desk-daily-prompt-wrap"
+      style={categoryVars as React.CSSProperties}
+      data-prompt-category={visual.slug}
+      data-cover-tone={visual.isDarkCover ? "dark" : "light"}
+    >
       <div className="desk-daily-prompt-card-slot">
         <FlipCard
           front={frontFace}
@@ -188,8 +185,8 @@ export default function DailyPromptCard() {
           width="100%"
           height="100%"
           radius={22}
-          background="#22140c"
-          color="#f3e6d0"
+          background={visual.primaryColor}
+          color={visual.coverTextColor}
           shadow
           shadowColor="#060200"
           shadowOpacity={0.6}

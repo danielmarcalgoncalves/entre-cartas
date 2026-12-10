@@ -1,27 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3c2b18"/>
-      <stop offset="55%" stop-color="#281c10"/>
-      <stop offset="100%" stop-color="#181109"/>
+    <linearGradient id="bg-fun" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b3503b"/>
+      <stop offset="56%" stop-color="#9c412e"/>
+      <stop offset="100%" stop-color="#8c3827"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
-      <stop offset="0%" stop-color="#d6a45c" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#181109" stop-opacity="0"/>
+    <radialGradient id="glow-fun" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#fff0e0" stop-opacity="0.34"/>
+      <stop offset="58%" stop-color="#f6c4a4" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#873524" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
-  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
-  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#d6a45c" stroke-opacity="0.54" stroke-width="1.8"/>
-  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#d6a45c" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="6 4"/>
-  <!-- Origami Paper Bird & Playful Sparkles -->
-  <circle cx="320" cy="356" r="144" stroke="#d6a45c" stroke-opacity="0.28" stroke-width="1.4"/>
-  <path d="M188 336L448 258L348 446L302 372L188 336Z" fill="#d6a45c" fill-opacity="0.25" stroke="#ece1c9" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M448 258L302 372L322 426L348 446" stroke="#cfa96f" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M244 260L248 272L260 276L248 280L244 292L240 280L228 276L240 272Z" fill="#d6a45c"/>
-  <path d="M424 416L427 425L436 428L427 431L424 440L421 431L412 428L421 425Z" fill="#ece1c9" fill-opacity="0.85"/>
-  <circle cx="220" cy="434" r="5" fill="#d6a45c" fill-opacity="0.7"/>
-  <circle cx="394" cy="232" r="4" fill="#ece1c9" fill-opacity="0.75"/>
-  <path d="M204 612H292M348 612H436" stroke="#d6a45c" stroke-opacity="0.5" stroke-width="1.4"/>
-  <circle cx="320" cy="612" r="5" fill="#d6a45c"/>
+  <rect width="640" height="820" rx="26" fill="url(#bg-fun)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow-fun)"/>
+  <!-- Warm peach & butter cream scrapbook border -->
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#fff0e5" stroke-opacity="0.56" stroke-width="1.8"/>
+  <rect x="40" y="40" width="560" height="740" rx="12" stroke="#f6c4a4" stroke-opacity="0.4" stroke-width="1.4" stroke-dasharray="10 7"/>
+  <!-- Playful subtle scrapbook dots -->
+  <g fill="#fff8ef" fill-opacity="0.28">
+    <circle cx="122" cy="144" r="5"/><circle cx="518" cy="156" r="4"/>
+    <circle cx="136" cy="544" r="4"/><circle cx="506" cy="528" r="5"/>
+    <circle cx="182" cy="216" r="3"/><circle cx="468" cy="222" r="3"/>
+  </g>
+  <!-- Whimsical wavy paper ribbon loops -->
+  <path d="M138 416C166 364 196 458 228 408C260 358 286 444 320 404" stroke="#f6c4a4" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
+  <path d="M320 404C354 364 384 448 416 398C448 348 478 430 506 382" stroke="#f6c4a4" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
+  <!-- Hand-drawn whimsical starburst centerpiece -->
+  <circle cx="320" cy="348" r="142" stroke="#fff8ef" stroke-opacity="0.25" stroke-width="1.4" stroke-dasharray="6 8"/>
+  <path d="M320 208L344 294L426 266L374 334L448 394L358 390L320 476L282 390L192 394L266 334L214 266L296 294Z" fill="#f6c4a4" fill-opacity="0.28" stroke="#fff8ef" stroke-width="2.4" stroke-linejoin="round"/>
+  <circle cx="320" cy="346" r="28" fill="#fff8ef" fill-opacity="0.24" stroke="#fff8ef" stroke-width="2"/>
+  <circle cx="320" cy="346" r="9" fill="#fff8ef"/>
+  <!-- Companion whimsical doodle sparkles -->
+  <path d="M188 228L194 242L208 248L194 254L188 268L182 254L168 248L182 242Z" fill="#fff8ef" fill-opacity="0.9"/>
+  <path d="M454 226L460 238L472 244L460 250L454 262L448 250L436 244L448 238Z" fill="#f6c4a4"/>
+  <path d="M196 474C214 456 238 456 246 474" stroke="#fff8ef" stroke-opacity="0.72" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M396 472C414 454 438 454 446 472" stroke="#fff8ef" stroke-opacity="0.72" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Bottom scrapbook flourish -->
+  <path d="M204 606H292M348 606H436" stroke="#f6c4a4" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M320 592L325 601L334 606L325 611L320 620L315 611L306 606L315 601Z" fill="#fff8ef"/>
 </svg>

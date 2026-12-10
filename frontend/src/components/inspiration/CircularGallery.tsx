@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useImperativeHandle, useRef, useState } from "react";
+import PromptCategoryEmblem from "@/components/inspiration/PromptCategoryEmblem";
+import { getPromptCategoryCssVars } from "@/lib/prompt-category-visuals";
 import "./CircularGallery.css";
 
 export interface CircularGalleryItem {
@@ -838,7 +840,6 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
         const clampedTop = clamp(desiredTop, 12, maxTop);
         caption.style.transform = `translate(-50%, ${clampedTop}px)`;
         caption.style.opacity = String(ease(clamp((state.open - 0.5) / 0.5, 0, 1)));
-        caption.style.color = s.textColor;
       };
 
       const nearest = () => Math.round(state.target / Math.max(state.spacing, 1));
@@ -1410,6 +1411,8 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
                     fallbackCardRefs.current[index] = el;
                   }}
                   className={`cg-fallback-card ${index === safeActiveIndex ? "is-active" : ""}`}
+                  style={getPromptCategoryCssVars(item.slug) as React.CSSProperties}
+                  data-prompt-category={item.slug ?? "neutral"}
                   aria-label={`${item.category || item.text}, prompt ${index + 1} of ${count}: ${item.description || ""}`}
                   onClick={() => {
                     setActive(index);
@@ -1461,6 +1464,8 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
             >
               <div
                 className="cg-fallback-modal"
+                style={getPromptCategoryCssVars(current.slug) as React.CSSProperties}
+                data-prompt-category={current.slug ?? "neutral"}
                 role="dialog"
                 aria-modal="true"
                 aria-label={current.category || current.text}
@@ -1468,8 +1473,11 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
               >
                 <div className="cg-fallback-modal-head">
                   <span className="cg-fallback-modal-cat">
-                    {current.category || current.text}
-                    {current.id !== undefined ? ` · #${String(current.id).padStart(2, "0")}` : ""}
+                    <PromptCategoryEmblem slug={current.slug} size={15} />
+                    <span>
+                      {current.category || current.text}
+                      {current.id !== undefined ? ` · #${String(current.id).padStart(2, "0")}` : ""}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -1524,13 +1532,18 @@ const CircularGallery = React.forwardRef<CircularGalleryHandle, CircularGalleryP
         <div
           ref={captionRef}
           className={CLASSES.caption}
+          style={getPromptCategoryCssVars(current?.slug) as React.CSSProperties}
+          data-prompt-category={current?.slug ?? "neutral"}
           data-gallery-caption=""
           aria-hidden={!open}
         >
           {current && (
             <span className="circular-gallery-caption-meta">
-              {current.category || current.text}
-              {current.id !== undefined ? ` · Prompt #${String(current.id).padStart(2, "0")}` : ""}
+              <PromptCategoryEmblem slug={current.slug} size={14} />
+              <span>
+                {current.category || current.text}
+                {current.id !== undefined ? ` · Prompt #${String(current.id).padStart(2, "0")}` : ""}
+              </span>
             </span>
           )}
           {current?.description && (

@@ -1,39 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#223626"/>
-      <stop offset="55%" stop-color="#17271b"/>
-      <stop offset="100%" stop-color="#0e1810"/>
+    <linearGradient id="bg-gratitude" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e7c873"/>
+      <stop offset="56%" stop-color="#d8b058"/>
+      <stop offset="100%" stop-color="#c99b44"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
-      <stop offset="0%" stop-color="#9cb57e" stop-opacity="0.28"/>
-      <stop offset="65%" stop-color="#cfa96f" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#0e1810" stop-opacity="0"/>
+    <radialGradient id="glow-gratitude" cx="50%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#fffbef" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#f6d88c" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#c99b44" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
-  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
-  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.48" stroke-width="1.8"/>
-  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#9cb57e" stroke-opacity="0.36" stroke-width="1.2"/>
-  <circle cx="320" cy="366" r="164" stroke="#9cb57e" stroke-opacity="0.34" stroke-width="1.4"/>
-  <circle cx="320" cy="366" r="136" stroke="#cfa96f" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="5 5"/>
-  <!-- Pressed Botanical Olive & Chamomile Stem -->
-  <path d="M320 520C320 438 318 330 322 228" stroke="#ece1c9" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M320 446C282 438 258 412 252 380C284 382 310 406 320 446Z" fill="#9cb57e" fill-opacity="0.36" stroke="#ece1c9" stroke-width="1.6"/>
-  <path d="M320 420C358 412 384 386 390 354C358 356 332 380 320 420Z" fill="#9cb57e" fill-opacity="0.36" stroke="#ece1c9" stroke-width="1.6"/>
-  <path d="M320 354C284 344 264 320 260 288C292 292 314 316 320 354Z" fill="#9cb57e" fill-opacity="0.32" stroke="#ece1c9" stroke-width="1.6"/>
-  <path d="M320 326C356 318 378 294 382 262C350 266 328 290 320 326Z" fill="#9cb57e" fill-opacity="0.32" stroke="#ece1c9" stroke-width="1.6"/>
-  <!-- Blossom Crown -->
-  <g transform="translate(322 224)">
-    <ellipse cx="0" cy="-24" rx="8" ry="16" fill="#ece1c9" fill-opacity="0.88"/>
-    <ellipse cx="22" cy="-8" rx="16" ry="8" fill="#ece1c9" fill-opacity="0.82"/>
-    <ellipse cx="-22" cy="-8" rx="16" ry="8" fill="#ece1c9" fill-opacity="0.82"/>
-    <ellipse cx="15" cy="14" rx="12" ry="8" transform="rotate(35 15 14)" fill="#ece1c9" fill-opacity="0.76"/>
-    <ellipse cx="-15" cy="14" rx="12" ry="8" transform="rotate(-35 -15 14)" fill="#ece1c9" fill-opacity="0.76"/>
-    <circle cx="0" cy="-2" r="11" fill="#cfa96f"/>
+  <rect width="640" height="820" rx="26" fill="url(#bg-gratitude)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow-gratitude)"/>
+  <!-- Antique cream paper inset frame -->
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#59370b" stroke-opacity="0.44" stroke-width="1.8"/>
+  <rect x="40" y="40" width="560" height="740" rx="12" fill="#fdf5db" fill-opacity="0.22" stroke="#754b0f" stroke-opacity="0.28" stroke-width="1.1"/>
+  <!-- Corner botanical dots & brackets -->
+  <g stroke="#59370b" stroke-opacity="0.55" stroke-width="1.5" stroke-linecap="round">
+    <path d="M56 96V56H96"/><path d="M584 96V56H544"/>
+    <path d="M56 724V764H96"/><path d="M584 724V764H544"/>
   </g>
-  <!-- Delicate Ribbon Knot -->
-  <path d="M294 474C308 464 332 464 346 474" stroke="#cfa96f" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
-  <circle cx="320" cy="612" r="5" fill="#cfa96f"/>
+  <!-- Gentle afternoon sunlight rays -->
+  <circle cx="320" cy="356" r="154" stroke="#754b0f" stroke-opacity="0.2" stroke-width="1.2"/>
+  <circle cx="320" cy="356" r="120" stroke="#fffbef" stroke-opacity="0.7" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <g stroke="#fffbef" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round">
+    <path d="M320 176V208"/><path d="M214 216L234 242"/><path d="M426 216L406 242"/>
+    <path d="M162 294L192 308"/><path d="M478 294L448 308"/>
+  </g>
+  <!-- Pressed Daisy Bouquet -->
+  <path d="M320 488C320 436 320 390 320 356" stroke="#59370b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M320 456C296 426 266 408 248 394" stroke="#59370b" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M320 444C344 416 376 396 394 382" stroke="#59370b" stroke-width="1.7" stroke-linecap="round"/>
+  <!-- Main Pressed Daisy -->
+  <g fill="#fffaf0" stroke="#59370b" stroke-width="1.7" stroke-linejoin="round">
+    <ellipse cx="320" cy="296" rx="14" ry="38"/>
+    <ellipse cx="320" cy="412" rx="14" ry="38"/>
+    <ellipse cx="262" cy="354" rx="38" ry="14"/>
+    <ellipse cx="378" cy="354" rx="38" ry="14"/>
+    <ellipse cx="279" cy="313" rx="32" ry="13" transform="rotate(45 279 313)"/>
+    <ellipse cx="361" cy="395" rx="32" ry="13" transform="rotate(45 361 395)"/>
+    <ellipse cx="361" cy="313" rx="32" ry="13" transform="rotate(-45 361 313)"/>
+    <ellipse cx="279" cy="395" rx="32" ry="13" transform="rotate(-45 279 395)"/>
+  </g>
+  <circle cx="320" cy="354" r="24" fill="#c48a2c" stroke="#59370b" stroke-width="2"/>
+  <circle cx="320" cy="354" r="14" fill="#e8a882" fill-opacity="0.55"/>
+  <!-- Side small blossoms -->
+  <g transform="translate(232 390) scale(0.42)" fill="#fffaf0" stroke="#59370b" stroke-width="3">
+    <ellipse cx="0" cy="-36" rx="13" ry="26"/><ellipse cx="0" cy="36" rx="13" ry="26"/>
+    <ellipse cx="-36" cy="0" rx="26" ry="13"/><ellipse cx="36" cy="0" rx="26" ry="13"/>
+    <circle cx="0" cy="0" r="16" fill="#c48a2c"/>
+  </g>
+  <g transform="translate(408 378) scale(0.38)" fill="#fffaf0" stroke="#59370b" stroke-width="3">
+    <ellipse cx="0" cy="-36" rx="13" ry="26"/><ellipse cx="0" cy="36" rx="13" ry="26"/>
+    <ellipse cx="-36" cy="0" rx="26" ry="13"/><ellipse cx="36" cy="0" rx="26" ry="13"/>
+    <circle cx="0" cy="0" r="16" fill="#c48a2c"/>
+  </g>
+  <!-- Decorative little stars -->
+  <g fill="#fffbef" stroke="#59370b" stroke-width="1.3">
+    <path d="M188 242L193 254L205 259L193 264L188 276L183 264L171 259L183 254Z"/>
+    <path d="M452 248L456 258L466 262L456 266L452 276L448 266L438 262L448 258Z"/>
+  </g>
+  <!-- Bottom sunlit note rule -->
+  <path d="M204 596H294M346 596H436" stroke="#59370b" stroke-opacity="0.46" stroke-width="1.4"/>
+  <circle cx="320" cy="596" r="6" fill="#fffbef" stroke="#59370b" stroke-width="1.5"/>
 </svg>

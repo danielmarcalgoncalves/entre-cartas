@@ -1,25 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#351118"/>
-      <stop offset="55%" stop-color="#220a10"/>
-      <stop offset="100%" stop-color="#130508"/>
+    <linearGradient id="bg-shadow" x1="0" y1="0" x2="640" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#361f33"/>
+      <stop offset="56%" stop-color="#1c1820"/>
+      <stop offset="100%" stop-color="#100d13"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
-      <stop offset="0%" stop-color="#9e4d45" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#130508" stop-opacity="0"/>
+    <radialGradient id="glow-shadow" cx="50%" cy="42%" r="46%">
+      <stop offset="0%" stop-color="#9d758c" stop-opacity="0.34"/>
+      <stop offset="62%" stop-color="#6e3c54" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#100d13" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="640" height="820" rx="26" fill="url(#bg)"/>
-  <rect width="640" height="820" rx="26" fill="url(#glow)"/>
-  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#cfa96f" stroke-opacity="0.48" stroke-width="1.8"/>
-  <rect x="38" y="38" width="564" height="744" rx="12" stroke="#9e4d45" stroke-opacity="0.42" stroke-width="1.2"/>
-  <!-- Crescent Eclipse & Candle Flame -->
-  <circle cx="320" cy="350" r="144" stroke="#cfa96f" stroke-opacity="0.3" stroke-width="1.4"/>
-  <path d="M362 246C306 254 264 301 264 358C264 415 306 462 362 470C318 486 266 472 234 434C202 396 202 320 234 282C266 244 318 230 362 246Z" fill="#cfa96f" fill-opacity="0.22" stroke="#ece1c9" stroke-width="2"/>
-  <!-- Quiet Candle Flame -->
-  <path d="M342 308C362 332 372 356 372 376C372 396 358 410 342 410C326 410 312 396 312 376C312 356 322 332 342 308Z" fill="#cfa96f" fill-opacity="0.34" stroke="#cfa96f" stroke-width="2"/>
-  <path d="M342 344C351 356 356 368 356 378C356 388 350 396 342 396C334 396 328 388 328 378C328 368 333 356 342 344Z" fill="#ece1c9" fill-opacity="0.86"/>
-  <path d="M204 612H292M348 612H436" stroke="#cfa96f" stroke-opacity="0.5" stroke-width="1.4"/>
-  <path d="M320 600C326 608 326 618 320 624C314 618 314 608 320 600Z" fill="#cfa96f"/>
+  <rect width="640" height="820" rx="26" fill="url(#bg-shadow)"/>
+  <rect width="640" height="820" rx="26" fill="url(#glow-shadow)"/>
+  <!-- Layered shadow arches -->
+  <path d="M84 780V310C84 180 190 96 320 96C450 96 556 180 556 310V780" stroke="#9d758c" stroke-opacity="0.2" stroke-width="1.4"/>
+  <path d="M124 780V330C124 216 212 136 320 136C428 136 516 216 516 330V780" stroke="#b9a5be" stroke-opacity="0.14" stroke-width="1"/>
+  <!-- Antique silver filigree border -->
+  <rect x="24" y="24" width="592" height="772" rx="18" stroke="#b9a5be" stroke-opacity="0.48" stroke-width="1.8"/>
+  <rect x="40" y="40" width="560" height="740" rx="12" stroke="#6e3c54" stroke-opacity="0.48" stroke-width="1.1"/>
+  <!-- Corner engraved diamonds -->
+  <g stroke="#b9a5be" stroke-opacity="0.62" stroke-width="1.4">
+    <path d="M72 60L84 72L72 84L60 72Z"/><path d="M568 60L580 72L568 84L556 72Z"/>
+    <path d="M72 736L84 748L72 760L60 748Z"/><path d="M568 736L580 748L568 760L556 748Z"/>
+  </g>
+  <!-- Engraved eclipse & nocturnal flora -->
+  <circle cx="320" cy="356" r="148" stroke="#b9a5be" stroke-opacity="0.34" stroke-width="1.4"/>
+  <circle cx="320" cy="356" r="122" stroke="#9d758c" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="3 5"/>
+  <path d="M366 244C306 254 260 306 260 368C260 430 306 482 366 492C318 508 262 490 228 446C194 402 194 334 228 290C262 246 318 228 366 244Z" fill="#6e3c54" fill-opacity="0.36" stroke="#f0eaf2" stroke-opacity="0.88" stroke-width="2"/>
+  <!-- Dark botanical engraved fern sprig -->
+  <path d="M356 462C374 404 378 346 364 282" stroke="#b9a5be" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M370 404C398 394 418 372 418 352C394 356 376 378 370 404Z" fill="#9d758c" fill-opacity="0.28" stroke="#b9a5be" stroke-width="1.4"/>
+  <path d="M372 356C348 344 332 324 332 306C352 310 366 332 372 356Z" fill="#9d758c" fill-opacity="0.28" stroke="#b9a5be" stroke-width="1.4"/>
+  <path d="M368 320C390 310 406 292 406 276C386 280 374 298 368 320Z" fill="#b9a5be" fill-opacity="0.22" stroke="#f0eaf2" stroke-opacity="0.7" stroke-width="1.3"/>
+  <!-- Quiet bottom manuscript ornament -->
+  <path d="M204 608H292M348 608H436" stroke="#b9a5be" stroke-opacity="0.52" stroke-width="1.4"/>
+  <path d="M320 594C327 604 327 614 320 622C313 614 313 604 320 594Z" fill="#b9a5be" stroke="#f0eaf2" stroke-width="1.2"/>
 </svg>
