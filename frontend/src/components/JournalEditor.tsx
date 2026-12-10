@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Tape, Sticker } from "@/components/paper-kit";
+import { Sticker } from "@/components/paper-kit";
 import PullInspirationModal from "@/components/journal/PullInspirationModal";
 import { getPromptById, getRandomPrompt, type JournalPrompt } from "@/lib/prompts";
 import { useAuth } from "@/hooks/useAuth";
@@ -93,6 +93,13 @@ import {
   splitJournalPageOverflow,
   splitJournalPagesRecursive,
 } from "@/lib/journal-page-layout";
+import {
+  applyOptimisticPageLike,
+  LIKED_HEART_WIGGLE_DURATION_MS,
+  resolveTargetPageIndex,
+  rollbackOptimisticPageLike,
+  shouldTriggerLikeHeartAnimation,
+} from "@/lib/liked-pages";
 import {
   buildInspirationSessionStorageKey,
   clearAllInspirationSessionStorage,
@@ -296,6 +303,7 @@ export default function JournalEditor() {
   const {
     captureSaveOrigin,
     triggerPersistedSaveFeedback,
+    triggerLikedPagesFeedback,
     showSaveErrorToast,
   } = useSaveDestination();
   const {
@@ -393,9 +401,12 @@ export default function JournalEditor() {
   const [inkColor, setInkColor] = useState("#262626");
   const [fontFamilyId, setFontFamilyId] = useState("caveat");
 
-  // Inspiration & Like Modals (100 prompts backed by prompts.json + temporary session custom prompts)
+  // Inspiration Modal (100 prompts backed by prompts.json + temporary session custom prompts) & Instant Like state
   const [inspiracaoModal, setInspiracaoModal] = useState(false);
-  const [likeModalOpen, setLikeModalOpen] = useState(false);
+  const [togglingLike, setTogglingLike] = useState(false);
+  const [likePulseActive, setLikePulseActive] = useState(false);
+  const likeInFlightRef = useRef(false);
+  const likePulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inspirationState, setInspirationState] = useState<InspirationSessionState>({
     activePrompt: null,
     isHidden: false,
@@ -484,6 +495,15 @@ export default function JournalEditor() {
   useEffect(() => {
     richEditorDomRef.current = richEditorRef.current?.getElement() ?? null;
   });
+
+  useEffect(() => {
+    return () => {
+      if (likePulseTimerRef.current) {
+        clearTimeout(likePulseTimerRef.current);
+        likePulseTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!user || !isPro) {
@@ -1058,13 +1078,17 @@ export default function JournalEditor() {
     setNotebooks(userOnlyNotebooks);
 
     let urlNotebookId: string | null = null;
+    let urlPageId: string | null = null;
     let urlPageIndex: number | null = null;
+    let urlMode: string | null = null;
     let shouldOpenCreate = false;
 
     if (typeof window !== "undefined") {
       try {
         const params = new URLSearchParams(window.location.search);
         urlNotebookId = params.get("notebook");
+        urlPageId = params.get("pageId");
+        urlMode = params.get("mode");
         const pageParam = params.get("page");
         if (pageParam !== null && !Number.isNaN(Number(pageParam))) {
           urlPageIndex = Number(pageParam);
@@ -1081,15 +1105,21 @@ export default function JournalEditor() {
       return;
     }
 
+    const urlTargetKey = urlNotebookId
+      ? `${urlNotebookId}::${urlPageId || ""}::${urlPageIndex ?? ""}`
+      : null;
     const currentId = activeNotebookIdRef.current;
     const notebookAindaExiste = userOnlyNotebooks.some((n: Notebook) => n.id === currentId);
     const shouldApplyUrlNotebook =
-      Boolean(urlNotebookId) && appliedUrlNotebookRef.current !== urlNotebookId;
+      Boolean(urlTargetKey) && appliedUrlNotebookRef.current !== urlTargetKey;
 
     if (!hasInitialLoadedRef.current || !notebookAindaExiste || shouldApplyUrlNotebook) {
       hasInitialLoadedRef.current = true;
-      if (urlNotebookId) {
-        appliedUrlNotebookRef.current = urlNotebookId;
+      if (urlTargetKey) {
+        appliedUrlNotebookRef.current = urlTargetKey;
+      }
+      if (shouldApplyUrlNotebook && urlMode === "writing") {
+        setDesktopEditorMode("writing");
       }
       if (userOnlyNotebooks.length > 0) {
         let savedActiveId: string | null = null;
@@ -1124,9 +1154,10 @@ export default function JournalEditor() {
         const writtenPages =
           paginasEscritas.length > 0 ? paginasEscritas : [createBlankPage()];
 
-        const desiredIdx = urlPageIndex ?? savedPageIdx ?? 0;
-        const safeIdx =
-          desiredIdx >= 0 && desiredIdx < writtenPages.length ? desiredIdx : 0;
+        const safeIdx = resolveTargetPageIndex(writtenPages, {
+          pageId: urlPageId,
+          pageIndex: urlPageIndex ?? savedPageIdx,
+        });
 
         setCadernoPaginas(writtenPages);
         setCurrentPageIndex(safeIdx);
@@ -3332,11 +3363,136 @@ export default function JournalEditor() {
     }
   };
 
-  const toggleFavoritoCaderno = () => {
+  const triggerLocalLikeButtonPulse = useCallback((activate: boolean) => {
+    if (likePulseTimerRef.current) {
+      clearTimeout(likePulseTimerRef.current);
+      likePulseTimerRef.current = null;
+    }
+    if (!activate) {
+      setLikePulseActive(false);
+      return;
+    }
+    setLikePulseActive(true);
+    likePulseTimerRef.current = setTimeout(() => {
+      setLikePulseActive(false);
+      likePulseTimerRef.current = null;
+    }, LIKED_HEART_WIGGLE_DURATION_MS);
+  }, []);
+
+  const toggleFavoritoCaderno = async () => {
     playPaperSound();
-    const novoStatus = !cadernoFavoritado;
-    setCadernoFavoritado(novoStatus);
-    atualizarRascunhoCaderno(undefined, undefined, novoStatus);
+    if (isGuestMode || !user?.id) {
+      openGuestPrompt("save");
+      return;
+    }
+    if (likeInFlightRef.current) return;
+
+    const cur = latestStateRef.current;
+    if (!cur.activeNotebook) {
+      setCadernoPromptNotice("You must create or select a journal before liking this page.");
+      setNotebookDrawerOpen(true);
+      return;
+    }
+
+    const mergedSnapshot = getMergedPagesSnapshot();
+    const targetPage = mergedSnapshot[cur.currentPageIndex];
+    if (!targetPage || !isJournalPageMeaningful(targetPage)) {
+      showSaveErrorToast("Write or add something to this page before adding it to Liked Pages.");
+      return;
+    }
+
+    const targetNotebookId = cur.activeNotebook.id;
+    const targetPageId = String(targetPage.id);
+    const previousLiked = Boolean(cur.cadernoFavoritado);
+    const nextLiked = !previousLiked;
+    const nowIso = new Date().toISOString();
+
+    const { nextPages, previousLikedAt } = applyOptimisticPageLike(
+      mergedSnapshot,
+      targetPageId,
+      nextLiked,
+      nowIso
+    );
+
+    // Apply immediate optimistic UI state with zero confirmation dialog
+    latestStateRef.current.cadernoFavoritado = nextLiked;
+    latestStateRef.current.cadernoPaginas = nextPages;
+    setCadernoFavoritado(nextLiked);
+    setCadernoPaginas(nextPages);
+    triggerLocalLikeButtonPulse(nextLiked);
+
+    likeInFlightRef.current = true;
+    setTogglingLike(true);
+
+    try {
+      let persisted = false;
+      if (!hasUnsavedBackendChanges()) {
+        try {
+          await api.journal.setPageLike(targetNotebookId, targetPageId, nextLiked);
+          persisted = true;
+        } catch (err: any) {
+          if (err?.status === 404) {
+            persisted = await flushBackendSave(nextPages);
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        persisted = await flushBackendSave(nextPages);
+      }
+
+      if (!persisted) {
+        throw new Error(
+          lastSaveErrorRef.current || "Unable to update Like status. Please try again."
+        );
+      }
+
+      confirmedSnapshotsRef.current[targetNotebookId] =
+        buildSnapshotFromWrittenPages(filterWrittenPages(nextPages));
+
+      syncLocalNotebooksStorage(targetNotebookId, nextPages, false);
+
+      if (
+        shouldTriggerLikeHeartAnimation({
+          isAuthenticated: true,
+          isGuestMode: false,
+          previousLiked,
+          nextLiked,
+          persisted: true,
+        })
+      ) {
+        triggerLikedPagesFeedback();
+      }
+    } catch (err: any) {
+      // Roll back optimistically updated page state if backend persistence fails
+      const rolledBackPages = rollbackOptimisticPageLike(
+        latestStateRef.current.cadernoPaginas,
+        targetPageId,
+        previousLiked,
+        previousLikedAt
+      );
+      latestStateRef.current.cadernoPaginas = rolledBackPages;
+      setCadernoPaginas(rolledBackPages);
+
+      const currentAfter = latestStateRef.current;
+      const currentViewedPage = currentAfter.cadernoPaginas[currentAfter.currentPageIndex];
+      if (
+        currentAfter.activeNotebook?.id === targetNotebookId &&
+        currentViewedPage &&
+        String(currentViewedPage.id) === targetPageId
+      ) {
+        latestStateRef.current.cadernoFavoritado = previousLiked;
+        setCadernoFavoritado(previousLiked);
+      }
+
+      triggerLocalLikeButtonPulse(false);
+      showSaveErrorToast(
+        err?.message || "Unable to update Like status. Please try again."
+      );
+    } finally {
+      likeInFlightRef.current = false;
+      setTogglingLike(false);
+    }
   };
 
   const executeSavePage = async (
@@ -4760,17 +4916,24 @@ export default function JournalEditor() {
                   <div className="writing-wing-secondary-row">
                     <button
                       type="button"
-                      className={`writing-wing-icon-btn ${cadernoFavoritado ? "is-liked" : ""}`}
+                      className={`writing-wing-icon-btn ${cadernoFavoritado ? "is-liked" : ""} ${
+                        likePulseActive ? "is-like-just-activated" : ""
+                      }`}
+                      disabled={togglingLike}
                       onClick={() => {
-                        playPaperSound();
-                        setLikeModalOpen(true);
+                        void toggleFavoritoCaderno();
                       }}
                       title={
                         cadernoFavoritado
-                          ? "This page is liked — click to view or update"
+                          ? "Remove Like from this journal page"
                           : "Like this journal page"
                       }
-                      aria-label={cadernoFavoritado ? "Page liked" : "Like page"}
+                      aria-label={
+                        cadernoFavoritado
+                          ? "Unlike this journal page"
+                          : "Like this journal page"
+                      }
+                      aria-pressed={cadernoFavoritado}
                     >
                       <svg
                         width="14"
@@ -5203,87 +5366,6 @@ export default function JournalEditor() {
         onKeepPrompt={handleKeepPromptAndWrite}
       />
 
-      {/* Like Page Modal (Same interaction and visual style as Pull Inspiration) */}
-      <AnimatePresence>
-        {likeModalOpen && (
-          <div
-            className="inspiration-modal-backdrop"
-            onClick={() => setLikeModalOpen(false)}
-          >
-            <motion.div
-              className="inspiration-modal-sheet"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Like journal page"
-              onClick={(e) => e.stopPropagation()}
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            >
-              <Tape className="modal-tape" />
-              <div className="modal-top">
-                <span className="modal-kicker">AFFECTIVE PAGE KEEP</span>
-                <button
-                  type="button"
-                  className="modal-close-btn"
-                  onClick={() => setLikeModalOpen(false)}
-                  aria-label="Close like dialog"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="inspiration-prompt-box">
-                <small className="prompt-label">
-                  {activeNotebook ? activeNotebook.nome.toUpperCase() : "PERSONAL JOURNAL"} · PAGE{" "}
-                  {currentPageIndex + 1} OF {Math.max(cadernoPaginas.length, 1)}
-                </small>
-                <p className="prompt-text">
-                  {cadernoFavoritado
-                    ? "This page carries your personal Like seal."
-                    : "Mark this page with a personal Like seal to treasure it in your journal."}
-                </p>
-              </div>
-
-              <div className="inspiration-letter-excerpt">
-                <span className="excerpt-label">Volume Keepsakes:</span>
-                <blockquote>
-                  {(() => {
-                    const likedCount = cadernoPaginas.filter((p, idx) =>
-                      idx === currentPageIndex ? cadernoFavoritado : Boolean(p.favoritado)
-                    ).length;
-                    return `${likedCount} ${
-                      likedCount === 1 ? "liked page" : "liked pages"
-                    } recorded in this volume.`;
-                  })()}
-                </blockquote>
-              </div>
-
-              <div className="inspiration-modal-actions">
-                <button
-                  type="button"
-                  className="btn-shuffle-inspire"
-                  onClick={() => setLikeModalOpen(false)}
-                >
-                  Close
-                </button>
-
-                <button
-                  type="button"
-                  className="primary-cta"
-                  onClick={() => {
-                    toggleFavoritoCaderno();
-                    setLikeModalOpen(false);
-                  }}
-                >
-                  <span>{cadernoFavoritado ? "Remove Like" : "Like this page"}</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* Toast Feedback */}
       <AnimatePresence>
         {mensagemSucesso && (
@@ -5483,14 +5565,14 @@ export default function JournalEditor() {
           onSwitchEditorMode={handleSwitchDesktopMode}
           onViewJournal3D={handleViewJournal3D}
           onPullInspiration={sortearInspiracao}
-          onOpenLikeModal={
+          onToggleLikePage={
             isGuestMode
               ? undefined
               : () => {
-                  playPaperSound();
-                  setLikeModalOpen(true);
+                  void toggleFavoritoCaderno();
                 }
           }
+          isTogglingLike={togglingLike}
           isPageLiked={cadernoFavoritado}
           isGuestMode={isGuestMode}
         />

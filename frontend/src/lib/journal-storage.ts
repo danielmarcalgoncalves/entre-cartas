@@ -113,6 +113,7 @@ export interface NotebookPage {
   richRuns?: JournalTextRun[];
   dataFormatada: string;
   favoritado: boolean;
+  likedAt?: string;
   criadoEm: string;
   atualizadoEm?: string;
   tipoPapel?: string;
@@ -498,6 +499,10 @@ export function normalizeNotebookPageForStorage(page: NotebookPage): NotebookPag
     ...page,
     titulo: (page.titulo || "").trim(),
     conteudo: normalizedContent,
+    favoritado: Boolean(page.favoritado),
+    ...(page.favoritado && typeof page.likedAt === "string" && page.likedAt
+      ? { likedAt: page.likedAt }
+      : { likedAt: undefined }),
     ...(normalizedRichRuns && normalizedRichRuns.length > 0
       ? { richRuns: normalizedRichRuns }
       : { richRuns: undefined }),

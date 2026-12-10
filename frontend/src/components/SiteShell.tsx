@@ -63,6 +63,15 @@ const navItems: NavItem[] = [
     ),
   },
   {
+    href: "/liked-pages",
+    label: "Liked Pages",
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+      </svg>
+    ),
+  },
+  {
     href: "/discover",
     label: "Inspirations",
     icon: (
@@ -97,7 +106,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const isSidebarExpandedRef = useRef(isSidebarExpanded);
   isSidebarExpandedRef.current = isSidebarExpanded;
 
-  const { myCollectionReaction, registerMyCollectionTarget } = useSaveDestination();
+  const { myCollectionReaction, likedPagesReaction, registerMyCollectionTarget } = useSaveDestination();
 
   // Authoritative single profile photo from the authenticated user context
   const profilePhotoUrl = user?.foto_url || null;
@@ -192,6 +201,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     pathname === "/my-desk" || pathname.startsWith("/my-desk/");
   const isMyShelfPage =
     pathname === "/my-shelf" || pathname.startsWith("/my-shelf/");
+  const isLikedPagesPage =
+    pathname === "/liked-pages" || pathname.startsWith("/liked-pages/");
   const isJournalPage =
     pathname === "/journal" || pathname.startsWith("/journal/");
   const isCoverEditorPage =
@@ -211,7 +222,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         showAuthenticatedSidebar ? "site-wrap--with-sidebar" : "site-wrap--guest"
       } ${isMyDeskPage ? "site-wrap--my-desk" : ""} ${
         isMyShelfPage ? "site-wrap--my-shelf" : ""
-      } ${
+      } ${isLikedPagesPage ? "site-wrap--liked-pages" : ""} ${
         isStudioRoute ? "site-wrap--journal-route" : ""
       } ${isCoverEditorPage ? "site-wrap--cover-editor" : ""} ${
         isStudioEditLayout ? "site-wrap--journal-edit-mode" : ""
@@ -266,7 +277,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             </nav>
           </header>
-        ) : showAuthenticatedSidebar && !isStudioEditLayout && !isMyShelfPage && !isJournalPage ? (
+        ) : showAuthenticatedSidebar && !isStudioEditLayout && !isMyShelfPage && !isLikedPagesPage && !isJournalPage ? (
           <div className="top-note">
             An intimate digital journal to write your day and cherish memories
             {isPro && (
@@ -416,11 +427,18 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   ? pathname === "/"
                   : pathname === item.href || pathname.startsWith(`${item.href}/`);
               const isMyCollection = item.href === "/my-shelf";
+              const isLikedPages = item.href === "/liked-pages";
               const reactionClass =
                 isMyCollection && myCollectionReaction.highlighted
                   ? ` is-my-collection-save-highlighted${
                       myCollectionReaction.wiggling && !myCollectionReaction.reduced
                         ? " is-my-collection-save-wiggle"
+                        : ""
+                    }`
+                  : isLikedPages && likedPagesReaction.highlighted
+                  ? ` is-liked-pages-heart-highlighted${
+                      likedPagesReaction.wiggling && !likedPagesReaction.reduced
+                        ? " is-liked-pages-heart-wiggle"
                         : ""
                     }`
                   : "";
@@ -435,6 +453,11 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   data-save-reaction-token={
                     isMyCollection && myCollectionReaction.highlighted
                       ? myCollectionReaction.token
+                      : undefined
+                  }
+                  data-like-reaction-token={
+                    isLikedPages && likedPagesReaction.highlighted
+                      ? likedPagesReaction.token
                       : undefined
                   }
                 >
@@ -670,7 +693,9 @@ export default function SiteShell({ children }: { children: ReactNode }) {
       <main
         className={`site-main ${isMyDeskPage ? "site-main--desk" : ""} ${
           isMyShelfPage ? "site-main--shelf" : ""
-        } ${isDiscoverPage ? "site-main--discover" : ""} ${
+        } ${isLikedPagesPage ? "site-main--liked-pages" : ""} ${
+          isDiscoverPage ? "site-main--discover" : ""
+        } ${
           isStudioEditLayout ? "site-main--journal-edit-mode" : ""
         }`}
       >
@@ -679,6 +704,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
       {!isMyDeskPage &&
         !isMyShelfPage &&
+        !isLikedPagesPage &&
         !isDiscoverPage &&
         !isStudioEditLayout && (
         <footer className="site-footer">

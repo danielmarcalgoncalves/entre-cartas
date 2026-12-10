@@ -14,6 +14,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/services/api";
 import { SESSION_CLEARED_EVENT } from "@/lib/journal-storage";
 import {
+  LIKED_HEART_HIGHLIGHT_DURATION_MS,
+  LIKED_HEART_WIGGLE_DURATION_MS,
+} from "@/lib/liked-pages";
+import {
   COLLECTION_HIGHLIGHT_DURATION,
   COLLECTION_WIGGLE_DURATION,
   DEFAULT_SAVE_ANIMATION_STATE,
@@ -70,6 +74,7 @@ interface SaveToastState {
 
 interface SaveDestinationContextValue {
   myCollectionReaction: MyCollectionReactionState;
+  likedPagesReaction: MyCollectionReactionState;
   registerMyCollectionTarget: (
     target: MyCollectionTargetRegistration
   ) => () => void;
@@ -77,6 +82,7 @@ interface SaveDestinationContextValue {
   triggerPersistedSaveFeedback: (
     params: TriggerPersistedSaveFeedbackParams
   ) => void;
+  triggerLikedPagesFeedback: () => void;
   showSaveErrorToast: (message: string) => void;
   clearSaveToast: () => void;
 }
@@ -90,9 +96,11 @@ const IDLE_REACTION_STATE: MyCollectionReactionState = {
 
 const SaveDestinationContext = createContext<SaveDestinationContextValue>({
   myCollectionReaction: IDLE_REACTION_STATE,
+  likedPagesReaction: IDLE_REACTION_STATE,
   registerMyCollectionTarget: () => () => {},
   captureSaveOrigin: () => null,
   triggerPersistedSaveFeedback: () => {},
+  triggerLikedPagesFeedback: () => {},
   showSaveErrorToast: () => {},
   clearSaveToast: () => {},
 });
@@ -114,6 +122,8 @@ export function SaveDestinationProvider({
 
   const [myCollectionReaction, setMyCollectionReaction] =
     useState<MyCollectionReactionState>(IDLE_REACTION_STATE);
+  const [likedPagesReaction, setLikedPagesReaction] =
+    useState<MyCollectionReactionState>(IDLE_REACTION_STATE);
   const [toast, setToast] = useState<SaveToastState | null>(null);
 
   const activeRafRef = useRef<number | null>(null);
@@ -122,6 +132,9 @@ export function SaveDestinationProvider({
   const highlightTimerRef = useRef<number | null>(null);
   const wiggleTimerRef = useRef<number | null>(null);
   const wiggleRafRef = useRef<number | null>(null);
+  const likedHighlightTimerRef = useRef<number | null>(null);
+  const likedWiggleTimerRef = useRef<number | null>(null);
+  const likedWiggleRafRef = useRef<number | null>(null);
   const toastTimerRef = useRef<PausableTimer>(createPausableTimer());
   const activeToastIdRef = useRef<number | null>(null);
   const isToastHoveredRef = useRef<boolean>(false);
@@ -158,6 +171,21 @@ export function SaveDestinationProvider({
     if (wiggleRafRef.current !== null) {
       window.cancelAnimationFrame(wiggleRafRef.current);
       wiggleRafRef.current = null;
+    }
+  }, []);
+
+  const clearLikedReactionTimers = useCallback(() => {
+    if (likedHighlightTimerRef.current !== null) {
+      window.clearTimeout(likedHighlightTimerRef.current);
+      likedHighlightTimerRef.current = null;
+    }
+    if (likedWiggleTimerRef.current !== null) {
+      window.clearTimeout(likedWiggleTimerRef.current);
+      likedWiggleTimerRef.current = null;
+    }
+    if (likedWiggleRafRef.current !== null) {
+      window.cancelAnimationFrame(likedWiggleRafRef.current);
+      likedWiggleRafRef.current = null;
     }
   }, []);
 
@@ -201,8 +229,10 @@ export function SaveDestinationProvider({
       pendingPersistRef.current = {};
       clearFlightAnimation();
       clearReactionTimers();
+      clearLikedReactionTimers();
       clearSaveToast();
       setMyCollectionReaction(IDLE_REACTION_STATE);
+      setLikedPagesReaction(IDLE_REACTION_STATE);
       return;
     }
 
@@ -221,6 +251,7 @@ export function SaveDestinationProvider({
     user?.ui_preferences,
     clearFlightAnimation,
     clearReactionTimers,
+    clearLikedReactionTimers,
     clearSaveToast,
   ]);
 
@@ -232,14 +263,16 @@ export function SaveDestinationProvider({
       pendingPersistRef.current = {};
       clearFlightAnimation();
       clearReactionTimers();
+      clearLikedReactionTimers();
       clearSaveToast();
       setMyCollectionReaction(IDLE_REACTION_STATE);
+      setLikedPagesReaction(IDLE_REACTION_STATE);
     };
     window.addEventListener(SESSION_CLEARED_EVENT, onSessionCleared);
     return () => {
       window.removeEventListener(SESSION_CLEARED_EVENT, onSessionCleared);
     };
-  }, [clearFlightAnimation, clearReactionTimers, clearSaveToast]);
+  }, [clearFlightAnimation, clearReactionTimers, clearLikedReactionTimers, clearSaveToast]);
 
   // Cancel any in-flight particle cleanly on route navigation
   useEffect(() => {
@@ -252,9 +285,10 @@ export function SaveDestinationProvider({
     return () => {
       clearFlightAnimation();
       clearReactionTimers();
+      clearLikedReactionTimers();
       timer.cancel();
     };
-  }, [clearFlightAnimation, clearReactionTimers]);
+  }, [clearFlightAnimation, clearReactionTimers, clearLikedReactionTimers]);
 
   const registerMyCollectionTarget = useCallback(
     (target: MyCollectionTargetRegistration) => {
@@ -562,6 +596,56 @@ export function SaveDestinationProvider({
     ]
   );
 
+  const triggerLikedPagesFeedback = useCallback(() => {
+    const uid = userIdRef.current;
+    if (!uid || typeof window === "undefined") {
+      return;
+    }
+
+    clearLikedReactionTimers();
+    const isReduced = Boolean(
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    );
+
+    setLikedPagesReaction((prev) => ({
+      highlighted: true,
+      wiggling: false,
+      reduced: isReduced,
+      token: prev.token,
+    }));
+
+    if (!isReduced) {
+      likedWiggleRafRef.current = window.requestAnimationFrame(() => {
+        likedWiggleRafRef.current = null;
+        setLikedPagesReaction((prev) => ({
+          ...prev,
+          highlighted: true,
+          wiggling: true,
+          reduced: false,
+          token: prev.token + 1,
+        }));
+      });
+
+      likedWiggleTimerRef.current = window.setTimeout(() => {
+        likedWiggleTimerRef.current = null;
+        setLikedPagesReaction((prev) => ({
+          ...prev,
+          wiggling: false,
+        }));
+      }, LIKED_HEART_WIGGLE_DURATION_MS);
+    }
+
+    likedHighlightTimerRef.current = window.setTimeout(() => {
+      likedHighlightTimerRef.current = null;
+      setLikedPagesReaction((prev) => ({
+        highlighted: false,
+        wiggling: false,
+        reduced: false,
+        token: prev.token,
+      }));
+    }, LIKED_HEART_HIGHLIGHT_DURATION_MS);
+  }, [clearLikedReactionTimers]);
+
   const showSaveErrorToast = useCallback(
     (message: string) => {
       const trimmed = (message || "").trim();
@@ -574,17 +658,21 @@ export function SaveDestinationProvider({
   const value = useMemo<SaveDestinationContextValue>(
     () => ({
       myCollectionReaction,
+      likedPagesReaction,
       registerMyCollectionTarget,
       captureSaveOrigin,
       triggerPersistedSaveFeedback,
+      triggerLikedPagesFeedback,
       showSaveErrorToast,
       clearSaveToast,
     }),
     [
       myCollectionReaction,
+      likedPagesReaction,
       registerMyCollectionTarget,
       captureSaveOrigin,
       triggerPersistedSaveFeedback,
+      triggerLikedPagesFeedback,
       showSaveErrorToast,
       clearSaveToast,
     ]

@@ -122,6 +122,16 @@ export const api = {
     }> => apiRequest('/journal/focus-mode/access'),
     listNotebooks: () => apiRequest('/journal/notebooks'),
     listShelfNotebooks: () => apiRequest('/journal/notebooks?view=shelf'),
+    listLikedPages: (): Promise<{ likedPages: any[] }> =>
+      apiRequest('/journal/liked-pages'),
+    setPageLike: (clientId: string, pageId: string, liked: boolean) =>
+      apiRequest(
+        `/journal/notebooks/${encodeURIComponent(clientId)}/pages/${encodeURIComponent(pageId)}/like`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ liked }),
+        }
+      ),
     saveCollectionLayouts: (layouts: Record<string, any>) =>
       apiRequest('/journal/collection-layout', {
         method: 'PUT',

@@ -1,0 +1,440 @@
+/* ==========================================================================
+   Between Letters — Liked Pages Screen & Focused Preview Overlay
+   ========================================================================== */
+
+.bl-liked-pages-screen {
+  --bl-liked-title-color: #b44c50;
+  --bl-liked-title-accent: rgba(180, 76, 80, 0.36);
+  width: 100%;
+  max-width: 1440px;
+  min-height: calc(100dvh - 36px);
+  margin: 0 auto;
+  padding: clamp(12px, 2vw, 22px) clamp(14px, 2.4vw, 32px) clamp(16px, 2.4vw, 26px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+[data-theme="light"] .bl-liked-pages-screen {
+  --bl-liked-title-color: #7d2529;
+  --bl-liked-title-accent: rgba(125, 37, 41, 0.28);
+}
+
+.bl-liked-pages-header {
+  width: 100%;
+  max-width: 780px;
+  text-align: center;
+  margin-bottom: clamp(6px, 1.2vw, 14px);
+}
+
+.bl-liked-pages-title-row {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.bl-liked-pages-title {
+  margin: 0;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(2.15rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  color: var(--bl-liked-title-color);
+}
+
+.bl-liked-pages-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #c9bc9f);
+  background: rgba(180, 76, 80, 0.12);
+  border: 1px solid var(--bl-liked-title-accent);
+}
+
+[data-theme="light"] .bl-liked-pages-count {
+  color: #6a2024;
+  background: rgba(125, 37, 41, 0.08);
+}
+
+.bl-liked-pages-subtitle {
+  margin: 5px auto 0;
+  max-width: 520px;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: clamp(0.96rem, 1.4vw, 1.1rem);
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--text-secondary, #c9bc9f);
+}
+
+/* Gallery Stage */
+.bl-liked-gallery-region {
+  width: 100%;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bl-liked-carousel-shell {
+  position: relative;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.bl-liked-sheet-frame {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bl-liked-sheet-scaler {
+  position: relative;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.bl-liked-sheet-frame--focused {
+  border-radius: 4px;
+  box-shadow:
+    0 26px 64px rgba(0, 0, 0, 0.62),
+    0 8px 22px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(207, 169, 111, 0.24);
+}
+
+.bl-liked-card-deferred {
+  border-radius: 4px;
+  opacity: 0.92;
+}
+
+.bl-liked-active-caption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(34, 27, 21, 0.62);
+  border: 1px solid var(--border-subtle, rgba(207, 169, 111, 0.16));
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: 0.98rem;
+  color: var(--text-primary, #ece1c9);
+}
+
+[data-theme="light"] .bl-liked-active-caption {
+  background: rgba(248, 243, 230, 0.9);
+}
+
+.bl-liked-active-caption__sep {
+  opacity: 0.5;
+}
+
+.bl-liked-active-caption__hint {
+  margin-left: 6px;
+  font-family: var(--sans, sans-serif);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: var(--text-muted, #9c8e76);
+}
+
+/* Loading, Empty, Error & Sign-In States */
+.bl-liked-state-card {
+  width: 100%;
+  max-width: 520px;
+  margin: clamp(24px, 6vh, 64px) auto;
+  padding: clamp(28px, 4vw, 40px) clamp(22px, 4vw, 36px);
+  border-radius: 12px;
+  background: var(--bg-surface-card, #2e261e);
+  border: 1px solid var(--border-card, rgba(207, 169, 111, 0.22));
+  box-shadow: var(--shadow-card, 0 8px 24px rgba(0, 0, 0, 0.35));
+  text-align: center;
+}
+
+.bl-liked-state-card--error {
+  border-color: rgba(180, 76, 80, 0.45);
+}
+
+.bl-liked-state-heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  color: var(--bl-liked-title-color);
+  background: rgba(180, 76, 80, 0.12);
+  border: 1px solid var(--bl-liked-title-accent);
+}
+
+.bl-liked-state-heading {
+  margin: 0 0 10px;
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text-primary, #ece1c9);
+}
+
+.bl-liked-state-copy {
+  margin: 0 auto;
+  max-width: 400px;
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: 1.05rem;
+  line-height: 1.55;
+  color: var(--text-secondary, #c9bc9f);
+}
+
+.bl-liked-state-actions {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Shared Action Buttons */
+.bl-liked-action-primary,
+.bl-liked-action-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 20px;
+  border-radius: 8px;
+  font-family: var(--sans, sans-serif);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.bl-liked-action-primary {
+  border: 1px solid rgba(180, 76, 80, 0.55);
+  background: #7d2529;
+  color: #f8f1e6;
+  box-shadow: 0 6px 18px rgba(42, 12, 14, 0.32);
+}
+
+.bl-liked-action-primary:hover:not(:disabled) {
+  background: #922d32;
+  transform: translateY(-1px);
+}
+
+.bl-liked-action-secondary {
+  border: 1px solid var(--border-card, rgba(207, 169, 111, 0.24));
+  background: rgba(43, 34, 26, 0.65);
+  color: var(--text-primary, #ece1c9);
+}
+
+[data-theme="light"] .bl-liked-action-secondary {
+  background: #f5efe2;
+  color: #332f25;
+}
+
+.bl-liked-action-secondary:hover:not(:disabled) {
+  background: rgba(58, 46, 36, 0.88);
+  border-color: rgba(207, 169, 111, 0.45);
+}
+
+[data-theme="light"] .bl-liked-action-secondary:hover:not(:disabled) {
+  background: #ebe2ce;
+}
+
+.bl-liked-action-primary:disabled,
+.bl-liked-action-secondary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.bl-liked-action-primary:focus-visible,
+.bl-liked-action-secondary:focus-visible,
+.bl-liked-preview-close:focus-visible {
+  outline: 2px solid var(--color-pollen, #cfa96f);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Focused Page Preview Overlay (Full Background Blur)
+   ========================================================================== */
+
+.bl-liked-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vw, 36px);
+  background: rgba(16, 12, 9, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: blLikedPreviewFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-y: auto;
+}
+
+[data-theme="light"] .bl-liked-preview-backdrop {
+  background: rgba(34, 27, 20, 0.56);
+}
+
+@keyframes blLikedPreviewFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bl-liked-preview-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  animation: blLikedPreviewCardIn 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes blLikedPreviewCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bl-liked-preview-close {
+  position: absolute;
+  top: -10px;
+  right: -46px;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(236, 225, 201, 0.25);
+  background: rgba(25, 19, 14, 0.82);
+  color: #ece1c9;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.bl-liked-preview-close:hover {
+  background: rgba(43, 34, 26, 0.96);
+  border-color: rgba(207, 169, 111, 0.5);
+}
+
+.bl-liked-preview-sheet-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.bl-liked-preview-footer {
+  width: 100%;
+  min-width: min(100%, 360px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: rgba(25, 19, 14, 0.88);
+  border: 1px solid rgba(207, 169, 111, 0.22);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  color: #ece1c9;
+  box-sizing: border-box;
+}
+
+[data-theme="light"] .bl-liked-preview-footer {
+  background: rgba(250, 245, 234, 0.96);
+  border-color: rgba(150, 126, 94, 0.35);
+  color: #2c2219;
+}
+
+.bl-liked-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bl-liked-preview-journal {
+  font-family: var(--serif-title, "Cormorant Garamond", Georgia, serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: inherit;
+  word-break: break-word;
+}
+
+.bl-liked-preview-page-num {
+  font-family: var(--sans, sans-serif);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--color-pollen, #cfa96f);
+}
+
+[data-theme="light"] .bl-liked-preview-page-num {
+  color: #855e21;
+}
+
+.bl-liked-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .bl-liked-preview-close {
+    top: -12px;
+    right: -6px;
+    z-index: 5;
+  }
+
+  .bl-liked-preview-footer {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .bl-liked-preview-actions {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-liked-preview-backdrop,
+  .bl-liked-preview-dialog,
+  .bl-liked-action-primary,
+  .bl-liked-action-secondary {
+    animation: none;
+    transition: none;
+  }
+}

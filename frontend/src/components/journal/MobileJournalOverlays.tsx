@@ -30,7 +30,8 @@ interface MobileJournalOverlaysProps {
   onSwitchEditorMode?: (mode: "edit" | "writing") => void;
   onViewJournal3D?: () => void;
   onPullInspiration?: () => void;
-  onOpenLikeModal?: () => void;
+  onToggleLikePage?: () => void;
+  isTogglingLike?: boolean;
   isPageLiked?: boolean;
   isGuestMode?: boolean;
 }
@@ -65,7 +66,8 @@ export default function MobileJournalOverlays({
   onSwitchEditorMode,
   onViewJournal3D,
   onPullInspiration,
-  onOpenLikeModal,
+  onToggleLikePage,
+  isTogglingLike = false,
   isPageLiked = false,
   isGuestMode = false,
 }: MobileJournalOverlaysProps) {
@@ -297,14 +299,18 @@ export default function MobileJournalOverlays({
                       Pull Inspiration
                     </button>
                   )}
-                  {onOpenLikeModal && (
+                  {onToggleLikePage && (
                     <button
                       type="button"
                       className={`mobile-overlay-pair-btn ${isPageLiked ? "is-liked" : ""}`}
+                      disabled={isTogglingLike}
                       onClick={() => {
-                        onCloseOverlay();
-                        onOpenLikeModal();
+                        onToggleLikePage();
                       }}
+                      aria-label={
+                        isPageLiked ? "Unlike this journal page" : "Like this journal page"
+                      }
+                      aria-pressed={isPageLiked}
                     >
                       {isPageLiked ? "♥ Liked" : "♡ Like"}
                     </button>

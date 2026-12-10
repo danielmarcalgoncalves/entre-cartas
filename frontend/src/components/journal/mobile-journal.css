@@ -426,10 +426,21 @@
     text-align: center;
   }
 
+  .mobile-overlay-pair-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+
   .mobile-overlay-pair-btn.is-liked {
-    border-color: rgba(173, 91, 48, 0.65);
-    background: rgba(173, 91, 48, 0.18);
-    color: #f4d3b8;
+    border-color: rgba(180, 76, 80, 0.62);
+    background: rgba(146, 45, 50, 0.22);
+    color: #f3c4c0;
+  }
+
+  [data-theme="light"] .mobile-overlay-pair-btn.is-liked {
+    border-color: rgba(125, 37, 41, 0.52);
+    background: rgba(125, 37, 41, 0.12);
+    color: #7d2529;
   }
 
   .mobile-nav-page-controls {

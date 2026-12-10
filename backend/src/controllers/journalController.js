@@ -1108,6 +1108,184 @@ async function saveCollectionLayouts(req, res) {
   }
 }
 
+// =========================================================================
+// 8. LIST AUTHENTICATED USER'S LIKED JOURNAL PAGES (GET /api/journal/liked-pages)
+// =========================================================================
+async function listLikedPages(req, res) {
+  try {
+    const usuarioId = req.usuarioId;
+    if (!usuarioId) {
+      return res.status(401).json({ error: 'Authentication required to view liked pages.' });
+    }
+
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    const [rows] = await pool.query(
+      `SELECT id, client_id, nome, cor_capa, paginas_json, criado_em, atualizado_em
+       FROM cadernos
+       WHERE usuario_id = ?
+       ORDER BY atualizado_em DESC, criado_em DESC`,
+      [usuarioId]
+    );
+
+    const likedPages = [];
+    const seenIds = new Set();
+
+    for (const row of rows) {
+      const parsedPages = parseJsonSafe(row.paginas_json, []);
+      if (!Array.isArray(parsedPages)) continue;
+
+      for (let idx = 0; idx < parsedPages.length; idx += 1) {
+        const page = parsedPages[idx];
+        if (!page || typeof page !== 'object' || !page.favoritado) continue;
+        const pageId = typeof page.id === 'string' || typeof page.id === 'number'
+          ? String(page.id).trim()
+          : '';
+        if (!pageId) continue;
+
+        const uniqueId = `${row.client_id}::${pageId}`;
+        if (seenIds.has(uniqueId)) continue;
+        seenIds.add(uniqueId);
+
+        const likedAt =
+          (typeof page.likedAt === 'string' && page.likedAt) ||
+          (typeof page.atualizadoEm === 'string' && page.atualizadoEm) ||
+          (typeof page.criadoEm === 'string' && page.criadoEm) ||
+          (row.atualizado_em ? new Date(row.atualizado_em).toISOString() : null);
+
+        likedPages.push({
+          id: uniqueId,
+          journalId: row.client_id,
+          journalTitle: row.nome,
+          journalCoverColor: row.cor_capa || 'marrom',
+          pageId,
+          pageNumber: idx + 1,
+          pageIndex: idx,
+          likedAt,
+          page,
+        });
+      }
+    }
+
+    likedPages.sort((a, b) => {
+      const ta = a.likedAt ? Date.parse(a.likedAt) : 0;
+      const tb = b.likedAt ? Date.parse(b.likedAt) : 0;
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    });
+
+    return res.json({ likedPages });
+  } catch (err) {
+    console.error('[journalController] listLikedPages error:', err.message);
+    return res.status(500).json({ error: 'Unable to load your liked pages.' });
+  }
+}
+
+// =========================================================================
+// 9. TOGGLE LIKE STATUS ON A SPECIFIC PAGE (PUT /api/journal/notebooks/:clientId/pages/:pageId/like)
+// =========================================================================
+async function setPageLike(req, res) {
+  try {
+    const usuarioId = req.usuarioId;
+    if (!usuarioId) {
+      return res.status(401).json({ error: 'Authentication required to like a journal page.' });
+    }
+
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    const clientId = String(req.params?.clientId || '').trim().slice(0, 120);
+    const pageId = String(req.params?.pageId || '').trim().slice(0, 120);
+    const liked = req.body?.liked;
+
+    if (!clientId || !pageId) {
+      return res.status(400).json({ error: 'Journal and page identifiers are required.' });
+    }
+    if (typeof liked !== 'boolean') {
+      return res.status(400).json({ error: 'Liked state must be a boolean.' });
+    }
+
+    const conn = typeof pool.getConnection === 'function' ? await pool.getConnection() : null;
+    const runner = conn || pool;
+
+    try {
+      if (conn) await conn.beginTransaction();
+
+      const selectSql = conn
+        ? 'SELECT id, nome, paginas_json FROM cadernos WHERE usuario_id = ? AND client_id = ? FOR UPDATE'
+        : 'SELECT id, nome, paginas_json FROM cadernos WHERE usuario_id = ? AND client_id = ?';
+
+      const [rows] = await runner.query(selectSql, [usuarioId, clientId]);
+      if (!rows || rows.length === 0) {
+        if (conn) await conn.rollback();
+        return res.status(404).json({ error: 'Journal not found for this account.' });
+      }
+
+      const row = rows[0];
+      const pages = parseJsonSafe(row.paginas_json, []);
+      if (!Array.isArray(pages)) {
+        if (conn) await conn.rollback();
+        return res.status(404).json({ error: 'Page not found in this journal.' });
+      }
+
+      const targetIndex = pages.findIndex((p) => p && String(p.id) === pageId);
+      if (targetIndex < 0) {
+        if (conn) await conn.rollback();
+        return res.status(404).json({ error: 'Page not found in this journal.' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const targetPage = pages[targetIndex];
+      const updatedPage = {
+        ...targetPage,
+        favoritado: liked,
+      };
+      if (liked) {
+        updatedPage.likedAt =
+          typeof targetPage.likedAt === 'string' && targetPage.likedAt
+            ? targetPage.likedAt
+            : nowIso;
+      } else {
+        delete updatedPage.likedAt;
+      }
+
+      const nextPages = [...pages];
+      nextPages[targetIndex] = updatedPage;
+
+      await runner.query(
+        'UPDATE cadernos SET paginas_json = ? WHERE usuario_id = ? AND client_id = ?',
+        [JSON.stringify(nextPages), usuarioId, clientId]
+      );
+
+      if (conn) await conn.commit();
+
+      sendLog(liked ? 'JOURNAL_PAGE_LIKED' : 'JOURNAL_PAGE_UNLIKED', req, {
+        usuario_id: usuarioId,
+        client_id: clientId,
+        page_id: pageId,
+      });
+
+      return res.json({
+        ok: true,
+        id: `${clientId}::${pageId}`,
+        journalId: clientId,
+        journalTitle: row.nome,
+        pageId,
+        pageNumber: targetIndex + 1,
+        pageIndex: targetIndex,
+        liked,
+        likedAt: updatedPage.likedAt || null,
+      });
+    } catch (txErr) {
+      if (conn) await conn.rollback();
+      throw txErr;
+    } finally {
+      if (conn) conn.release();
+    }
+  } catch (err) {
+    console.error('[journalController] setPageLike error:', err.message);
+    return res.status(500).json({ error: 'Failed to update page like status.' });
+  }
+}
+
 module.exports = {
   listNotebooks,
   upsertNotebook,
@@ -1119,4 +1297,6 @@ module.exports = {
   listJournalMedia,
   checkFocusModeAccess,
   saveCollectionLayouts,
+  listLikedPages,
+  setPageLike,
 };

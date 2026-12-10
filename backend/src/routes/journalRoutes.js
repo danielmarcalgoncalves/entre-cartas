@@ -38,8 +38,10 @@ router.use(authMiddleware);
 
 router.get('/focus-mode/access', journalController.checkFocusModeAccess);
 router.put('/collection-layout', journalController.saveCollectionLayouts);
+router.get('/liked-pages', journalController.listLikedPages);
 router.get('/notebooks', journalController.listNotebooks);
 router.put('/notebooks/:clientId', journalController.upsertNotebook);
+router.put('/notebooks/:clientId/pages/:pageId/like', journalController.setPageLike);
 router.put('/notebooks/:clientId/cover', journalController.updateNotebookCover);
 router.put('/notebooks/:clientId/title', journalController.renameNotebookTitle);
 router.delete('/notebooks/:clientId', journalController.deleteNotebook);
