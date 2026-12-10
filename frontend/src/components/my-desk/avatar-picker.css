@@ -30,6 +30,10 @@
   overflow: hidden;
 }
 
+.avatar-picker-sheet--wide {
+  max-width: 700px;
+}
+
 [data-theme="light"] .avatar-picker-sheet {
   background: linear-gradient(180deg, #fdfaf3 0%, #f4ebda 100%);
   border-color: rgba(138, 131, 95, 0.42);
@@ -95,11 +99,21 @@
   gap: 20px;
 }
 
-/* Step 1: Two Clear Choices */
+/* Step 1: Two or Three Clear Choices */
 .avatar-choice-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+.avatar-choice-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .avatar-choice-grid--three {
+    grid-template-columns: 1fr;
+  }
 }
 
 .avatar-choice-card {

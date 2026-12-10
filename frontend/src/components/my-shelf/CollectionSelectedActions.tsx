@@ -121,7 +121,34 @@ export default function CollectionSelectedActions({
             <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
             <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
           </svg>
-          <span>View 3D</span>
+          <span>View</span>
+        </button>
+
+        <button
+          type="button"
+          className="mc-action-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEditCover(journal);
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="3" width="16" height="18" rx="2" />
+            <path d="M8 3v18" />
+            <path d="M12 9h4" />
+            <path d="M12 13h3" />
+          </svg>
+          <span>Edit Cover</span>
         </button>
       </div>
 
@@ -151,18 +178,6 @@ export default function CollectionSelectedActions({
 
           {moreOpen && (
             <div className="mc-more-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                className="mc-more-item"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMoreOpen(false);
-                  onEditCover(journal);
-                }}
-              >
-                Edit Cover
-              </button>
               <button
                 type="button"
                 role="menuitem"

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { api } from "@/services/api";
+import { canAdjustCurrentPhoto } from "@/lib/profile-photo-crop";
 import "./avatar-picker.css";
 
 export interface DefaultAvatarItem {
@@ -16,6 +17,7 @@ interface AvatarPickerModalProps {
   currentPhotoUrl: string | null;
   onClose: () => void;
   onChooseUploadFromDevice: () => void;
+  onAdjustCurrentPhoto?: () => void;
   onConfirmDefaultAvatar: (avatar: DefaultAvatarItem) => Promise<void>;
 }
 
@@ -24,8 +26,10 @@ export default function AvatarPickerModal({
   currentPhotoUrl,
   onClose,
   onChooseUploadFromDevice,
+  onAdjustCurrentPhoto,
   onConfirmDefaultAvatar,
 }: AvatarPickerModalProps) {
+  const hasExistingPhoto = canAdjustCurrentPhoto(currentPhotoUrl) && Boolean(onAdjustCurrentPhoto);
   const prefersReducedMotion = useReducedMotion();
   const [step, setStep] = useState<"choice" | "gallery">("choice");
   const [avatars, setAvatars] = useState<DefaultAvatarItem[]>([]);
@@ -105,7 +109,7 @@ export default function AvatarPickerModal({
           aria-labelledby="avatar-picker-title"
         >
           <motion.div
-            className="avatar-picker-sheet"
+            className={`avatar-picker-sheet ${step === "choice" && hasExistingPhoto ? "avatar-picker-sheet--wide" : ""}`}
             onClick={(e) => e.stopPropagation()}
             initial={prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -119,7 +123,9 @@ export default function AvatarPickerModal({
                 </h2>
                 <p className="avatar-picker-subtitle">
                   {step === "choice"
-                    ? "Upload a personal photograph or select a keepsake portrait."
+                    ? hasExistingPhoto
+                      ? "Upload a new photograph, pick a keepsake portrait, or adjust your current photo."
+                      : "Upload a personal photograph or select a keepsake portrait."
                     : "A little portrait for your journal."}
                 </p>
               </div>
@@ -149,7 +155,7 @@ export default function AvatarPickerModal({
 
             <div className="avatar-picker-body">
               {step === "choice" ? (
-                <div className="avatar-choice-grid">
+                <div className={`avatar-choice-grid ${hasExistingPhoto ? "avatar-choice-grid--three" : ""}`}>
                   <button
                     type="button"
                     className="avatar-choice-card"
@@ -179,6 +185,37 @@ export default function AvatarPickerModal({
                       Select a personal JPEG, PNG, or WebP photograph from your device and adjust its Polaroid framing.
                     </span>
                   </button>
+
+                  {hasExistingPhoto && (
+                    <button
+                      type="button"
+                      className="avatar-choice-card"
+                      onClick={() => {
+                        onClose();
+                        onAdjustCurrentPhoto?.();
+                      }}
+                    >
+                      <span className="avatar-choice-icon" aria-hidden="true">
+                        <svg
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                          <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+                        </svg>
+                      </span>
+                      <span className="avatar-choice-title">Adjust Current Photo</span>
+                      <span className="avatar-choice-desc">
+                        Zoom or reposition your existing portrait inside the Polaroid frame without re-uploading.
+                      </span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

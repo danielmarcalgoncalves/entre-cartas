@@ -2341,8 +2341,8 @@ export default function JournalEditor() {
         {
           title: "Open 3D Journal with an active preview?",
           description: `Unconfirmed preview "${pendingPhotoPreviewRef.current.sourceLabel}" is not shown in the 3D Journal until added to the page.`,
-          confirmLabel: "Add to Page & View 3D",
-          discardLabel: "Discard Preview & View 3D",
+          confirmLabel: "Add to Page & View",
+          discardLabel: "Discard Preview & View",
           stayLabel: "Keep Previewing",
         },
         proceedTo3D

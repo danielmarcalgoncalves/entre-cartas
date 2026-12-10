@@ -24,6 +24,22 @@ import {
   getNotebookTheme,
   loadUserNotebooks,
 } from "@/lib/journal-storage";
+import {
+  DEFAULT_POLAROID_FRAME_SIZE,
+  DEFAULT_PROFILE_PHOTO_CROP,
+  MAX_CROP_ZOOM,
+  MIN_CROP_ZOOM,
+  areCropStatesEqual,
+  canAdjustCurrentPhoto,
+  clampCropState,
+  computeCropLayout,
+  panCropStateByDelta,
+  parseStoredCropState,
+  renderCroppedPhotoFile,
+  zoomCropState,
+  type Dimensions,
+  type ProfilePhotoCropState,
+} from "@/lib/profile-photo-crop";
 import "./my-desk/my-desk.css";
 
 interface DeskToast {
@@ -31,18 +47,6 @@ interface DeskToast {
   message: string;
   type: "success" | "error";
 }
-
-interface PolaroidCropState {
-  offsetX: number; // -45 to +45 (%)
-  offsetY: number; // -45 to +45 (%)
-  scale: number;   // 1.0 to 2.2
-}
-
-const DEFAULT_CROP: PolaroidCropState = {
-  offsetX: 0,
-  offsetY: 0,
-  scale: 1,
-};
 
 /**
  * Formats the user's full name to a strict visual maximum (13 characters)
@@ -104,15 +108,22 @@ export default function MyDeskPage() {
   const [photoLoadError, setPhotoLoadError] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isSavingCrop, setIsSavingCrop] = useState(false);
   const [localPhotoUrl, setLocalPhotoUrl] = useState<string | null>(null);
+  const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
+  const pendingObjectUrlRef = useRef<string | null>(null);
   const [isCropMode, setIsCropMode] = useState(false);
-  const [crop, setCrop] = useState<PolaroidCropState>(DEFAULT_CROP);
+  const [crop, setCrop] = useState<ProfilePhotoCropState>(DEFAULT_PROFILE_PHOTO_CROP);
+  const cropSnapshotRef = useRef<ProfilePhotoCropState>(DEFAULT_PROFILE_PHOTO_CROP);
+  const photoWindowRef = useRef<HTMLDivElement>(null);
+  const photoImgRef = useRef<HTMLImageElement>(null);
+  const [frameSize, setFrameSize] = useState<Dimensions>(DEFAULT_POLAROID_FRAME_SIZE);
+  const [imageNaturalSize, setImageNaturalSize] = useState<Dimensions | null>(null);
   const isPanningRef = useRef(false);
-  const panStartRef = useRef<{ x: number; y: number; origX: number; origY: number }>({
+  const panStartRef = useRef<{ x: number; y: number; startCrop: ProfilePhotoCropState }>({
     x: 0,
     y: 0,
-    origX: 0,
-    origY: 0,
+    startCrop: DEFAULT_PROFILE_PHOTO_CROP,
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -135,20 +146,40 @@ export default function MyDeskPage() {
     if (typeof window === "undefined") return;
     try {
       const saved = window.localStorage.getItem(cropStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (
-          typeof parsed.offsetX === "number" &&
-          typeof parsed.offsetY === "number" &&
-          typeof parsed.scale === "number"
-        ) {
-          setCrop(parsed);
-        }
-      }
+      setCrop(parseStoredCropState(saved));
     } catch {
       // Ignore storage parse issues
     }
   }, [cropStorageKey]);
+
+  // Measure actual Polaroid photo frame dimensions dynamically for zero-margin math
+  useEffect(() => {
+    const frameEl = photoWindowRef.current;
+    if (!frameEl || typeof window === "undefined") return;
+    const measureFrame = () => {
+      const rect = frameEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setFrameSize({ width: rect.width, height: rect.height });
+      }
+    };
+    measureFrame();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureFrame);
+    observer.observe(frameEl);
+    return () => observer.disconnect();
+  }, [loading]);
+
+  // Cleanup any staged object URL when component unmounts
+  useEffect(() => {
+    return () => {
+      if (pendingObjectUrlRef.current) {
+        try {
+          URL.revokeObjectURL(pendingObjectUrlRef.current);
+        } catch {}
+        pendingObjectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   // Load active notebook details for cover personalization
   useEffect(() => {
@@ -211,9 +242,13 @@ export default function MyDeskPage() {
           setEditBioValue(user.bio);
         }
       }
-      setLocalPhotoUrl(user.foto_url || null);
+      if (!pendingObjectUrlRef.current) {
+        setLocalPhotoUrl(user.foto_url || null);
+      }
     } else {
-      setLocalPhotoUrl(null);
+      if (!pendingObjectUrlRef.current) {
+        setLocalPhotoUrl(null);
+      }
       setNameValue("");
       setBio("");
       setEditBioValue("");
@@ -237,7 +272,7 @@ export default function MyDeskPage() {
           setEditBioValue("");
         }
         if (u.nome) setNameValue(u.nome);
-        if (u.foto_url) setLocalPhotoUrl(u.foto_url);
+        if (u.foto_url && !pendingObjectUrlRef.current) setLocalPhotoUrl(u.foto_url);
       })
       .catch(() => {
         // Fallback to auth context user data
@@ -415,7 +450,37 @@ export default function MyDeskPage() {
   // ==========================================================================
   // Polaroid Photograph Upload, Drag-and-Drop & Crop/Repositioning
   // ==========================================================================
-  const handlePhotoFile = async (file: File) => {
+  const settlePolaroidForCrop = useCallback(() => {
+    if (!polaroidWrapperRef.current || !polaroidShadowRef.current) return;
+    gsap.killTweensOf([polaroidWrapperRef.current, polaroidShadowRef.current]);
+    gsap.to(polaroidWrapperRef.current, {
+      y: 0,
+      scale: 1,
+      rotation: -2.4,
+      duration: 0.2,
+      ease: "power2.out",
+    });
+    gsap.to(polaroidShadowRef.current, {
+      x: 0,
+      y: 0,
+      scale: 1,
+      filter: "blur(11px)",
+      duration: 0.2,
+      ease: "power2.out",
+    });
+  }, []);
+
+  const clearPendingUpload = useCallback(() => {
+    if (pendingObjectUrlRef.current) {
+      try {
+        URL.revokeObjectURL(pendingObjectUrlRef.current);
+      } catch {}
+      pendingObjectUrlRef.current = null;
+    }
+    setPendingUploadFile(null);
+  }, []);
+
+  const handlePhotoFile = (file: File) => {
     const validTypes = ["image/jpeg", "image/png", "image/webp"];
     if (!validTypes.includes(file.type)) {
       showToast("Please choose a JPEG, PNG, or WebP photograph.", "error");
@@ -426,35 +491,17 @@ export default function MyDeskPage() {
       return;
     }
 
+    clearPendingUpload();
     const previewUrl = URL.createObjectURL(file);
+    pendingObjectUrlRef.current = previewUrl;
+    cropSnapshotRef.current = crop;
+    setPendingUploadFile(file);
+    setPhotoLoadError(false);
+    setImageNaturalSize(null);
     setLocalPhotoUrl(previewUrl);
-    const resetCrop: PolaroidCropState = { offsetX: 0, offsetY: 0, scale: 1 };
-    setCrop(resetCrop);
+    setCrop(DEFAULT_PROFILE_PHOTO_CROP);
+    settlePolaroidForCrop();
     setIsCropMode(true);
-
-    try {
-      setIsUploadingPhoto(true);
-      const formData = new FormData();
-      formData.append("avatar", file);
-
-      const response: any = await api.profile.uploadAvatar(formData);
-      if (response?.foto_url) {
-        setLocalPhotoUrl(response.foto_url);
-      }
-      await refreshUser();
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(cropStorageKey, JSON.stringify(resetCrop));
-      }
-      showToast("Photo uploaded — drag to adjust framing", "success");
-    } catch (err: any) {
-      setLocalPhotoUrl(user?.foto_url || null);
-      showToast(err.message || "Could not upload photograph to server.", "error");
-    } finally {
-      try {
-        URL.revokeObjectURL(previewUrl);
-      } catch {}
-      setIsUploadingPhoto(false);
-    }
   };
 
   const onFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -463,39 +510,45 @@ export default function MyDeskPage() {
     e.target.value = "";
   };
 
+  const handleStartAdjustCurrentPhoto = useCallback(() => {
+    const currentUrl = photoLoadError ? null : localPhotoUrl || user?.foto_url || null;
+    if (!canAdjustCurrentPhoto(currentUrl)) return;
+    cropSnapshotRef.current = crop;
+    const effectiveDims = imageNaturalSize || frameSize;
+    setCrop((prev) => clampCropState(prev, frameSize, effectiveDims));
+    settlePolaroidForCrop();
+    setIsCropMode(true);
+  }, [photoLoadError, localPhotoUrl, user?.foto_url, crop, imageNaturalSize, frameSize, settlePolaroidForCrop]);
+
   const handlePhotoPointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
-    if (!isCropMode) return;
+    if (!isCropMode || isSavingCrop) return;
     e.preventDefault();
     e.stopPropagation();
     isPanningRef.current = true;
     panStartRef.current = {
       x: e.clientX,
       y: e.clientY,
-      origX: crop.offsetX,
-      origY: crop.offsetY,
+      startCrop: crop,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePhotoPointerMove = (e: React.PointerEvent<HTMLImageElement>) => {
-    if (!isCropMode || !isPanningRef.current) return;
+    if (!isCropMode || !isPanningRef.current || isSavingCrop) return;
     e.preventDefault();
     e.stopPropagation();
     const dx = e.clientX - panStartRef.current.x;
     const dy = e.clientY - panStartRef.current.y;
-
-    const angle = 2.4 * (Math.PI / 180);
-    const localDx = dx * Math.cos(angle) - dy * Math.sin(angle);
-    const localDy = dx * Math.sin(angle) + dy * Math.cos(angle);
-
-    const nextX = Math.max(-45, Math.min(45, panStartRef.current.origX + localDx * 0.45));
-    const nextY = Math.max(-45, Math.min(45, panStartRef.current.origY + localDy * 0.45));
-
-    setCrop((prev) => ({
-      ...prev,
-      offsetX: Math.round(nextX * 10) / 10,
-      offsetY: Math.round(nextY * 10) / 10,
-    }));
+    const effectiveDims = imageNaturalSize || frameSize;
+    const nextCrop = panCropStateByDelta(
+      panStartRef.current.startCrop,
+      dx,
+      dy,
+      -2.4,
+      frameSize,
+      effectiveDims
+    );
+    setCrop(nextCrop);
   };
 
   const handlePhotoPointerUp = (e: React.PointerEvent<HTMLImageElement>) => {
@@ -508,12 +561,60 @@ export default function MyDeskPage() {
     }
   };
 
-  const handleConfirmCrop = () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(cropStorageKey, JSON.stringify(crop));
-    }
+  const handleCancelCrop = () => {
+    if (isSavingCrop) return;
+    const savedUrl = user?.foto_url || null;
+    clearPendingUpload();
+    setPhotoLoadError(false);
+    setLocalPhotoUrl(savedUrl);
+    setCrop(cropSnapshotRef.current);
     setIsCropMode(false);
-    showToast("Photo framing saved", "success");
+  };
+
+  const handleConfirmCrop = async () => {
+    if (isSavingCrop) return;
+
+    const savedUrl = user?.foto_url || null;
+    if (!pendingUploadFile && areCropStatesEqual(crop, cropSnapshotRef.current) && savedUrl) {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(cropStorageKey, JSON.stringify(crop));
+      }
+      setIsCropMode(false);
+      return;
+    }
+
+    const img = photoImgRef.current;
+    if (!img || !img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+      showToast("Portrait image is still loading. Please try again in a moment.", "error");
+      return;
+    }
+
+    try {
+      setIsSavingCrop(true);
+      setIsUploadingPhoto(true);
+      const croppedFile = await renderCroppedPhotoFile(img, crop, frameSize, 640);
+      const formData = new FormData();
+      formData.append("avatar", croppedFile);
+
+      const response: any = await api.profile.uploadAvatar(formData);
+      clearPendingUpload();
+      const nextUrl = response?.foto_url || savedUrl;
+      setPhotoLoadError(false);
+      setImageNaturalSize(null);
+      setLocalPhotoUrl(nextUrl);
+      setCrop(DEFAULT_PROFILE_PHOTO_CROP);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(cropStorageKey, JSON.stringify(DEFAULT_PROFILE_PHOTO_CROP));
+      }
+      setIsCropMode(false);
+      await refreshUser();
+      showToast("Portrait saved", "success");
+    } catch (err: any) {
+      showToast(err?.message || "Could not save cropped portrait.", "error");
+    } finally {
+      setIsSavingCrop(false);
+      setIsUploadingPhoto(false);
+    }
   };
 
   // ==========================================================================
@@ -573,15 +674,16 @@ export default function MyDeskPage() {
   const handleSelectDefaultAvatar = async (avatar: DefaultAvatarItem) => {
     try {
       setIsUploadingPhoto(true);
+      clearPendingUpload();
       const response = await api.profile.selectDefaultAvatar(avatar.id);
       const nextUrl = response?.foto_url || avatar.url;
       setPhotoLoadError(false);
+      setImageNaturalSize(null);
       setLocalPhotoUrl(nextUrl);
-      const resetCrop: PolaroidCropState = { offsetX: 0, offsetY: 0, scale: 1 };
-      setCrop(resetCrop);
+      setCrop(DEFAULT_PROFILE_PHOTO_CROP);
       setIsCropMode(false);
       if (typeof window !== "undefined") {
-        window.localStorage.setItem(cropStorageKey, JSON.stringify(resetCrop));
+        window.localStorage.setItem(cropStorageKey, JSON.stringify(DEFAULT_PROFILE_PHOTO_CROP));
       }
       await refreshUser();
       showToast("Portrait updated", "success");
@@ -594,6 +696,20 @@ export default function MyDeskPage() {
   };
 
   const activePhotoUrl = photoLoadError ? null : localPhotoUrl || user?.foto_url || null;
+  const cropLayout = imageNaturalSize ? computeCropLayout(crop, frameSize, imageNaturalSize) : null;
+
+  useEffect(() => {
+    const img = photoImgRef.current;
+    if (!activePhotoUrl) {
+      setImageNaturalSize(null);
+      return;
+    }
+    if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      setImageNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+    } else {
+      setImageNaturalSize(null);
+    }
+  }, [activePhotoUrl]);
   const fullUserName = user?.nome || nameValue || "NAME";
   const polaroidCaptionText = formatPolaroidCaption(fullUserName);
 
@@ -633,6 +749,7 @@ export default function MyDeskPage() {
           setPhotoLoadError(false);
           fileInputRef.current?.click();
         }}
+        onAdjustCurrentPhoto={handleStartAdjustCurrentPhoto}
         onConfirmDefaultAvatar={handleSelectDefaultAvatar}
       />
 
@@ -697,19 +814,37 @@ export default function MyDeskPage() {
               {/* Physical Polaroid Card */}
               <div className="desk-polaroid-card">
                 {/* Layer 1: Exact Inner Rectangular Photo Window */}
-                <div className="polaroid-inner-photo-window">
+                <div ref={photoWindowRef} className="polaroid-inner-photo-window">
                   {activePhotoUrl ? (
                     <img
+                      ref={photoImgRef}
                       src={activePhotoUrl}
                       alt={user?.nome ? `${user.nome} portrait` : "User portrait"}
-                      className={`polaroid-user-photo ${isCropMode ? "is-repositioning" : ""}`}
-                      style={{
-                        objectPosition: `${50 + crop.offsetX}% ${50 + crop.offsetY}%`,
-                        transform: `translate(${crop.offsetX * 0.65}%, ${crop.offsetY * 0.65}%) scale(${crop.scale})`,
+                      className={`polaroid-user-photo ${cropLayout ? "" : "polaroid-user-photo--fallback"} ${
+                        isCropMode ? "is-repositioning" : ""
+                      }`}
+                      style={
+                        cropLayout
+                          ? {
+                              width: `${cropLayout.displayedWidth}px`,
+                              height: `${cropLayout.displayedHeight}px`,
+                              transform: `translate(-50%, -50%) translate3d(${cropLayout.tx}px, ${cropLayout.ty}px, 0)`,
+                            }
+                          : undefined
+                      }
+                      onLoad={(e) => {
+                        const target = e.currentTarget;
+                        if (target.naturalWidth > 0 && target.naturalHeight > 0) {
+                          setImageNaturalSize({
+                            width: target.naturalWidth,
+                            height: target.naturalHeight,
+                          });
+                        }
                       }}
                       onPointerDown={handlePhotoPointerDown}
                       onPointerMove={handlePhotoPointerMove}
                       onPointerUp={handlePhotoPointerUp}
+                      onPointerCancel={handlePhotoPointerUp}
                       onError={() => setPhotoLoadError(true)}
                       draggable={false}
                     />
@@ -733,13 +868,13 @@ export default function MyDeskPage() {
                     </div>
                   )}
 
-                  {/* Subtle hover pill to adjust crop or change photo */}
+                  {/* Subtle hover pill to adjust crop */}
                   {activePhotoUrl && !isCropMode && (
                     <span
                       className="polaroid-window-hover-pill"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setIsCropMode(true);
+                        handleStartAdjustCurrentPhoto();
                       }}
                       style={{ pointerEvents: "auto" }}
                       title="Reposition or zoom portrait"
@@ -817,34 +952,37 @@ export default function MyDeskPage() {
                   <span>Zoom</span>
                   <input
                     type="range"
-                    min={1}
-                    max={2.2}
-                    step={0.05}
-                    value={crop.scale}
-                    onChange={(e) =>
-                      setCrop((prev) => ({ ...prev, scale: parseFloat(e.target.value) }))
-                    }
+                    min={MIN_CROP_ZOOM}
+                    max={MAX_CROP_ZOOM}
+                    step={0.02}
+                    value={crop.zoom}
+                    disabled={isSavingCrop}
+                    onChange={(e) => {
+                      const nextZoom = parseFloat(e.target.value);
+                      const effectiveDims = imageNaturalSize || frameSize;
+                      setCrop((prev) => zoomCropState(prev, nextZoom, frameSize, effectiveDims));
+                    }}
                     className="polaroid-crop-zoom-slider"
                     aria-label="Photo zoom level"
                   />
+                  <span className="polaroid-crop-zoom-value">{Math.round(crop.zoom * 100)}%</span>
                 </div>
                 <div className="polaroid-crop-actions">
                   <button
                     type="button"
                     className="polaroid-crop-btn secondary"
-                    onClick={() => {
-                      setIsCropMode(false);
-                      setIsAvatarPickerOpen(true);
-                    }}
+                    onClick={handleCancelCrop}
+                    disabled={isSavingCrop}
                   >
-                    New Photo
+                    Cancel
                   </button>
                   <button
                     type="button"
                     className="polaroid-crop-btn"
                     onClick={handleConfirmCrop}
+                    disabled={isSavingCrop}
                   >
-                    Confirm Crop
+                    {isSavingCrop ? "Saving…" : "Confirm Crop"}
                   </button>
                 </div>
               </div>

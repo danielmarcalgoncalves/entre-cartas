@@ -82,7 +82,7 @@ export default function DailyPromptCard() {
         </div>
 
         <div className="daily-prompt-emblem" aria-hidden="true">
-          <PromptCategoryEmblem slug={dailyPrompt?.slug} size={56} />
+          <PromptCategoryEmblem slug={dailyPrompt?.slug} size={44} />
         </div>
 
         <div className="daily-prompt-front-copy">
@@ -184,7 +184,7 @@ export default function DailyPromptCard() {
           damping={20}
           width="100%"
           height="100%"
-          radius={22}
+          radius={18}
           background={visual.primaryColor}
           color={visual.coverTextColor}
           shadow

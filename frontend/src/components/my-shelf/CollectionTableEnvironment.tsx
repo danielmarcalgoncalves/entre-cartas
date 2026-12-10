@@ -480,7 +480,7 @@ export default function CollectionTableEnvironment({
         />
       )}
 
-      {/* Primary Write & View 3D Action Dock Directly Below the Focused Journal */}
+      {/* Primary Write, View & Edit Cover Action Dock Directly Below the Focused Journal */}
       {selectedJournal && selectedTransform && (
         <CollectionSelectedActions
           journal={selectedJournal}

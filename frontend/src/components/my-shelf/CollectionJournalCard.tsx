@@ -93,7 +93,7 @@ function CollectionJournalCardInner({
         aria-pressed={isSelected}
         aria-label={
           isSelected
-            ? `Focused journal "${item.title}" — choose Write or View 3D below`
+            ? `Focused journal "${item.title}" — choose Write, View, or Edit Cover below`
             : `Journal "${item.title}" — ${item.pageCount} ${
                 item.pageCount === 1 ? "page" : "pages"
               }. Click to bring forward`
