@@ -27,6 +27,10 @@ import {
 } from "@/lib/journal-storage";
 import { registerJournalNavigationGuard } from "@/lib/journal-navigation-guard";
 import {
+  buildJournalReturnHref,
+  type JournalEditorReturnMode,
+} from "@/lib/journal-cover-navigation";
+import {
   COVER_CANVAS_HEIGHT,
   COVER_CANVAS_WIDTH,
   COVER_MAX_ELEMENTS,
@@ -99,12 +103,16 @@ export interface JournalCoverEditorProps {
   notebookIdParam?: string | null;
   createModeParam?: boolean;
   fromParam?: string | null;
+  returnModeParam?: JournalEditorReturnMode | null;
+  returnPageParam?: number | null;
 }
 
 export default function JournalCoverEditor({
   notebookIdParam,
   createModeParam = false,
   fromParam = null,
+  returnModeParam = null,
+  returnPageParam = null,
 }: JournalCoverEditorProps) {
   const router = useRouter();
   const { user, loading: authLoading, isPro } = useAuth();
@@ -557,17 +565,14 @@ export default function JournalCoverEditor({
   );
 
   const resolveReturnDestination = useCallback(
-    (createdNotebookId?: string) => {
-      if (fromParam === "my-shelf" || fromParam === "my-collection") return "/my-shelf";
-      if (fromParam === "journal") {
-        return createdNotebookId
-          ? `/journal?notebook=${encodeURIComponent(createdNotebookId)}`
-          : "/journal";
-      }
-      if (fromParam === "my-desk") return "/my-desk";
-      return "/my-desk";
-    },
-    [fromParam]
+    (createdNotebookId?: string) =>
+      buildJournalReturnHref({
+        from: fromParam,
+        notebookId: createdNotebookId ?? notebook?.id ?? notebookIdParam,
+        returnMode: returnModeParam,
+        returnPage: returnPageParam,
+      }),
+    [fromParam, notebook?.id, notebookIdParam, returnModeParam, returnPageParam]
   );
 
   const handleSaveCover = useCallback(async (): Promise<boolean> => {

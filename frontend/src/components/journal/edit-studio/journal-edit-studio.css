@@ -249,6 +249,12 @@
   background: rgba(207, 169, 111, 0.09);
 }
 
+.edit-rail-btn:focus-visible,
+.edit-rail-collapse-btn:focus-visible {
+  outline: 2px solid #cfa96f;
+  outline-offset: -2px;
+}
+
 .edit-rail-btn.is-active {
   color: #f7e4bf;
   background: rgba(173, 91, 48, 0.22);
@@ -264,6 +270,12 @@
 [data-theme="light"] .edit-rail-collapse-btn:hover {
   color: #3e2b18;
   background: rgba(140, 72, 36, 0.09);
+}
+
+[data-theme="light"] .edit-rail-btn:focus-visible,
+[data-theme="light"] .edit-rail-collapse-btn:focus-visible {
+  outline: 2px solid #8c4824;
+  outline-offset: -2px;
 }
 
 [data-theme="light"] .edit-rail-btn.is-active {

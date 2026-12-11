@@ -92,6 +92,7 @@ export interface JournalEditSidebarProps {
   onDuplicateElement: () => void;
   onDeleteElement: () => void;
   onSelectPaper: (paperId: string, color: string) => void;
+  onEditCover?: () => void;
 }
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -246,6 +247,7 @@ export default function JournalEditSidebar({
   onDuplicateElement,
   onDeleteElement,
   onSelectPaper,
+  onEditCover,
 }: JournalEditSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -1188,6 +1190,34 @@ export default function JournalEditSidebar({
               </button>
             );
           })}
+          {onEditCover && (
+            <button
+              type="button"
+              className="edit-rail-btn edit-rail-btn--edit-cover"
+              onClick={onEditCover}
+              title="Edit Cover"
+              aria-label="Edit Cover"
+            >
+              <span className="edit-rail-icon">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
+                  <path d="M12 8h4" />
+                  <path d="M10 12h6" />
+                </svg>
+              </span>
+              <span className="edit-rail-label">Edit Cover</span>
+            </button>
+          )}
         </div>
 
         <button

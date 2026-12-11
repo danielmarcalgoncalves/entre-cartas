@@ -21,6 +21,7 @@ import {
   guardJournalNavigation,
   registerJournalNavigationGuard,
 } from "@/lib/journal-navigation-guard";
+import { buildCoverEditorHref } from "@/lib/journal-cover-navigation";
 import {
   createJournalTextBlock,
   type JournalAttachment,
@@ -1118,8 +1119,10 @@ export default function JournalEditor() {
       if (urlTargetKey) {
         appliedUrlNotebookRef.current = urlTargetKey;
       }
-      if (shouldApplyUrlNotebook && urlMode === "writing") {
+      if (shouldApplyUrlNotebook && (urlMode === "writing" || urlMode === "write")) {
         setDesktopEditorMode("writing");
+      } else if (shouldApplyUrlNotebook && urlMode === "edit") {
+        setDesktopEditorMode("edit");
       }
       if (userOnlyNotebooks.length > 0) {
         let savedActiveId: string | null = null;
@@ -2383,6 +2386,53 @@ export default function JournalEditor() {
 
     proceedTo3D();
   }, [activeNotebookId, guardPendingPhotoPreview, router]);
+
+  const handleEditCover = useCallback(() => {
+    const proceedToCoverEditor = () => {
+      playPaperSound();
+      if (activeNotebookId) {
+        try {
+          window.localStorage.setItem(ACTIVE_NOTEBOOK_ID_KEY, activeNotebookId);
+        } catch {}
+      }
+      try {
+        window.localStorage.setItem(
+          ACTIVE_NOTEBOOK_PAGE_KEY,
+          String(currentPageIndex)
+        );
+      } catch {}
+      const target = buildCoverEditorHref({
+        notebookId: activeNotebookId,
+        mode: desktopEditorMode,
+        pageIndex: currentPageIndex,
+      });
+      void guardJournalNavigation(() => {
+        router.push(target);
+      });
+    };
+
+    if (pendingPhotoPreviewRef.current) {
+      guardPendingPhotoPreview(
+        {
+          title: "Edit Cover with an active preview?",
+          description: `Unconfirmed preview "${pendingPhotoPreviewRef.current.sourceLabel}" is not saved to your page until added.`,
+          confirmLabel: "Add to Page & Edit Cover",
+          discardLabel: "Discard Preview & Edit Cover",
+          stayLabel: "Keep Previewing",
+        },
+        proceedToCoverEditor
+      );
+      return;
+    }
+
+    proceedToCoverEditor();
+  }, [
+    activeNotebookId,
+    currentPageIndex,
+    desktopEditorMode,
+    guardPendingPhotoPreview,
+    router,
+  ]);
 
   const handleChangePageAttachments = (nextAttachments: JournalAttachment[], commit = true) => {
     const curPage = latestStateRef.current.cadernoPaginas[latestStateRef.current.currentPageIndex];
@@ -4431,6 +4481,7 @@ export default function JournalEditor() {
                 tipoPapel: paperId,
               });
             }}
+            onEditCover={handleEditCover}
           />
         ) : isFocusModeActive ? (
           hasActiveWritingPrompt && inspirationState.activePrompt && !inspirationState.isHidden ? (
@@ -5005,6 +5056,31 @@ export default function JournalEditor() {
                 </button>
 
                 <button
+                  type="button"
+                  className="writing-wing-view-btn writing-wing-edit-cover-btn"
+                  onClick={handleEditCover}
+                  title="Edit the cover of this journal"
+                  aria-label="Edit Cover"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
+                    <path d="M12 8h4" />
+                    <path d="M10 12h6" />
+                  </svg>
+                  <span>Edit Cover</span>
+                </button>
+
+                <button
                   ref={journalWritingSaveRef}
                   type="button"
                   className="sober-save-btn writing-wing-save-btn"
@@ -5564,6 +5640,7 @@ export default function JournalEditor() {
           editorMode={desktopEditorMode}
           onSwitchEditorMode={handleSwitchDesktopMode}
           onViewJournal3D={handleViewJournal3D}
+          onEditCover={handleEditCover}
           onPullInspiration={sortearInspiracao}
           onToggleLikePage={
             isGuestMode

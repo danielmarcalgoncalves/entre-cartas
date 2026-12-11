@@ -3,12 +3,18 @@
 import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import JournalCoverEditor from "@/components/cover/JournalCoverEditor";
+import {
+  parseCoverEditorReturnMode,
+  parseCoverEditorReturnPage,
+} from "@/lib/journal-cover-navigation";
 
 function CoverEditorRouteInner() {
   const searchParams = useSearchParams();
   const notebookId = searchParams.get("id");
   const createMode = searchParams.get("create") === "1";
   const fromSource = searchParams.get("from");
+  const returnMode = parseCoverEditorReturnMode(searchParams.get("mode"));
+  const returnPage = parseCoverEditorReturnPage(searchParams.get("page"));
 
   return (
     <div className="home-journal-experience">
@@ -16,6 +22,8 @@ function CoverEditorRouteInner() {
         notebookIdParam={notebookId}
         createModeParam={createMode}
         fromParam={fromSource}
+        returnModeParam={returnMode}
+        returnPageParam={returnPage}
       />
     </div>
   );

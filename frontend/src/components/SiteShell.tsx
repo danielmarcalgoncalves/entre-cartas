@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
@@ -42,13 +42,12 @@ const navItems: NavItem[] = [
     ),
   },
   {
-    href: "/cover-editor",
-    label: "Edit Cover",
+    href: "/discover",
+    label: "Inspiration",
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5a2.5 2.5 0 0 1 0-5H19" />
-        <path d="M12 8h4" />
-        <path d="M10 12h6" />
+        <circle cx="12" cy="12" r="9" />
+        <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" />
       </svg>
     ),
   },
@@ -71,21 +70,10 @@ const navItems: NavItem[] = [
       </svg>
     ),
   },
-  {
-    href: "/discover",
-    label: "Inspirations",
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" />
-      </svg>
-    ),
-  },
 ];
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { user, loading, isPro, isAdmin, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const isLight = theme === "light";
@@ -100,7 +88,6 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   const headerRef = useRef<HTMLElement | null>(null);
   const myCollectionLinkRef = useRef<HTMLAnchorElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const isSidebarExpanded = isHovered || isFocusedInside || isPinnedOpen;
   const isSidebarExpandedRef = useRef(isSidebarExpanded);
@@ -585,51 +572,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             </div>
           </nav>
 
-          {/* 4. Bottom Controls: Search & Sign In / Account */}
+          {/* 4. Bottom Controls: Sign In / Account */}
           <div className="sidebar-bottom-actions">
-            <form
-              className="header-search"
-              action="/discover"
-              method="get"
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const q = searchInputRef.current?.value?.trim() || "";
-                const target = q ? `/discover?q=${encodeURIComponent(q)}` : "/discover";
-                void guardJournalNavigation(() => {
-                  router.push(target);
-                });
-              }}
-              onClick={() => {
-                if (!isSidebarExpanded) {
-                  setIsPinnedOpen(true);
-                  setTimeout(() => searchInputRef.current?.focus(), 60);
-                }
-              }}
-            >
-              <button
-                type="submit"
-                aria-label="Search"
-                title="Search archive"
-                onClick={(e) => {
-                  if (!isSidebarExpanded) {
-                    e.preventDefault();
-                    setIsPinnedOpen(true);
-                    setTimeout(() => searchInputRef.current?.focus(), 60);
-                  }
-                }}
-              >
-                ⌕
-              </button>
-              <input
-                ref={searchInputRef}
-                name="q"
-                aria-label="Search inspirations"
-                placeholder="search archive..."
-                className="sidebar-collapsible-content"
-              />
-            </form>
-
             {user ? (
               <div className="sidebar-auth-box">
                 <span

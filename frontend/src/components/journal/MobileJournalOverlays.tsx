@@ -29,6 +29,7 @@ interface MobileJournalOverlaysProps {
   editorMode?: "edit" | "writing";
   onSwitchEditorMode?: (mode: "edit" | "writing") => void;
   onViewJournal3D?: () => void;
+  onEditCover?: () => void;
   onPullInspiration?: () => void;
   onToggleLikePage?: () => void;
   isTogglingLike?: boolean;
@@ -39,8 +40,9 @@ interface MobileJournalOverlaysProps {
 const NAV_ITEMS = [
   { href: "/my-desk", label: "My Desk" },
   { href: "/journal", label: "Journal", active: true },
+  { href: "/discover", label: "Inspiration" },
   { href: "/my-shelf", label: "My Collection" },
-  { href: "/discover", label: "Inspirations" },
+  { href: "/liked-pages", label: "Liked Pages" },
 ];
 
 export default function MobileJournalOverlays({
@@ -65,6 +67,7 @@ export default function MobileJournalOverlays({
   editorMode = "edit",
   onSwitchEditorMode,
   onViewJournal3D,
+  onEditCover,
   onPullInspiration,
   onToggleLikePage,
   isTogglingLike = false,
@@ -280,10 +283,14 @@ export default function MobileJournalOverlays({
                   className="mobile-nav-item"
                   onClick={() => {
                     onCloseOverlay();
-                    onNavigate("/cover-editor");
+                    if (onEditCover) {
+                      onEditCover();
+                    } else {
+                      onNavigate("/cover-editor");
+                    }
                   }}
                 >
-                  <span>Cover Editor</span>
+                  <span>Edit Cover</span>
                 </button>
 
                 <div className="mobile-overlay-pair-row">
