@@ -1,9 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import FlipCard from "@/components/inspiration/FlipCard";
 import PromptCategoryEmblem from "@/components/inspiration/PromptCategoryEmblem";
+import GuestSavePromptModal from "@/components/GuestSavePromptModal";
+import JournalSelectionModal from "@/components/journal/JournalSelectionModal";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  computeServerClockOffset,
+  getAuthoritativeUtcNow,
+  scheduleNextUtcMidnightRefresh,
+} from "@/lib/daily-prompt-clock";
 import {
   getPromptCategoryCssVars,
   getPromptCategoryVisual,
@@ -11,59 +19,126 @@ import {
 import {
   buildJournalWritePromptHref,
   getDailyPrompt,
+  getUtcDateKey,
   type JournalPrompt,
 } from "@/lib/prompts";
+import { api } from "@/services/api";
 
-function formatDeskPromptDate(date: Date): string {
+function formatDeskPromptUtcDate(date: Date): string {
   return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
 }
 
 /**
  * Interactive daily reflection prompt card displayed on My Desk beside the leather notebook.
- * Always resolves deterministically from the user's local calendar date via prompts.json.
+ * Uses the backend's authoritative UTC time and a global 100-day rotation across all 10 categories
+ * so every user receives the exact same prompt each UTC day.
  */
 export default function DailyPromptCard() {
   const router = useRouter();
+  const { user } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [dailyPrompt, setDailyPrompt] = useState<JournalPrompt | null>(null);
   const [dateBadge, setDateBadge] = useState<string>("DAILY REFLECTION");
   const [isFlipped, setIsFlipped] = useState(false);
+  const [journalModalOpen, setJournalModalOpen] = useState(false);
+  const [guestPromptOpen, setGuestPromptOpen] = useState(false);
+
+  const clockOffsetRef = useRef(0);
+  const lastSyncedAtRef = useRef(0);
+  const lastUtcDateKeyRef = useRef("");
+
+  const applyPromptFromClock = useCallback(() => {
+    const utcNow = getAuthoritativeUtcNow(clockOffsetRef.current);
+    lastUtcDateKeyRef.current = getUtcDateKey(utcNow);
+    setDailyPrompt(getDailyPrompt(utcNow));
+    setDateBadge(`DAILY REFLECTION · ${formatDeskPromptUtcDate(utcNow).toUpperCase()}`);
+  }, []);
 
   useEffect(() => {
-    const syncDailyPrompt = () => {
-      const now = new Date();
-      setDailyPrompt(getDailyPrompt(now));
-      setDateBadge(`DAILY REFLECTION · ${formatDeskPromptDate(now).toUpperCase()}`);
+    let active = true;
+    let disposeSchedule: (() => void) | null = null;
+
+    const rearmMidnightSchedule = () => {
+      if (!active) return;
+      disposeSchedule?.();
+      disposeSchedule = scheduleNextUtcMidnightRefresh({
+        getNow: () => getAuthoritativeUtcNow(clockOffsetRef.current),
+        onBoundary: () => {
+          if (!active) return;
+          applyPromptFromClock();
+          void syncFromServerTime(false);
+        },
+      });
     };
 
-    syncDailyPrompt();
+    const syncFromServerTime = async (rearmAfter = true) => {
+      try {
+        const clientBeforeMs = Date.now();
+        const serverTime = await api.time.getUtcTime();
+        const clientAfterMs = Date.now();
+        if (!active) return;
+        if (serverTime?.utcTimestamp) {
+          const midpointMs = Math.round((clientBeforeMs + clientAfterMs) / 2);
+          clockOffsetRef.current = computeServerClockOffset(
+            serverTime.utcTimestamp,
+            midpointMs
+          );
+          lastSyncedAtRef.current = clientAfterMs;
+        }
+      } catch {
+        // Keep existing offset / client UTC fallback if server time is transiently unreachable
+      }
+
+      if (!active) return;
+      applyPromptFromClock();
+      if (rearmAfter) {
+        rearmMidnightSchedule();
+      }
+    };
+
+    applyPromptFromClock();
     setMounted(true);
+    rearmMidnightSchedule();
+    void syncFromServerTime(true);
 
-    // Refresh automatically if the tab remains open across local midnight
-    const now = new Date();
-    const nextMidnight = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-      0,
-      0,
-      2
-    );
-    const msUntilMidnight = Math.max(1000, nextMidnight.getTime() - now.getTime());
-    const timer = window.setTimeout(syncDailyPrompt, msUntilMidnight);
-    const handleVisibility = () => {
-      if (!document.hidden) syncDailyPrompt();
+    const handleResume = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const prevKey = lastUtcDateKeyRef.current;
+      const utcNow = getAuthoritativeUtcNow(clockOffsetRef.current);
+      const currentKey = getUtcDateKey(utcNow);
+      const staleClock = Date.now() - lastSyncedAtRef.current > 15 * 60 * 1000;
+
+      applyPromptFromClock();
+      if (currentKey !== prevKey || staleClock) {
+        void syncFromServerTime(true);
+      } else {
+        rearmMidnightSchedule();
+      }
     };
-    document.addEventListener("visibilitychange", handleVisibility);
+
+    document.addEventListener("visibilitychange", handleResume);
+    window.addEventListener("focus", handleResume);
 
     return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", handleVisibility);
+      active = false;
+      disposeSchedule?.();
+      document.removeEventListener("visibilitychange", handleResume);
+      window.removeEventListener("focus", handleResume);
     };
-  }, []);
+  }, [applyPromptFromClock]);
+
+  const handleWriteAboutTheme = () => {
+    if (!dailyPrompt) return;
+    if (!user?.id) {
+      setGuestPromptOpen(true);
+      return;
+    }
+    setJournalModalOpen(true);
+  };
 
   const visual = getPromptCategoryVisual(dailyPrompt?.slug);
   const categoryVars = getPromptCategoryCssVars(dailyPrompt?.slug);
@@ -138,11 +213,11 @@ export default function DailyPromptCard() {
               type="button"
               className="daily-prompt-write-btn"
               data-flip-ignore=""
-              aria-label={`Write About This Theme — open Journal in Writing Mode with prompt #${dailyPrompt.id}`}
+              aria-label={`Write About This Theme — choose a Journal to write in Writing Mode with prompt #${dailyPrompt.id}`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                router.push(buildJournalWritePromptHref(dailyPrompt.id));
+                handleWriteAboutTheme();
               }}
             >
               <span>Write About This Theme</span>
@@ -198,6 +273,28 @@ export default function DailyPromptCard() {
           className="desk-daily-prompt-flipcard"
         />
       </div>
+
+      <JournalSelectionModal
+        isOpen={journalModalOpen}
+        prompt={dailyPrompt}
+        onClose={() => setJournalModalOpen(false)}
+        onSelectJournal={(notebook) => {
+          setJournalModalOpen(false);
+          if (!dailyPrompt) return;
+          router.push(
+            buildJournalWritePromptHref(dailyPrompt.id, {
+              notebookId: notebook.id,
+              target: "next-blank",
+            })
+          );
+        }}
+      />
+
+      <GuestSavePromptModal
+        isOpen={guestPromptOpen}
+        onClose={() => setGuestPromptOpen(false)}
+        variant="notebook-open"
+      />
     </div>
   );
 }

@@ -95,6 +95,10 @@ import {
   splitJournalPagesRecursive,
 } from "@/lib/journal-page-layout";
 import {
+  getCanonicalPageNumber,
+  resolveNextUnwrittenPage,
+} from "@/lib/journal-next-page";
+import {
   applyOptimisticPageLike,
   LIKED_HEART_WIGGLE_DURATION_MS,
   resolveTargetPageIndex,
@@ -1082,6 +1086,7 @@ export default function JournalEditor() {
     let urlPageId: string | null = null;
     let urlPageIndex: number | null = null;
     let urlMode: string | null = null;
+    let urlTarget: string | null = null;
     let shouldOpenCreate = false;
 
     if (typeof window !== "undefined") {
@@ -1090,6 +1095,7 @@ export default function JournalEditor() {
         urlNotebookId = params.get("notebook");
         urlPageId = params.get("pageId");
         urlMode = params.get("mode");
+        urlTarget = params.get("target");
         const pageParam = params.get("page");
         if (pageParam !== null && !Number.isNaN(Number(pageParam))) {
           urlPageIndex = Number(pageParam);
@@ -1107,7 +1113,7 @@ export default function JournalEditor() {
     }
 
     const urlTargetKey = urlNotebookId
-      ? `${urlNotebookId}::${urlPageId || ""}::${urlPageIndex ?? ""}`
+      ? `${urlNotebookId}::${urlPageId || ""}::${urlPageIndex ?? ""}::${urlTarget || ""}`
       : null;
     const currentId = activeNotebookIdRef.current;
     const notebookAindaExiste = userOnlyNotebooks.some((n: Notebook) => n.id === currentId);
@@ -1116,9 +1122,6 @@ export default function JournalEditor() {
 
     if (!hasInitialLoadedRef.current || !notebookAindaExiste || shouldApplyUrlNotebook) {
       hasInitialLoadedRef.current = true;
-      if (urlTargetKey) {
-        appliedUrlNotebookRef.current = urlTargetKey;
-      }
       if (shouldApplyUrlNotebook && (urlMode === "writing" || urlMode === "write")) {
         setDesktopEditorMode("writing");
       } else if (shouldApplyUrlNotebook && urlMode === "edit") {
@@ -1137,6 +1140,12 @@ export default function JournalEditor() {
         } catch {}
 
         const preferredId = urlNotebookId || savedActiveId;
+        const matchedUrlNotebook = Boolean(
+          urlNotebookId && userOnlyNotebooks.some((n: Notebook) => n.id === urlNotebookId)
+        );
+        if (urlTargetKey && matchedUrlNotebook) {
+          appliedUrlNotebookRef.current = urlTargetKey;
+        }
         const targetActiveId = userOnlyNotebooks.some((n: Notebook) => n.id === preferredId)
           ? (preferredId as string)
           : userOnlyNotebooks[0].id;
@@ -1154,20 +1163,32 @@ export default function JournalEditor() {
           confirmedSnapshotsRef.current[targetActiveId] =
             buildSnapshotFromWrittenPages(paginasEscritas);
         }
-        const writtenPages =
-          paginasEscritas.length > 0 ? paginasEscritas : [createBlankPage()];
 
-        const safeIdx = resolveTargetPageIndex(writtenPages, {
-          pageId: urlPageId,
-          pageIndex: urlPageIndex ?? savedPageIdx,
-        });
+        let targetPages: NotebookPage[];
+        let safeIdx: number;
 
-        setCadernoPaginas(writtenPages);
+        if (urlTarget === "next-blank" && matchedUrlNotebook) {
+          const resolution = resolveNextUnwrittenPage(active?.paginas, () =>
+            createBlankPage()
+          );
+          targetPages = resolution.pages;
+          safeIdx = resolution.targetPageIndex;
+          setDesktopEditorMode("writing");
+        } else {
+          targetPages =
+            paginasEscritas.length > 0 ? paginasEscritas : [createBlankPage()];
+          safeIdx = resolveTargetPageIndex(targetPages, {
+            pageId: urlPageId,
+            pageIndex: urlPageIndex ?? savedPageIdx,
+          });
+        }
+
+        setCadernoPaginas(targetPages);
         setCurrentPageIndex(safeIdx);
-        setCadernoTitulo(writtenPages[safeIdx]?.titulo || "");
-        setCadernoConteudo(writtenPages[safeIdx]?.conteudo || "");
-        setCadernoFavoritado(Boolean(writtenPages[safeIdx]?.favoritado));
-        applyPageFormatting(writtenPages[safeIdx]);
+        setCadernoTitulo(targetPages[safeIdx]?.titulo || "");
+        setCadernoConteudo(targetPages[safeIdx]?.conteudo || "");
+        setCadernoFavoritado(Boolean(targetPages[safeIdx]?.favoritado));
+        applyPageFormatting(targetPages[safeIdx]);
       } else {
         setActiveNotebookId("");
         const initialPage = createBlankPage();
@@ -1904,6 +1925,7 @@ export default function JournalEditor() {
   const currentPageAttachments = currentPageObj?.attachments ?? [];
   const currentPageStickers = currentPageObj?.stickers ?? [];
   const currentPageTextBlocks = currentPageObj?.textBlocks ?? [];
+  const displayPageNumber = getCanonicalPageNumber(cadernoPaginas, currentPageIndex);
 
   const getNextScrapbookZIndex = (
     attachmentsList: JournalAttachment[] = currentPageAttachments,
@@ -3948,7 +3970,10 @@ export default function JournalEditor() {
     const params = new URLSearchParams(rawSearch);
     const rawPrompt = params.get("prompt");
     const rawMode = params.get("mode");
-    if (rawPrompt === null && rawMode === null) return;
+    const rawTarget = params.get("target");
+    const rawNotebook = params.get("notebook");
+    if (rawPrompt === null && rawMode === null && rawTarget === null) return;
+    if (rawNotebook && activeNotebookId !== rawNotebook && notebooks.length === 0) return;
 
     handledIncomingSearchRef.current = rawSearch;
 
@@ -3986,6 +4011,7 @@ export default function JournalEditor() {
     try {
       params.delete("prompt");
       params.delete("mode");
+      params.delete("target");
       const remaining = params.toString();
       const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ""}${window.location.hash}`;
       window.history.replaceState(null, "", cleanUrl);
@@ -3996,6 +4022,7 @@ export default function JournalEditor() {
     isGuestMode,
     user?.id,
     activeNotebookId,
+    notebooks.length,
     isMobileViewport,
     recordRecentPromptId,
     setGuestSelectedPromptId,
@@ -4645,10 +4672,14 @@ export default function JournalEditor() {
                   className={`writing-sheet-card mode-caderno${
                     isStickerDropOverCanvas ? " is-sticker-drop-active" : ""
                   }`}
-                  style={{
-                    backgroundColor: sheetBgColor,
-                    color: inkColor,
-                  }}
+                  data-paper-tone={sheetBgId === "nocturne" ? "dark" : "light"}
+                  style={
+                    {
+                      backgroundColor: sheetBgColor,
+                      color: inkColor,
+                      "--journal-sheet-bg": sheetBgColor,
+                    } as React.CSSProperties
+                  }
                   onPointerDown={() => {
                     setEditingTextBlockId(null);
                     if (pendingPhotoPreviewRef.current) {
@@ -4781,6 +4812,15 @@ export default function JournalEditor() {
                     onChangeStickers={handleChangePageStickers}
                     onChangeTextBlocks={handleChangePageTextBlocks}
                   />
+                  <span
+                    className="journal-sheet-page-number"
+                    data-testid="journal-sheet-page-number"
+                    data-page-number={displayPageNumber}
+                    data-editor-mode={desktopEditorMode}
+                    aria-label={`Page ${displayPageNumber}`}
+                  >
+                    {displayPageNumber}
+                  </span>
                 </motion.div>
               </div>
             </div>

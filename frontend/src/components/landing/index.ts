@@ -6,6 +6,8 @@ export { LandingTitle } from "./LandingTitle";
 export type { LandingTitleProps } from "./LandingTitle";
 export { NotebookDisplay } from "./NotebookDisplay";
 export type { NotebookDisplayProps } from "./NotebookDisplay";
+export { LandingJournalShowcase } from "./LandingJournalShowcase";
+export type { LandingJournalShowcaseProps } from "./LandingJournalShowcase";
 export { TryItNowButton } from "./TryItNowButton";
 export type { TryItNowButtonProps } from "./TryItNowButton";
 export { GuestModeWelcomeScreen } from "./GuestModeWelcomeScreen";

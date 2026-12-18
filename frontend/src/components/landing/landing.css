@@ -373,6 +373,29 @@
   flex: 1 1 auto;
 }
 
+.landing-journal-showcase {
+  position: relative;
+  z-index: 10;
+  width: min(96vw, 1260px);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: auto 0;
+  flex: 1 1 auto;
+}
+
+.landing-journal-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(380px, 60vh, 640px);
+  max-height: 62svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .notebook-stage-wrap {
   position: relative;
   width: 100%;
@@ -945,6 +968,13 @@
 }
 
 /* Comprehensive Responsiveness & Performance */
+@media (max-width: 1024px) {
+  .landing-journal-stage {
+    height: clamp(340px, 56vh, 540px);
+    max-height: 58svh;
+  }
+}
+
 @media (max-width: 768px) {
   .hero {
     padding: 58px 10px 14px;
@@ -969,6 +999,10 @@
   }
   .notebook-stage-wrap {
     height: clamp(300px, 54vh, 460px);
+    max-height: none;
+  }
+  .landing-journal-stage {
+    height: clamp(300px, 50vh, 440px);
     max-height: none;
   }
   .torn-paper-banner {
@@ -1007,5 +1041,8 @@
   }
   .notebook-stage-wrap {
     height: clamp(250px, 46vh, 360px);
+  }
+  .landing-journal-stage {
+    height: clamp(250px, 44vh, 350px);
   }
 }

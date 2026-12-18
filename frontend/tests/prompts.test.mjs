@@ -51,6 +51,31 @@ function loadPromptsModule() {
   return moduleObj.exports;
 }
 
+function loadDailyPromptClockModule(promptsModule) {
+  const sourcePath = path.join(frontendDir, "src", "lib", "daily-prompt-clock.ts");
+  const sourceCode = fs.readFileSync(sourcePath, "utf8");
+
+  const transpiled = ts.transpileModule(sourceCode, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+  });
+
+  const moduleObj = { exports: {} };
+  const customRequire = (specifier) => {
+    if (specifier === "./prompts") {
+      return promptsModule;
+    }
+    return require(specifier);
+  };
+
+  const fn = new Function("exports", "require", "module", transpiled.outputText);
+  fn(moduleObj.exports, customRequire, moduleObj);
+  return moduleObj.exports;
+}
+
 test("prompts.json matches source prompt/prompts.json and parses cleanly", () => {
   const sourceJsonPath = path.join(repoRoot, "prompt", "prompts.json");
   const frontendJsonPath = path.join(frontendDir, "src", "data", "prompts.json");
@@ -177,35 +202,205 @@ test("getRandomPrompt excludes current & recent IDs, handles exhaustion, and nev
   assert.notEqual(fallbackPick.id, 42, "Fallback must avoid repeating the primary current prompt");
 });
 
-test("getDailyPrompt is deterministic per local calendar date and rotates without repeats across 100 days", () => {
+test("global 100-day prompt rotation visits all 10 categories in order per 10-day block without repeats until day 101", () => {
   const promptsLib = loadPromptsModule();
+  const cycleStartMs = Date.parse(promptsLib.GLOBAL_DAILY_PROMPT_CYCLE_START_UTC);
+  assert.ok(Number.isFinite(cycleStartMs), "GLOBAL_DAILY_PROMPT_CYCLE_START_UTC must be valid ISO UTC");
+  assert.equal(promptsLib.GLOBAL_DAILY_PROMPT_CYCLE_START_MS, cycleStartMs);
 
-  const morning = new Date(2026, 10, 28, 7, 15, 0);
-  const night = new Date(2026, 10, 28, 23, 59, 59);
-  const morningPrompt = promptsLib.getDailyPrompt(morning);
-  const nightPrompt = promptsLib.getDailyPrompt(night);
-  assert.equal(morningPrompt.id, nightPrompt.id, "Same calendar day must always return the same daily prompt");
-  assert.equal(promptsLib.getLocalDateKey(morning), "2026-11-28");
+  const seenPromptIds = new Set();
+  const categoryUseCount = new Map();
+  const dayPrompts = [];
 
-  const seen100Days = new Set();
-  let previousId = null;
-  for (let offset = 0; offset < 100; offset++) {
-    const dayDate = new Date(2026, 0, 1 + offset, 12, 0, 0);
+  for (let dayOffset = 0; dayOffset < 100; dayOffset++) {
+    const dayDate = new Date(cycleStartMs + dayOffset * 86_400_000 + 12 * 3_600_000);
     const p = promptsLib.getDailyPrompt(dayDate);
-    assert.ok(p && typeof p.id === "number");
-    assert.notEqual(p.id, previousId, `Day offset ${offset} must not repeat previous day's prompt`);
-    seen100Days.add(p.id);
-    previousId = p.id;
+    assert.ok(p && typeof p.id === "number", `Day ${dayOffset + 1} must resolve a valid prompt`);
+
+    const expectedCategory = CANONICAL_CATEGORIES[dayOffset % 10];
+    assert.equal(
+      p.slug,
+      expectedCategory.slug,
+      `Day ${dayOffset + 1} must use category "${expectedCategory.slug}", got "${p.slug}"`
+    );
+    assert.equal(
+      p.category,
+      expectedCategory.category,
+      `Day ${dayOffset + 1} must match canonical category name "${expectedCategory.category}"`
+    );
+
+    const expectedPromptInCategory = promptsLib.getPromptsByCategory(expectedCategory.slug)[
+      Math.floor(dayOffset / 10)
+    ];
+    assert.equal(
+      p.id,
+      expectedPromptInCategory.id,
+      `Day ${dayOffset + 1} must select prompt index ${Math.floor(dayOffset / 10)} in "${expectedCategory.slug}"`
+    );
+
+    assert.equal(
+      seenPromptIds.has(p.id),
+      false,
+      `Prompt #${p.id} repeated early on day ${dayOffset + 1}`
+    );
+    seenPromptIds.add(p.id);
+    categoryUseCount.set(p.slug, (categoryUseCount.get(p.slug) || 0) + 1);
+    dayPrompts.push(p);
   }
-  assert.equal(seen100Days.size, 100, "100 consecutive days must cover all 100 unique prompts");
+
+  // Every 10-day cycle contains each category exactly once in order
+  for (let block = 0; block < 10; block++) {
+    const blockSlugs = dayPrompts.slice(block * 10, block * 10 + 10).map((p) => p.slug);
+    assert.deepEqual(
+      blockSlugs,
+      CANONICAL_CATEGORIES.map((c) => c.slug),
+      `10-day block ${block + 1} must visit all 10 categories in exact canonical order`
+    );
+  }
+
+  // All 100 unique prompts used once, each category 10 times
+  assert.equal(seenPromptIds.size, 100, "First 100 days must cover all 100 unique prompts");
+  for (const { slug } of CANONICAL_CATEGORIES) {
+    assert.equal(categoryUseCount.get(slug), 10, `Category "${slug}" must appear 10 times in 100 days`);
+  }
+
+  // Day 100 (dayOffset=99) -> 10th prompt of Lighthearted & Fun (#100)
+  // Day 101 (dayOffset=100) -> restarts at Day 1 (#1, Daily Check-In)
+  const day100 = promptsLib.getDailyPrompt(new Date(cycleStartMs + 99 * 86_400_000));
+  const day101 = promptsLib.getDailyPrompt(new Date(cycleStartMs + 100 * 86_400_000));
+  assert.equal(day100.slug, "lighthearted-fun");
+  assert.equal(day100.id, 100);
+  assert.equal(day101.id, dayPrompts[0].id, "Day 101 must restart from the first prompt");
+  assert.equal(day101.slug, "daily-check-in");
 });
 
-test("buildJournalWritePromptHref builds Writing Mode Journal links only for valid prompt IDs", () => {
+test("getDailyPrompt uses UTC midnight boundaries and produces identical prompts across browser timezones", () => {
+  const promptsLib = loadPromptsModule();
+  const cycleStartMs = promptsLib.GLOBAL_DAILY_PROMPT_CYCLE_START_MS;
+
+  // Transition across UTC Day 10 (index 9) -> UTC Day 11 (index 10)
+  const beforeDay11Midnight = new Date(cycleStartMs + 10 * 86_400_000 - 1);
+  const exactDay11Midnight = new Date(cycleStartMs + 10 * 86_400_000);
+  const afterDay11Midnight = new Date(cycleStartMs + 10 * 86_400_000 + 1);
+
+  assert.equal(promptsLib.getUtcDateKey(beforeDay11Midnight), "2026-01-10");
+  assert.equal(promptsLib.getUtcDateKey(exactDay11Midnight), "2026-01-11");
+  assert.equal(promptsLib.getUtcDateKey(afterDay11Midnight), "2026-01-11");
+
+  const day10Prompt = promptsLib.getDailyPrompt(beforeDay11Midnight);
+  const day11AtMidnight = promptsLib.getDailyPrompt(exactDay11Midnight);
+  const day11AfterMidnight = promptsLib.getDailyPrompt(afterDay11Midnight);
+
+  assert.equal(day10Prompt.slug, "lighthearted-fun");
+  assert.equal(day11AtMidnight.slug, "daily-check-in");
+  assert.equal(day11AtMidnight.id, 2);
+  assert.equal(day11AfterMidnight.id, day11AtMidnight.id);
+
+  // Transition Days 99 -> 100 -> 101 at exact UTC midnight
+  const day99Ms = cycleStartMs + 98 * 86_400_000;
+  const day100Ms = cycleStartMs + 99 * 86_400_000;
+  const day101Ms = cycleStartMs + 100 * 86_400_000;
+  assert.equal(promptsLib.getDailyPrompt(new Date(day99Ms)).slug, "curiosity-big-ideas");
+  assert.equal(promptsLib.getDailyPrompt(new Date(day100Ms - 1)).id, 90);
+  assert.equal(promptsLib.getDailyPrompt(new Date(day100Ms)).id, 100);
+  assert.equal(promptsLib.getDailyPrompt(new Date(day101Ms - 1)).id, 100);
+  assert.equal(promptsLib.getDailyPrompt(new Date(day101Ms)).id, 1);
+
+  // Identical UTC instant expressed with different timezone offsets yields the exact same prompt
+  const tzInstants = [
+    "2026-12-15T23:30:00.000Z",
+    "2026-12-15T20:30:00.000-03:00",
+    "2026-12-15T11:30:00.000-12:00",
+    "2026-12-16T08:30:00.000+09:00",
+    "2026-12-16T13:30:00.000+14:00",
+  ];
+  const resolvedIds = tzInstants.map((iso) => promptsLib.getDailyPrompt(new Date(iso)).id);
+  assert.ok(
+    resolvedIds.every((id) => id === resolvedIds[0]),
+    "Different timezone representations of the same UTC instant must yield identical prompt"
+  );
+
+  // Refresh / multiple reads at same UTC day across different accounts produce identical result
+  assert.equal(
+    promptsLib.getDailyPrompt(new Date("2026-12-15T00:00:00.000Z")).id,
+    promptsLib.getDailyPrompt(new Date("2026-12-15T23:59:59.999Z")).id
+  );
+});
+
+test("daily-prompt-clock computes server UTC offset, schedules UTC midnight refresh, re-arms, and cleans up", () => {
+  const promptsLib = loadPromptsModule();
+  const clockLib = loadDailyPromptClockModule(promptsLib);
+
+  const clientNow = Date.parse("2026-12-15T23:59:50.000Z");
+  const serverIso = "2026-12-15T23:59:55.000Z";
+  const offset = clockLib.computeServerClockOffset(serverIso, clientNow);
+  assert.equal(offset, 5000);
+  assert.equal(
+    clockLib.getAuthoritativeUtcNow(offset, clientNow).toISOString(),
+    serverIso
+  );
+  assert.equal(clockLib.computeServerClockOffset("invalid", clientNow), 0);
+
+  // Simulated fake timer across two consecutive UTC midnight boundaries
+  let simulatedNowMs = Date.parse("2026-12-15T23:59:58.000Z");
+  const scheduled = [];
+  const cleared = [];
+  let boundaryCalls = 0;
+
+  const dispose = clockLib.scheduleNextUtcMidnightRefresh({
+    getNow: () => new Date(simulatedNowMs),
+    onBoundary: () => {
+      boundaryCalls += 1;
+    },
+    bufferMs: 150,
+    setTimeoutFn: (cb, ms) => {
+      const id = scheduled.length + 1;
+      scheduled.push({ id, cb, ms });
+      return id;
+    },
+    clearTimeoutFn: (id) => {
+      cleared.push(id);
+    },
+  });
+
+  assert.equal(scheduled.length, 1);
+  assert.equal(scheduled[0].ms, 2150, "Must schedule 2000ms + 150ms buffer until 00:00 UTC");
+
+  // Simulate crossing UTC midnight
+  simulatedNowMs += scheduled[0].ms;
+  scheduled[0].cb();
+  assert.equal(boundaryCalls, 1);
+  assert.equal(scheduled.length, 2, "Must re-arm automatically for the following UTC day");
+  assert.equal(scheduled[1].ms, 86_400_000, "Second schedule must target next UTC midnight (~24h)");
+
+  // Dispose cancels active timer and ignores late callbacks
+  dispose();
+  assert.deepEqual(cleared, [2]);
+  scheduled[1].cb();
+  assert.equal(boundaryCalls, 1, "Disposed schedule must not invoke onBoundary");
+});
+
+test("buildJournalWritePromptHref builds Writing Mode Journal links with optional notebook and next-blank target", () => {
   const promptsLib = loadPromptsModule();
 
   assert.equal(promptsLib.buildJournalWritePromptHref(1), "/journal?prompt=1&mode=write");
   assert.equal(promptsLib.buildJournalWritePromptHref("42"), "/journal?prompt=42&mode=write");
   assert.equal(promptsLib.buildJournalWritePromptHref(100), "/journal?prompt=100&mode=write");
+
+  assert.equal(
+    promptsLib.buildJournalWritePromptHref(15, {
+      notebookId: "caderno-abc",
+      target: "next-blank",
+    }),
+    "/journal?prompt=15&mode=write&notebook=caderno-abc&target=next-blank"
+  );
+  assert.equal(
+    promptsLib.buildJournalWritePromptHref(15, {
+      notebookId: "caderno-abc",
+      pageIndex: 2,
+    }),
+    "/journal?prompt=15&mode=write&notebook=caderno-abc&page=2"
+  );
 
   assert.equal(promptsLib.buildJournalWritePromptHref(0), "/journal?mode=write");
   assert.equal(promptsLib.buildJournalWritePromptHref(101), "/journal?mode=write");

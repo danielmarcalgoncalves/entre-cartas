@@ -10,7 +10,7 @@ import { useGuestDemo } from "@/hooks/useGuestDemo";
 import { useAppLoading } from "@/components/auth/AppLoadingProvider";
 import LandingBackground from "./LandingBackground";
 import LandingTitle from "./LandingTitle";
-import NotebookDisplay from "./NotebookDisplay";
+import LandingJournalShowcase from "./LandingJournalShowcase";
 import TryItNowButton from "./TryItNowButton";
 import GuestModeWelcomeScreen from "./GuestModeWelcomeScreen";
 import "./landing.css";
@@ -221,8 +221,8 @@ export function BetweenLettersLanding({
         flourish={flourish}
       />
 
-      {/* 3. Notebooks Demonstration Showcase (Cycles every 5 seconds) */}
-      <NotebookDisplay ref={journalRef} />
+      {/* 3. Interactive 3D Open Journal Spreads Showcase */}
+      <LandingJournalShowcase ref={journalRef} />
 
       {/* 4. Tactile 3D Interactive "TRY IT NOW" Button */}
       <TryItNowButton

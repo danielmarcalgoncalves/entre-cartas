@@ -92,6 +92,16 @@ app.get('/api/admin/users', authMiddleware, requireAdmin, adminController.listUs
 app.get('/api/admin/users/:id', authMiddleware, requireAdmin, adminController.getUserDetail);
 app.get('/api/admin/logs', authMiddleware, requireAdmin, adminController.getLogs);
 
+// Authoritative read-only UTC time reference for global daily prompt synchronization
+app.get('/api/time', (_req, res) => {
+  const now = new Date();
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    utcTimestamp: now.toISOString(),
+    utcDate: now.toISOString().slice(0, 10),
+  });
+});
+
 // Health check para monitoramento e Portainer
 app.get('/api/health', (req, res) => {
   res.json({

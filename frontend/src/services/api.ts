@@ -113,6 +113,11 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}, 
 }
 
 export const api = {
+  time: {
+    getUtcTime: (): Promise<{ utcTimestamp: string; utcDate: string }> =>
+      apiRequest('/time', { cache: 'no-store' }),
+  },
+
   journal: {
     checkFocusModeAccess: (): Promise<{
       allowed: boolean;

@@ -191,6 +191,14 @@ export function getRandomPrompt(
 }
 
 /**
+ * Immutable global UTC cycle anchor date (Day 1 = 2026-01-01T00:00:00.000Z).
+ * Changing this value after launch would shift the global 100-day sequence.
+ */
+export const GLOBAL_DAILY_PROMPT_CYCLE_START_UTC = "2026-01-01T00:00:00.000Z";
+export const GLOBAL_DAILY_PROMPT_CYCLE_START_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+export const UTC_DAY_MS = 86_400_000;
+
+/**
  * Formats a Date in the user's local calendar as YYYY-MM-DD.
  */
 export function getLocalDateKey(date: Date = new Date()): string {
@@ -201,15 +209,79 @@ export function getLocalDateKey(date: Date = new Date()): string {
 }
 
 /**
- * Returns a deterministic prompt for the given local calendar date,
- * rotating sequentially across all 100 prompts without consecutive repeats.
+ * Formats a Date in canonical UTC as YYYY-MM-DD.
+ */
+export function getUtcDateKey(date: Date = new Date()): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns the canonical zero-based global UTC day index relative to
+ * GLOBAL_DAILY_PROMPT_CYCLE_START_UTC.
+ */
+export function getGlobalUtcDayIndex(date: Date = new Date()): number {
+  const utcDayMidnightMs = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate()
+  );
+  return Math.floor(
+    (utcDayMidnightMs - GLOBAL_DAILY_PROMPT_CYCLE_START_MS) / UTC_DAY_MS
+  );
+}
+
+/**
+ * Returns milliseconds remaining from `date` until the next 00:00:00.000 UTC boundary.
+ */
+export function getMsUntilNextUtcMidnight(date: Date = new Date()): number {
+  const nextUtcMidnightMs = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate() + 1,
+    0,
+    0,
+    0,
+    0
+  );
+  return Math.max(0, nextUtcMidnightMs - date.getTime());
+}
+
+/**
+ * Deterministic 100-day global rotation across all 10 categories in canonical order.
+ * Days 0..9 pick the 1st prompt from categories 0..9; days 10..19 pick the 2nd prompt
+ * from categories 0..9; and so on until all 100 unique prompts have appeared once.
+ */
+export function getDailyPromptForDayIndex(globalDayIndex: number): JournalPrompt {
+  const totalPrompts = PROMPTS_DATA.length;
+  const categoryCount = PROMPT_CATEGORIES.length;
+  const normalizedDayIndex = Number.isFinite(globalDayIndex)
+    ? Math.trunc(globalDayIndex)
+    : 0;
+  const cycleDay = ((normalizedDayIndex % totalPrompts) + totalPrompts) % totalPrompts;
+  const categoryIndex = cycleDay % categoryCount;
+  const promptIndex = Math.floor(cycleDay / categoryCount);
+  const categoryMeta = PROMPT_CATEGORIES[categoryIndex];
+  const categoryPrompts = categoryMeta
+    ? (PROMPTS_BY_SLUG.get(categoryMeta.slug) ?? [])
+    : [];
+  return categoryPrompts[promptIndex] ?? PROMPTS_DATA[0];
+}
+
+/**
+ * Returns the globally synchronized daily prompt for the given UTC instant,
+ * identical for all accounts and browser timezones.
  */
 export function getDailyPrompt(date: Date = new Date()): JournalPrompt {
-  const utcDayMs = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const dayNumber = Math.floor(utcDayMs / 86_400_000);
-  const total = PROMPTS_DATA.length;
-  const index = ((dayNumber % total) + total) % total;
-  return PROMPTS_DATA[index];
+  return getDailyPromptForDayIndex(getGlobalUtcDayIndex(date));
+}
+
+export interface JournalWritePromptHrefOptions {
+  notebookId?: string | null;
+  target?: "next-blank" | null;
+  pageIndex?: number | null;
 }
 
 /**
@@ -217,11 +289,30 @@ export function getDailyPrompt(date: Date = new Date()): JournalPrompt {
  * inspiration prompt active (validated against prompts.json).
  */
 export function buildJournalWritePromptHref(
-  promptId: number | string | null | undefined
+  promptId: number | string | null | undefined,
+  options?: JournalWritePromptHrefOptions
 ): string {
   const valid = getPromptById(promptId);
+  const params = new URLSearchParams();
   if (valid) {
-    return `/journal?prompt=${valid.id}&mode=write`;
+    params.set("prompt", String(valid.id));
   }
-  return "/journal?mode=write";
+  params.set("mode", "write");
+
+  const cleanNotebookId = options?.notebookId?.trim();
+  if (cleanNotebookId) {
+    params.set("notebook", cleanNotebookId);
+  }
+  if (options?.target === "next-blank") {
+    params.set("target", "next-blank");
+  }
+  if (
+    typeof options?.pageIndex === "number" &&
+    Number.isInteger(options.pageIndex) &&
+    options.pageIndex >= 0
+  ) {
+    params.set("page", String(options.pageIndex));
+  }
+
+  return `/journal?${params.toString()}`;
 }

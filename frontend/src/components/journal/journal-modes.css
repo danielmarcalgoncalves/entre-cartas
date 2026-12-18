@@ -152,6 +152,29 @@
   opacity: 0.78;
 }
 
+.writing-sheet-card.mode-caderno .journal-sheet-page-number {
+  position: absolute;
+  right: 20px;
+  bottom: 7px;
+  z-index: 4;
+  padding: 0 2px 0 8px;
+  background-color: var(--journal-sheet-bg, transparent);
+  font-family: var(--serif, "EB Garamond", Georgia, serif);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(66, 52, 35, 0.78);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.writing-sheet-card.mode-caderno[data-paper-tone="dark"] .journal-sheet-page-number {
+  color: rgba(235, 222, 198, 0.78);
+}
+
 /* 4. Full-Sheet 27-Line Ruled Editable Writing Region (756px = 27 * 28px) */
 .writing-sheet-card.mode-caderno .caderno-textarea-ruled,
 .writing-sheet-card.mode-caderno .caderno-rich-editor,

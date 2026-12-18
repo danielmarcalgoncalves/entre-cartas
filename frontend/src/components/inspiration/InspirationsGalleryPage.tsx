@@ -6,6 +6,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import CircularGallery, {
   type CircularGalleryItem,
 } from "@/components/inspiration/CircularGallery";
+import GuestSavePromptModal from "@/components/GuestSavePromptModal";
+import JournalSelectionModal from "@/components/journal/JournalSelectionModal";
+import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import {
   buildJournalWritePromptHref,
@@ -32,9 +35,13 @@ export default function InspirationsGalleryPage({
   initialQuery = "",
 }: InspirationsGalleryPageProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const { theme } = useTheme();
   const isLight = theme === "light";
   const prefersReducedMotion = useReducedMotion();
+
+  const [pendingPrompt, setPendingPrompt] = useState<JournalPrompt | null>(null);
+  const [guestPromptOpen, setGuestPromptOpen] = useState(false);
 
   const categories = useMemo(() => getPromptCategories(), []);
   const allPrompts = useMemo(() => getAllPrompts(), []);
@@ -302,9 +309,12 @@ export default function InspirationsGalleryPage({
             actionLabel="Write About This Theme"
             onActionClick={(item) => {
               const resolved = getPromptById(item.id);
-              if (resolved) {
-                router.push(buildJournalWritePromptHref(resolved.id));
+              if (!resolved) return;
+              if (!user?.id) {
+                setGuestPromptOpen(true);
+                return;
               }
+              setPendingPrompt(resolved);
             }}
           />
         ) : (
@@ -323,6 +333,29 @@ export default function InspirationsGalleryPage({
           </div>
         )}
       </section>
+
+      <JournalSelectionModal
+        isOpen={Boolean(pendingPrompt)}
+        prompt={pendingPrompt}
+        onClose={() => setPendingPrompt(null)}
+        onSelectJournal={(notebook) => {
+          const targetPrompt = pendingPrompt;
+          setPendingPrompt(null);
+          if (!targetPrompt) return;
+          router.push(
+            buildJournalWritePromptHref(targetPrompt.id, {
+              notebookId: notebook.id,
+              target: "next-blank",
+            })
+          );
+        }}
+      />
+
+      <GuestSavePromptModal
+        isOpen={guestPromptOpen}
+        onClose={() => setGuestPromptOpen(false)}
+        variant="notebook-open"
+      />
     </div>
   );
 }
